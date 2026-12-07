@@ -506,6 +506,7 @@ class Window {
       settings: () => this.openInternal('trim://settings/'),
       'clear-data': () => this.openInternal('trim://settings/#clear'),
       history: () => this.openInternal('trim://history/'),
+      'task-manager': () => this.openInternal('trim://tasks/'),
       bookmarks: () => this.openInternal('trim://bookmarks/'),
       'bookmark-page': (a) => this.bookmarkPage(a === 'click'),
       'bookmark-update': (a) => this.bookmarkUpdate(a),

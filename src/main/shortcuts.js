@@ -51,6 +51,7 @@ function matchShortcut(input) {
   }
 
   if (!ctrl && !alt) {
+    if (shift && code === 'Escape') return ['task-manager'];
     if (code === 'F5') return ['reload'];
     if (code === 'F6') return ['focus-address'];
     if (code === 'F11') return ['fullscreen'];

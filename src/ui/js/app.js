@@ -53,6 +53,7 @@
     if (t.url.startsWith('trim://settings')) return T('ui.settings');
     if (t.url.startsWith('trim://history')) return T('ui.history');
     if (t.url.startsWith('trim://bookmarks')) return T('ui.bookmarks');
+    if (t.url.startsWith('trim://tasks')) return T('ui.taskManager');
     return display(t.url) || T('ui.newTab');
   }
 
@@ -176,6 +177,7 @@
     if (t.url.startsWith('trim://settings')) return 'S';
     if (t.url.startsWith('trim://history')) return 'H';
     if (t.url.startsWith('trim://bookmarks')) return 'B';
+    if (t.url.startsWith('trim://tasks')) return 'K';
     if (t.url.startsWith('trim://')) return 'N';
     return t.favicon || 'G';
   }
@@ -185,6 +187,7 @@
     if (k === 'S') return icon('sliders');
     if (k === 'H') return icon('clock');
     if (k === 'B') return icon('star');
+    if (k === 'K') return icon('activity');
     if (k === 'N') return icon('logo');
     if (k === 'G') return icon('globe');
     return `<img src="${esc(k)}" alt="" draggable="false">`;
@@ -613,6 +616,7 @@
       ${st.commandPalette ? mi('palette', 'command', T('ui.palette'), 'Ctrl+K') : ''}
       ${mi('settings', 'sliders', T('ui.settings'), 'Ctrl+,')}
       <div class="msep"></div>
+      ${mi('task-manager', 'activity', T('ui.taskManager'), 'Shift+Esc')}
       ${mi('devtools', 'code', T('ui.devtools'), 'F12')}
       ${mi('quit', 'power', T('ui.quit'))}`;
   }
@@ -747,6 +751,7 @@
     { id: 'zoom-reset', key: 'cmd.zoomReset', icon: 'search', kbd: 'Ctrl+0' },
     { id: 'print', key: 'cmd.print', icon: 'print', kbd: 'Ctrl+P' },
     { id: 'fullscreen', key: 'cmd.fullscreen', icon: 'expand', kbd: 'F11' },
+    { id: 'task-manager', key: 'cmd.taskManager', icon: 'activity', kbd: 'Shift+Esc' },
     { id: 'devtools', key: 'cmd.devtools', icon: 'code', kbd: 'F12' },
   ];
   const pal = { items: [], sel: 0, seq: 0, tabs: [] };

@@ -17,6 +17,7 @@ const permissions = require('./permissions');
 const i18n = require('./i18n');
 const { Window } = require('./window');
 const { Bookmarks } = require('./bookmarks');
+const tasks = require('./tasks');
 const themes = require('./themes');
 const { ENGINES, resolveInput, searchUrl, looksLikeUrl, isInternal } = require('./url');
 
@@ -296,6 +297,48 @@ function metrics() {
   return { mb: Math.round(kb / 1024), processes, ...stats() };
 }
 
+// ---------------------------------------------------------------- task manager actions
+
+function findTab(id) {
+  for (const w of windows) {
+    const t = w.win && w.tabs.get(id);
+    if (t) return { w, t };
+  }
+  return null;
+}
+
+const tabIds = (a) => (Array.isArray(a) ? a : [a]).map(Number).filter(Number.isInteger).slice(0, 500);
+
+function sleepTabs(ids) {
+  let n = 0;
+  for (const id of ids) { const hit = findTab(id); if (hit && hit.w.tabs.sleep(hit.t)) n++; }
+  countSleep(n);
+  return n;
+}
+
+function closeTabs(ids) {
+  let n = 0;
+  for (const id of ids) { const hit = findTab(id); if (hit) { hit.w.tabs.close(id); n++; } }
+  return n;
+}
+
+function activateTab(id) {
+  const hit = findTab(id);
+  if (!hit) return false;
+  if (hit.w.win.isMinimized()) hit.w.win.restore();
+  hit.w.win.focus();
+  hit.w.tabs.activate(id);
+  return true;
+}
+
+// Every tab that may sleep (not the one on screen in its window, not playing sound).
+function sleepBackground() {
+  let n = 0;
+  for (const w of windows) if (w.win) for (const t of w.tabs.tabs) if (w.tabs.sleep(t)) n++;
+  countSleep(n);
+  return n;
+}
+
 function countSleep(n) {
   if (!n) return;
   stores.stats.data.sleptTotal += Number(n);
@@ -477,6 +520,11 @@ function pageInvoke({ w, tab }, cmd, arg) {
       return stores.historyIndex.remove(urls);
     }
     case 'history-clear': return clearData({ history: true });
+    case 'tasks': return tasks.snapshot(windows.filter((x) => x.win && !x.closing));
+    case 'task-sleep': return sleepTabs(tabIds(arg));
+    case 'task-close': return closeTabs(tabIds(arg));
+    case 'task-activate': return activateTab(Number(arg));
+    case 'task-sleep-all': return sleepBackground();
     case 'bookmarks': return bookmarksPageData();
     case 'bookmark-add': return !!(arg && bookmarks.add({ url: arg.url, title: arg.title, parent: bmParent(arg.parent) }));
     case 'bookmark-folder': return (bookmarks.addFolder({ title: arg && arg.title, parent: bmParent(arg && arg.parent) }) || {}).id || null;

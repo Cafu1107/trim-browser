@@ -47,6 +47,8 @@
     trash: '<path d="M4.5 7h15M10 4h4M6.5 7l1 12.5h9l1-12.5"/><path d="M10 11v5M14 11v5"/>',
     folderPlus: '<path d="M3.5 7.5a2 2 0 0 1 2-2h4l2 2h7a2 2 0 0 1 2 2v7.5a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2v-9.5z"/><path d="M12 10.5v5M9.5 13h5"/>',
     import: '<path d="M12 4v10M7.5 9.5 12 14l4.5-4.5"/><path d="M4.5 15v3.5a1 1 0 0 0 1 1h13a1 1 0 0 0 1-1V15"/>',
+    activity: '<path d="M3 12h4l2.5-6 5 12 2.5-6h4"/>',
+    cpu: '<rect x="6.5" y="6.5" width="11" height="11" rx="2"/><path d="M10 10h4v4h-4zM9.5 3.5v3M14.5 3.5v3M9.5 17.5v3M14.5 17.5v3M3.5 9.5h3M3.5 14.5h3M17.5 9.5h3M17.5 14.5h3"/>',
     logo: '<path d="M11 4.5A7.5 7.5 0 1 0 18.5 12H11V4.5z"/><path d="M14 2.2a7.5 7.5 0 0 1 7.5 7.5H14V2.2z" opacity=".55"/>',
   };
   window.icon = (name, cls = '') =>

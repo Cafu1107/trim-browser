@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="{{lang}}" data-scheme="{{scheme}}">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src * data:; style-src 'self' 'unsafe-inline'; script-src 'self'">
+<title>{{task.title}}</title>
+<link rel="stylesheet" href="/_shared/base.css">
+<link rel="stylesheet" href="tasks.css">
+{{themeStyle}}
+<script src="/_shared/i18n.js"></script>
+<script src="/_shared/icons.js"></script>
+</head>
+<body class="lp">
+<main class="wrap">
+  <header class="lp-top">
+    <h1>{{task.title}}</h1>
+    <div class="stats" id="stats" aria-live="off"></div>
+  </header>
+  <div class="lp-tools">
+    <p class="lp-note">{{task.note}}</p>
+    <p class="msg" id="msg" aria-live="polite"></p>
+    <span class="grow"></span>
+    <button class="btn sm" id="sleep-all"><span data-icon="moon"></span>{{task.sleepAll}}</button>
+  </div>
+  <div class="card">
+    <table id="table">
+      <thead><tr>
+        <th class="c-name"><button data-sort="name">{{task.colTask}}</button></th>
+        <th class="num"><button data-sort="mem">{{task.colMemory}}</button></th>
+        <th class="num"><button data-sort="cpu">{{task.colCpu}}</button></th>
+        <th class="num c-pid"><button data-sort="pid">{{task.colPid}}</button></th>
+        <th class="c-acts"></th>
+      </tr></thead>
+      <tbody id="rows"></tbody>
+    </table>
+  </div>
+  <section class="sleeping" id="sleeping-sec" hidden>
+    <h2>{{task.sleeping}}</h2>
+    <p class="lp-note">{{task.sleepingNote}}</p>
+    <div class="card" id="sleeping"></div>
+  </section>
+</main>
+<script src="tasks.js"></script>
+</body>
+</html>
