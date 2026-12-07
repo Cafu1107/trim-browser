@@ -51,7 +51,7 @@ function createProfile(isPrivate) {
   const partition = isPrivate ? `trim-private-${++privateSeq}` : 'persist:trim';
   const ses = session.fromPartition(partition);
   ses.protocol.handle('trim', serveInternal);
-  try { ses.setSpellCheckerLanguages(['tr', 'en-US']); } catch { /* language not available */ }
+  setSpellcheck(ses);
 
   const profile = { private: isPrivate, partition, session: ses };
   profile.blocker = new Blocker(ses, {
@@ -69,8 +69,13 @@ function createProfile(isPrivate) {
     changed: () => windowsOf(profile).forEach((w) => w.changed()),
     started: (d) => { const w = focusedOf(profile); if (w) w.send('download-started', d); },
   });
-  profile.permissions = permissions.install(ses, () => { const w = focusedOf(profile); return w && w.win; });
+  profile.permissions = permissions.install(ses, () => { const w = focusedOf(profile); return w && w.win; }, i18n.t);
   return profile;
+}
+
+const SPELL = { tr: ['tr', 'en-US'], en: ['en-US'], de: ['de', 'en-US'], es: ['es', 'en-US'] };
+function setSpellcheck(ses) {
+  try { ses.setSpellCheckerLanguages(SPELL[i18n.language] || ['en-US']); } catch { /* dictionary not available */ }
 }
 
 async function dropPrivateProfile() {
@@ -190,6 +195,11 @@ function applySideEffects(key) {
   }
   if (key === 'tabLayout') windows.forEach((w) => w.applyColors());
   if (key === 'floating') windows.forEach((w) => w.applyRadius());
+  if (key === 'language') {
+    i18n.setLanguage(S().language);
+    for (const p of [normalProfile, privateProfile]) if (p) setSpellcheck(p.session);
+    for (const w of windows) w.reloadUI();
+  }
 }
 
 function setSetting(key, value) {
@@ -221,6 +231,7 @@ function info() {
     recommend: modes.recommend(),
     presets: modes.PRESETS,
     engines: Object.fromEntries(Object.entries(ENGINES).map(([k, v]) => [k, v.name])),
+    languages: i18n.LANGUAGES,
     versions: { app: app.getVersion(), electron: process.versions.electron, chrome: process.versions.chrome },
   };
 }
@@ -374,7 +385,9 @@ function pageInvoke({ w, tab }, cmd, arg) {
 function setupIpc() {
   ipcMain.handle('ui:ready', (e) => {
     const w = windowOfUI(e.sender);
-    return w ? { state: w.buildState(), info: info() } : null;
+    if (!w) return null;
+    w.uiReady();
+    return { state: w.buildState(), info: info(), i18n: { lang: i18n.language, dict: i18n.dict() } };
   });
   ipcMain.on('ui:cmd', (e, name, arg) => {
     const w = windowOfUI(e.sender);
@@ -416,12 +429,14 @@ async function serveInternal(req) {
   try { u = new URL(req.url); } catch { return notFound(); }
   let rel = decodeURIComponent(u.pathname || '/');
   if (rel === '/' || rel === '') rel = '/index.html';
+  if (rel === '/_shared/i18n.js') return i18nScript();
   const dir = rel.startsWith('/_shared/') ? 'shared' : u.hostname;
   if (rel.startsWith('/_shared/')) rel = rel.slice('/_shared'.length);
   const file = path.normalize(path.join(PAGES, dir, rel));
   if (!dir || !file.startsWith(PAGES + path.sep)) return notFound();
   try {
-    const data = await fs.promises.readFile(file);
+    let data = await fs.promises.readFile(file);
+    if (file.endsWith('.html')) data = translateHtml(data.toString('utf8'));
     return new Response(data, {
       headers: {
         'content-type': MIME[path.extname(file).toLowerCase()] || 'application/octet-stream',
@@ -432,6 +447,22 @@ async function serveInternal(req) {
   } catch {
     return notFound();
   }
+}
+
+// Pages are translated before they are sent, so they never flash the wrong language:
+// {{key}} -> escaped text, {{lang}} -> language code. Their scripts get T() from /_shared/i18n.js.
+const escHtml = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+function translateHtml(html) {
+  return html.replace(/\{\{([\w.]+)\}\}/g, (_m, key) => (key === 'lang' ? i18n.language : escHtml(i18n.t(key))));
+}
+
+const I18N_RUNTIME = path.join(__dirname, '..', 'ui', 'js', 'i18n.js');
+async function i18nScript() {
+  const runtime = await fs.promises.readFile(I18N_RUNTIME, 'utf8');
+  const data = JSON.stringify({ lang: i18n.language, dict: i18n.dict() });
+  return new Response(`window.__I18N__ = ${data};\n${runtime}`, {
+    headers: { 'content-type': MIME['.js'], 'x-content-type-options': 'nosniff', 'cache-control': 'no-cache' },
+  });
 }
 
 function hardenWebContents(_e, wc) {

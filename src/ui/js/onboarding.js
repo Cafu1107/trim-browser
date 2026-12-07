@@ -2,26 +2,8 @@
 // First-run mode picker. One screen, one decision, recommended option preselected.
 (() => {
   const CARDS = {
-    optimize: {
-      icon: 'zap',
-      name: 'Optimize',
-      tag: 'Hafif, hızlı ve sade',
-      items: [
-        'Kullanmadığın sekmeler 10 dk sonra uyur, bellek boşalır',
-        'Az animasyon, sade arayüz',
-        'Klasik üst sekmeler',
-      ],
-    },
-    advanced: {
-      icon: 'layers',
-      name: 'Gelişmiş',
-      tag: 'Bütün özellikler açık',
-      items: [
-        'Dikey sekmeler ve komut paleti (Ctrl+K)',
-        'Yüzen sayfa görünümü, akıcı animasyonlar',
-        'Sekmeler 45 dk uyanık kalır',
-      ],
-    },
+    optimize: { icon: 'zap', tag: 'ob.optTag', items: ['ob.opt1', 'ob.opt2', 'ob.opt3'] },
+    advanced: { icon: 'layers', tag: 'ob.advTag', items: ['ob.adv1', 'ob.adv2', 'ob.adv3'] },
   };
 
   // The mark: a disc with one quarter trimmed off. On first run the quarter slides away.
@@ -39,7 +21,7 @@
           <div class="pv-urlbar"></div>
           <div class="pv-page"><b></b><b></b><b></b></div>
         </div>
-        <div class="pv-meter"><span>Bellek <em>azaldı</em></span><div class="pv-track"><div class="pv-fill"></div></div></div>
+        <div class="pv-meter"><span>{memory} <em>{memoryDown}</em></span><div class="pv-track"><div class="pv-fill"></div></div></div>
       </div>`,
     advanced: `<div class="pv" aria-hidden="true">
         <div class="pv-win pv-adv">
@@ -53,20 +35,28 @@
   function card(mode, index, recommended) {
     const c = CARDS[mode];
     return `<button class="ob-card ob-in" style="--i:${3 + index}" data-mode="${mode}" role="radio" aria-checked="false">
-      ${recommended ? '<span class="ob-badge">Önerilen</span>' : ''}
+      ${recommended ? `<span class="ob-badge">${T.html('ob.recommended')}</span>` : ''}
       <span class="ob-check">${icon('check')}</span>
-      ${PREVIEW[mode]}
+      ${PREVIEW[mode].replace('{memory}', T.html('ob.memory')).replace('{memoryDown}', T.html('ob.memoryDown'))}
       <div class="ob-body">
-        <div class="ob-head">${icon(c.icon)}<h2>${c.name}</h2></div>
-        <p class="ob-tag">${c.tag}</p>
-        <ul>${c.items.map((t) => `<li>${t}</li>`).join('')}</ul>
+        <div class="ob-head">${icon(c.icon)}<h2>${T.html(`mode.${mode}`)}</h2></div>
+        <p class="ob-tag">${T.html(c.tag)}</p>
+        <ul>${c.items.map((k) => `<li>${T.html(k)}</li>`).join('')}</ul>
       </div>
     </button>`;
   }
 
-  function show(info, { choose, hidden }) {
+  function languageSelect(info, current) {
+    const langs = (info && info.languages) || {};
+    const opts = [['auto', T('set.languageAuto')], ...Object.entries(langs)]
+      .map(([v, name]) => `<option value="${v}"${v === current ? ' selected' : ''}>${name.replace(/[<>&"]/g, '')}</option>`).join('');
+    return `<label class="ob-lang ob-in" style="--i:7">${icon('globe')}<span class="sr">${T.html('ob.language')}</span><select aria-label="${T.html('ob.language')}">${opts}</select></label>`;
+  }
+
+  function show(info, { choose, hidden, language = 'auto', setLanguage }) {
     const el = document.getElementById('onboarding');
     const rec = (info && info.recommend) || { mode: 'optimize', reason: '' };
+    const reason = rec.reason ? T.html(rec.reason, { ram: rec.ram, cores: rec.cores }) : '';
     let selected = rec.mode;
     let done = false;
 
@@ -75,16 +65,17 @@
       <div class="ob-drag"></div>
       <div class="ob-inner">
         <div class="ob-logo ob-in" style="--i:0">${LOGO}</div>
-        <h1 class="ob-title ob-in" style="--i:1">Trim'e hoş geldin</h1>
-        <p class="ob-sub ob-in" style="--i:2">Nasıl bir tarayıcı istersin? Bu sadece bir başlangıç ayarı, istediğin zaman tek tıkla değiştirebilirsin.</p>
-        <div class="ob-cards has-sel" role="radiogroup" aria-label="Deneyim modu">
+        <h1 class="ob-title ob-in" style="--i:1">${T.html('ob.title')}</h1>
+        <p class="ob-sub ob-in" style="--i:2">${T.html('ob.sub')}</p>
+        <div class="ob-cards has-sel" role="radiogroup" aria-label="${T.html('ui.mode')}">
           ${['optimize', 'advanced'].map((m, i) => card(m, i, m === rec.mode)).join('')}
         </div>
         <div class="ob-actions ob-in" style="--i:5">
-          <button class="ob-start">Başla <kbd>Enter</kbd></button>
-          <button class="ob-skip">Şimdilik atla</button>
+          <button class="ob-start">${T.html('ob.start')} <kbd>Enter</kbd></button>
+          <button class="ob-skip">${T.html('ob.skip')}</button>
         </div>
-        <p class="ob-foot ob-in" style="--i:6">${rec.reason ? `<b>${rec.reason}</b> ` : ''}İki modda da izleyiciler engellenir.</p>
+        <p class="ob-foot ob-in" style="--i:6">${reason ? `<b>${reason}</b> ` : ''}${T.html('ob.foot')}</p>
+        ${languageSelect(info, language)}
       </div>`;
     el.hidden = false;
 
@@ -126,6 +117,7 @@
     };
 
     const onKey = (e) => {
+      if (e.target && e.target.closest && e.target.closest('.ob-lang')) return; // let the language picker use its keys
       if (e.key === 'ArrowLeft' || e.key === '1') { select('optimize'); cards[0].focus(); e.preventDefault(); }
       else if (e.key === 'ArrowRight' || e.key === '2') { select('advanced'); cards[1].focus(); e.preventDefault(); }
       else if (e.key === 'Enter' && !(document.activeElement && document.activeElement.classList.contains('ob-skip'))) {
@@ -138,6 +130,11 @@
     for (const c of cards) c.addEventListener('click', () => select(c.dataset.mode));
     el.querySelector('.ob-start').addEventListener('click', () => finish(selected));
     el.querySelector('.ob-skip').addEventListener('click', () => finish(rec.mode));
+    el.querySelector('.ob-lang select').addEventListener('change', (e) => {
+      // The main process reloads the UI in the new language; onboarding comes back up.
+      document.removeEventListener('keydown', onKey, true);
+      if (setLanguage) setLanguage(e.target.value);
+    });
   }
 
   window.GZOnboarding = { show };

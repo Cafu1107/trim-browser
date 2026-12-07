@@ -32,6 +32,7 @@ const DEFAULT_SETTINGS = {
   searchEngine: 'google',
   restoreSession: true,
   sidebarCollapsed: false,
+  language: 'auto',
   windowBounds: null,
 };
 
@@ -50,6 +51,7 @@ const SCHEMA = {
   searchEngine: (v) => typeof v === 'string' && v.length < 32,
   restoreSession: bool,
   sidebarCollapsed: bool,
+  language: oneOf('auto', 'tr', 'en', 'de', 'es'),
 };
 
 function detectMode(settings) {
@@ -64,9 +66,7 @@ function recommend() {
   const cores = os.cpus().length;
   const ram = Math.round(gb);
   const mode = gb < 12 || cores < 6 ? 'optimize' : 'advanced';
-  const reason = mode === 'optimize'
-    ? `Bu bilgisayarda ${ram} GB bellek var. Optimize modu daha akıcı çalışır.`
-    : `Bu bilgisayarda ${ram} GB bellek ve ${cores} çekirdek var. Her şeyi açabilirsin.`;
+  const reason = mode === 'optimize' ? 'ob.reasonOptimize' : 'ob.reasonAdvanced'; // i18n key; UI fills {ram} {cores}
   return { mode, ram, cores, reason };
 }
 

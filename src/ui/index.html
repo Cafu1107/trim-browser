@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="tr">
+<html>
 <head>
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src * data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self'">
@@ -10,52 +10,52 @@
 <body class="layout-horizontal booting">
 <div id="app">
   <header id="tabstrip" class="drag">
-    <div id="tabs" class="tabs nodrag" role="tablist" aria-label="Sekmeler"></div>
-    <button id="btn-newtab" class="icon-btn nodrag" data-icon="plus" title="Yeni sekme (Ctrl+T)" aria-label="Yeni sekme"></button>
+    <div id="tabs" class="tabs nodrag" role="tablist" data-i18n-aria="ui.tabs"></div>
+    <button id="btn-newtab" class="icon-btn nodrag" data-icon="plus" data-i18n-title="ui.newTabTip" data-i18n-aria="ui.newTab"></button>
     <div class="grow"></div>
     <div class="wco-space"></div>
   </header>
 
   <nav id="toolbar" class="drag">
-    <button id="btn-sidebar" class="icon-btn nodrag only-vertical" data-icon="sidebar" title="Yan paneli daralt" aria-label="Yan paneli daralt"></button>
-    <button id="btn-back" class="icon-btn nodrag" data-icon="back" title="Geri (Alt+Sol)" aria-label="Geri"></button>
-    <button id="btn-forward" class="icon-btn nodrag" data-icon="forward" title="İleri (Alt+Sağ)" aria-label="İleri"></button>
-    <button id="btn-reload" class="icon-btn nodrag" title="Yeniden yükle (Ctrl+R)" aria-label="Yeniden yükle"></button>
+    <button id="btn-sidebar" class="icon-btn nodrag only-vertical" data-icon="sidebar" data-i18n-aria="ui.sidebarCollapse"></button>
+    <button id="btn-back" class="icon-btn nodrag" data-icon="back" data-i18n-title="ui.backTip" data-i18n-aria="ui.back"></button>
+    <button id="btn-forward" class="icon-btn nodrag" data-icon="forward" data-i18n-title="ui.forwardTip" data-i18n-aria="ui.forward"></button>
+    <button id="btn-reload" class="icon-btn nodrag" data-i18n-aria="ui.reload"></button>
     <div id="omnibox" class="nodrag">
       <span id="omni-icon" aria-hidden="true"></span>
-      <input id="address" type="text" spellcheck="false" autocomplete="off" placeholder="Ara veya adres yaz" aria-label="Adres ve arama çubuğu">
-      <button id="zoom-chip" class="chip" hidden title="Yakınlaştırmayı sıfırla"></button>
-      <button id="btn-shield" class="chip shield" title="İzleyici engelleme" aria-label="İzleyici engelleme">
+      <input id="address" type="text" spellcheck="false" autocomplete="off" data-i18n-ph="ui.addressPh" data-i18n-aria="ui.address">
+      <button id="zoom-chip" class="chip" hidden data-i18n-title="ui.zoomReset"></button>
+      <button id="btn-shield" class="chip shield" data-i18n-aria="ui.shield">
         <span class="shield-ico"></span><span id="shield-count"></span>
       </button>
     </div>
-    <button id="btn-downloads" class="icon-btn nodrag" hidden title="İndirmeler (Ctrl+J)" aria-label="İndirmeler">
+    <button id="btn-downloads" class="icon-btn nodrag" hidden data-i18n-title="ui.downloadsTip" data-i18n-aria="ui.downloads">
       <svg class="ring" viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="15"/></svg>
     </button>
-    <span id="private-chip" class="private-chip nodrag" title="Gizli pencere: geçmiş kaydedilmez, çerezler pencere kapanınca silinir"></span>
-    <button id="btn-menu" class="icon-btn nodrag" data-icon="dots" title="Menü" aria-label="Menü"></button>
+    <span id="private-chip" class="private-chip nodrag" data-i18n-title="ui.privateTip"></span>
+    <button id="btn-menu" class="icon-btn nodrag" data-icon="dots" data-i18n-title="ui.menu" data-i18n-aria="ui.menu"></button>
     <div class="wco-space only-vertical"></div>
   </nav>
 
   <aside id="sidebar">
     <button id="side-newtab" class="side-row side-new">
-      <span class="side-ico" data-icon="plus"></span><span class="side-label">Yeni sekme</span>
+      <span class="side-ico" data-icon="plus"></span><span class="side-label" data-i18n="ui.newTab"></span>
     </button>
-    <div id="side-tabs" class="tabs" role="tablist" aria-label="Sekmeler"></div>
+    <div id="side-tabs" class="tabs" role="tablist" data-i18n-aria="ui.tabs"></div>
     <div class="side-foot">
       <button id="side-settings" class="side-row">
-        <span class="side-ico" data-icon="sliders"></span><span class="side-label">Ayarlar</span>
+        <span class="side-ico" data-icon="sliders"></span><span class="side-label" data-i18n="ui.settings"></span>
       </button>
     </div>
   </aside>
 
   <div id="findbar" hidden>
     <span class="find-ico" data-icon="search"></span>
-    <input id="find-input" type="text" spellcheck="false" placeholder="Sayfada bul" aria-label="Sayfada bul">
+    <input id="find-input" type="text" spellcheck="false" data-i18n-ph="ui.find" data-i18n-aria="ui.find">
     <span id="find-count"></span>
-    <button id="find-prev" class="icon-btn sm" data-icon="up" title="Önceki (Shift+Enter)" aria-label="Önceki"></button>
-    <button id="find-next" class="icon-btn sm" data-icon="down" title="Sonraki (Enter)" aria-label="Sonraki"></button>
-    <button id="find-close" class="icon-btn sm" data-icon="x" title="Kapat (Esc)" aria-label="Kapat"></button>
+    <button id="find-prev" class="icon-btn sm" data-icon="up" data-i18n-title="ui.findPrev" data-i18n-aria="ui.findPrev"></button>
+    <button id="find-next" class="icon-btn sm" data-icon="down" data-i18n-title="ui.findNext" data-i18n-aria="ui.findNext"></button>
+    <button id="find-close" class="icon-btn sm" data-icon="x" data-i18n-title="ui.findClose" data-i18n-aria="ui.findClose"></button>
   </div>
 
   <main id="hole"><div id="hole-inner"></div></main>
@@ -68,14 +68,15 @@
   <div id="shield-pop" class="pop pop-anim" hidden></div>
   <div id="downloads-pop" class="pop pop-anim" hidden></div>
   <div id="palette" class="pop" hidden>
-    <div class="pal-input"><span data-icon="search"></span><input id="pal-input" type="text" spellcheck="false" placeholder="Komut, sekme ya da adres…" aria-label="Komut paleti"></div>
+    <div class="pal-input"><span data-icon="search"></span><input id="pal-input" type="text" spellcheck="false" data-i18n-ph="pal.placeholder" data-i18n-aria="ui.palette"></div>
     <div id="pal-list" role="listbox"></div>
-    <div class="pal-foot"><span><kbd>↑</kbd><kbd>↓</kbd> seç</span><span><kbd>Enter</kbd> çalıştır</span><span><kbd>Esc</kbd> kapat</span></div>
+    <div class="pal-foot"><span><kbd>↑</kbd><kbd>↓</kbd> <span data-i18n="pal.select"></span></span><span><kbd>Enter</kbd> <span data-i18n="pal.run"></span></span><span><kbd>Esc</kbd> <span data-i18n="pal.close"></span></span></div>
   </div>
 </div>
 
 <div id="onboarding" hidden></div>
 
+<script src="js/i18n.js"></script>
 <script src="js/icons.js"></script>
 <script src="js/onboarding.js"></script>
 <script src="js/app.js"></script>

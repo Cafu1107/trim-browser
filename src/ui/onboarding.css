@@ -107,6 +107,19 @@
 @media (hover: hover) and (pointer: fine) { .ob-skip:hover { color: var(--text); background: rgba(255, 255, 255, 0.06); } }
 .ob-foot { margin-top: 18px; color: var(--text-3); font-size: 12.5px; }
 .ob-foot b { color: var(--text-2); font-weight: 500; }
+.ob-lang {
+  margin-top: 14px; display: inline-flex; align-items: center; gap: 6px;
+  height: 30px; padding: 0 4px 0 10px; border-radius: 999px;
+  color: var(--text-3); background: rgba(255, 255, 255, 0.04); border: 1px solid var(--line);
+}
+.ob-lang svg { width: 15px; height: 15px; }
+.ob-lang select {
+  appearance: none; border: 0; background: transparent; color: var(--text-2);
+  font: 12.5px var(--font); padding: 0 10px 0 2px; height: 28px; cursor: pointer; outline: none;
+}
+.ob-lang select option { background: var(--raise-2); color: var(--text); }
+.ob-lang:focus-within { border-color: var(--line-2); color: var(--text-2); }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 /* ---------------------------------------------------------------- mini previews */
 .pv { position: relative; height: 150px; padding: 18px 22px 0; background: linear-gradient(180deg, rgba(var(--tint-rgb), 0.07), transparent 85%); border-bottom: 1px solid var(--line); overflow: hidden; }

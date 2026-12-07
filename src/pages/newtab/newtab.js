@@ -6,10 +6,10 @@
 
   function greet() {
     const h = new Date().getHours();
-    const g = h < 5 ? 'İyi geceler' : h < 12 ? 'Günaydın' : h < 18 ? 'İyi günler' : h < 22 ? 'İyi akşamlar' : 'İyi geceler';
-    const date = new Date().toLocaleDateString('tr-TR', { weekday: 'long', day: 'numeric', month: 'long' });
+    const g = T(h < 5 ? 'nt.night' : h < 12 ? 'nt.morning' : h < 18 ? 'nt.day' : h < 22 ? 'nt.evening' : 'nt.night');
+    const date = new Date().toLocaleDateString(T.lang, { weekday: 'long', day: 'numeric', month: 'long' });
     $('#greet').textContent = `${g} · ${date}`;
-    $('#clock').textContent = new Date().toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' });
+    $('#clock').textContent = new Date().toLocaleTimeString(T.lang, { hour: '2-digit', minute: '2-digit' });
   }
   greet();
   setInterval(greet, 15_000);
@@ -17,7 +17,7 @@
   function applySettings(s, engines) {
     document.body.classList.toggle('rich', s.newtabStyle === 'rich');
     document.body.classList.toggle('reduced', s.animations === 'reduced');
-    if (engines) $('#q').placeholder = `${engines[s.searchEngine] || 'Google'} ile ara veya adres yaz`;
+    if (engines) $('#q').placeholder = T('nt.searchWith', { engine: engines[s.searchEngine] || 'Google' });
   }
 
   function host(url) {
@@ -39,8 +39,8 @@
   function renderStats(st, s) {
     if (s.newtabStyle !== 'rich' || !st) { $('#stats').textContent = ''; return; }
     const parts = [];
-    if (s.blockTrackers) parts.push(`<b>${st.blockedTotal.toLocaleString('tr-TR')}</b> izleyici engellendi`);
-    if (st.sleptTotal) parts.push(`<b>${st.sleptTotal.toLocaleString('tr-TR')}</b> sekme uyutuldu`);
+    if (s.blockTrackers) parts.push(T.html('nt.blocked', { n: `<b>${st.blockedTotal.toLocaleString(T.lang)}</b>` }));
+    if (st.sleptTotal) parts.push(T.html('nt.slept', { n: `<b>${st.sleptTotal.toLocaleString(T.lang)}</b>` }));
     $('#stats').innerHTML = parts.join(' · ');
   }
 
@@ -57,7 +57,7 @@
     if (priv) {
       document.body.classList.add('private');
       $('#private-note').hidden = false;
-      document.title = 'Gizli sekme';
+      document.title = T('nt.privateTitle');
     }
     applySettings(settings, engines);
     renderStats(stats, settings);

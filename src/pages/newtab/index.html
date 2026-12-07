@@ -1,12 +1,13 @@
 <!doctype html>
-<html lang="tr">
+<html lang="{{lang}}">
 <head>
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src * data:; style-src 'self' 'unsafe-inline'; script-src 'self'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Yeni sekme</title>
+<title>{{nt.title}}</title>
 <link rel="stylesheet" href="/_shared/base.css">
 <link rel="stylesheet" href="newtab.css">
+<script src="/_shared/i18n.js"></script>
 </head>
 <body>
 <div class="ambient" aria-hidden="true"><i class="a1"></i><i class="a2"></i></div>
@@ -15,17 +16,17 @@
   <p id="clock" class="clock"></p>
   <form id="search" class="search" role="search" autocomplete="off">
     <svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.4-4.4"/></svg>
-    <input id="q" type="text" spellcheck="false" placeholder="Ara veya adres yaz" aria-label="Ara veya adres yaz">
+    <input id="q" type="text" spellcheck="false" placeholder="{{nt.searchPh}}" aria-label="{{nt.searchPh}}">
   </form>
   <section id="private-note" class="private-note" hidden>
     <svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11.5h18"/><path d="m5.6 11.5 1.7-5.6a1 1 0 0 1 1.3-.65L12 6.4l3.4-1.15a1 1 0 0 1 1.3.65l1.7 5.6"/><circle cx="7.5" cy="16.2" r="2.6"/><circle cx="16.5" cy="16.2" r="2.6"/><path d="M10.1 16.2h3.8"/></svg>
     <div>
-      <h2>Gizli penceredesin</h2>
-      <p>Bu pencerede gezdiğin sayfalar geçmişe yazılmaz. Çerezler ve site verileri son gizli pencereyi kapattığında silinir.</p>
-      <p class="muted">İndirdiğin dosyalar kalır. İşvereninin, okulunun veya internet sağlayıcının ne yaptığını görmesini engellemez.</p>
+      <h2>{{nt.privateHead}}</h2>
+      <p>{{nt.privateText}}</p>
+      <p class="muted">{{nt.privateMuted}}</p>
     </div>
   </section>
-  <nav id="sites" class="sites" aria-label="Sık ziyaret edilenler"></nav>
+  <nav id="sites" class="sites" aria-label="{{nt.sites}}"></nav>
   <p id="stats" class="stats"></p>
 </main>
 <script src="newtab.js"></script>

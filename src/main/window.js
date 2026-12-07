@@ -113,6 +113,18 @@ class Window {
     this.win.setTitleBarOverlay({ color: c.bg, symbolColor: c.symbol, height: this._wcoHeight() });
   }
 
+  // Called when the UI layer (re)loads: it starts with no overlay open.
+  uiReady() {
+    if (this.overlayOpen) this.setOverlay(false);
+  }
+
+  // Language change: reload the browser chrome and the open trim:// pages.
+  reloadUI() {
+    if (!this.win || this.win.isDestroyed()) return;
+    this.ui.webContents.reload();
+    this.tabs.forEachInternal((wc) => wc.reload());
+  }
+
   applyRadius() {
     for (const t of this.tabs.tabs) if (t.view) t.view.setBorderRadius(this._radius());
   }

@@ -22,10 +22,10 @@
   // ------------------------------------------------------------ helpers
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const decodeSafe = (s) => { try { return decodeURI(s); } catch { return s; } };
-  const fmt = (n) => Number(n || 0).toLocaleString('tr-TR');
+  const fmt = (n) => Number(n || 0).toLocaleString(T.lang);
   const size = (b) => (b >= 1048576
-    ? `${(b / 1048576).toLocaleString('tr-TR', { maximumFractionDigits: 1 })} MB`
-    : `${Math.max(1, Math.round(b / 1024)).toLocaleString('tr-TR')} KB`);
+    ? `${(b / 1048576).toLocaleString(T.lang, { maximumFractionDigits: 1 })} MB`
+    : `${Math.max(1, Math.round(b / 1024)).toLocaleString(T.lang)} KB`);
   const norm = (s) => String(s || '').toLocaleLowerCase('tr').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/ı/g, 'i');
   const matches = (q, text) => { const t = norm(text); return norm(q).split(/\s+/).filter(Boolean).every((w) => t.includes(w)); };
   const looksUrl = (q) => !/\s/.test(q) && (/^[a-z][a-z0-9+.-]*:/i.test(q) || /^[^/\s]+\.[a-z¡-￿]{2,}(:\d+)?([/?#].*)?$/i.test(q) || /^localhost/i.test(q));
@@ -47,9 +47,9 @@
 
   function tabTitle(t) {
     if (t.title && !(t.error && t.title.startsWith('trim://'))) return t.title;
-    if (isNewtab(t.url)) return 'Yeni sekme';
-    if (t.url.startsWith('trim://settings')) return 'Ayarlar';
-    return display(t.url) || 'Yeni sekme';
+    if (isNewtab(t.url)) return T('ui.newTab');
+    if (t.url.startsWith('trim://settings')) return T('ui.settings');
+    return display(t.url) || T('ui.newTab');
   }
 
   for (const el of document.querySelectorAll('[data-icon]')) el.insertAdjacentHTML('afterbegin', icon(el.dataset.icon));
@@ -141,7 +141,7 @@
       els.tabs.textContent = '';
       els.sideTabs.textContent = '';
     }
-    $('#btn-sidebar').title = st.sidebarCollapsed ? 'Yan paneli genişlet' : 'Yan paneli daralt';
+    $('#btn-sidebar').title = st.sidebarCollapsed ? T('ui.sidebarExpand') : T('ui.sidebarCollapse');
     requestAnimationFrame(sendInsets);
   }
 
@@ -170,7 +170,7 @@
     el.className = 'tab';
     el.dataset.id = id;
     el.setAttribute('role', 'tab');
-    el.innerHTML = `<span class="tab-fav"></span><span class="tab-title"></span><button class="tab-audio" hidden tabindex="-1"></button><button class="tab-x" tabindex="-1" aria-label="Sekmeyi kapat" title="Kapat (Ctrl+W)">${icon('x')}</button>`;
+    el.innerHTML = `<span class="tab-fav"></span><span class="tab-title"></span><button class="tab-audio" hidden tabindex="-1"></button><button class="tab-x" tabindex="-1" aria-label="${esc(T('ui.closeTab'))}" title="${esc(T('ui.closeTabTip'))}">${icon('x')}</button>`;
     return el;
   }
 
@@ -183,7 +183,7 @@
     const title = tabTitle(t);
     const titleEl = el.children[1];
     if (titleEl.textContent !== title) titleEl.textContent = title;
-    const tip = t.sleeping ? `${title}\nUyuyor: bellek boşaltıldı, tıklayınca yeniden yüklenir` : title;
+    const tip = t.sleeping ? `${title}\n${T('ui.sleepingTip')}` : title;
     if (el.title !== tip) el.title = tip;
     const k = favKey(t);
     if (el._fav !== k) { el._fav = k; el.children[0].innerHTML = favHtml(k); }
@@ -194,7 +194,7 @@
     if (showAudio && audio._k !== ak) {
       audio._k = ak;
       audio.innerHTML = icon(ak);
-      audio.title = t.muted ? 'Sesi aç' : 'Sesi kapat';
+      audio.title = t.muted ? T('ui.unmute') : T('ui.mute');
     }
   }
 
@@ -318,7 +318,7 @@
     if (els.reload._k !== rk) {
       els.reload._k = rk;
       els.reload.innerHTML = icon(rk);
-      els.reload.title = loading ? 'Durdur' : 'Yeniden yükle (Ctrl+R)';
+      els.reload.title = loading ? T('ui.stop') : T('ui.reloadTip');
     }
     if (!omniFocused) els.address.value = display(t.url);
 
@@ -326,10 +326,10 @@
     let cls = '';
     let tip = '';
     if (!omniFocused) {
-      if (t.error) { ic = 'warn'; cls = 'insecure'; tip = 'Sayfa açılamadı'; }
-      else if (t.url.startsWith('trim://')) { if (!isNewtab(t.url)) { ic = 'logo'; cls = 'internal'; tip = 'Trim sayfası'; } }
-      else if (t.url.startsWith('https:')) { ic = 'lock'; cls = 'secure'; tip = 'Bağlantı güvenli'; }
-      else if (t.url.startsWith('http:')) { ic = 'warn'; cls = 'insecure'; tip = 'Bağlantı güvenli değil'; }
+      if (t.error) { ic = 'warn'; cls = 'insecure'; tip = T('ui.pageFailed'); }
+      else if (t.url.startsWith('trim://')) { if (!isNewtab(t.url)) { ic = 'logo'; cls = 'internal'; tip = T('ui.internalPage'); } }
+      else if (t.url.startsWith('https:')) { ic = 'lock'; cls = 'secure'; tip = T('ui.secure'); }
+      else if (t.url.startsWith('http:')) { ic = 'warn'; cls = 'insecure'; tip = T('ui.insecure'); }
       else if (t.url) ic = 'globe';
     }
     const k = ic + cls;
@@ -350,7 +350,7 @@
     els.shieldCount.textContent = on && t.blocked ? (t.blocked > 99 ? '99+' : String(t.blocked)) : '';
     const sk = on ? 'shield' : 'shieldOff';
     if (els.shieldIco._k !== sk) { els.shieldIco._k = sk; els.shieldIco.innerHTML = icon(sk); }
-    els.shield.title = on ? `İzleyici engelleme açık${t.blocked ? `: bu sayfada ${t.blocked} engellendi` : ''}` : 'İzleyici engelleme kapalı';
+    els.shield.title = on ? (t.blocked ? T('ui.shieldOnCountTip', { n: fmt(t.blocked) }) : T('ui.shieldOnTip')) : T('ui.shieldOffTip');
   }
 
   els.back.addEventListener('click', () => gz.cmd('back'));
@@ -453,7 +453,7 @@
     els.suggest.innerHTML = sugItems.map((it, i) => {
       const title = it.kind === 'history' ? (it.title || display(it.url)) : it.title || display(it.url);
       const url = it.kind === 'history' || it.kind === 'tab' ? `<span class="sg-url">${esc(display(it.url))}</span>` : '';
-      const tag = it.kind === 'search' ? `${esc(it.engine)} ile ara` : it.kind === 'tab' ? 'Sekmeye geç' : it.kind === 'url' ? 'Git' : '';
+      const tag = it.kind === 'search' ? esc(T('ui.searchWith', { engine: it.engine })) : it.kind === 'tab' ? esc(T('ui.switchToTab')) : it.kind === 'url' ? esc(T('ui.go')) : '';
       return `<div class="sg${i === sugSel ? ' sel' : ''}" data-i="${i}" role="option">${sgIcon(it)}<span class="sg-title">${esc(title)}</span>${url}${tag ? `<span class="sg-tag">${tag}</span>` : ''}</div>`;
     }).join('');
     if (Overlay.name !== 'suggest') Overlay.open('suggest', { el: els.suggest, passthrough: true });
@@ -526,7 +526,7 @@
   $('#find-close').addEventListener('click', () => closeFind());
   gz.on('find', (r) => {
     if (!findOpen) return;
-    els.findCount.textContent = r.matches ? `${r.active}/${r.matches}` : 'Sonuç yok';
+    els.findCount.textContent = r.matches ? `${r.active}/${r.matches}` : T('ui.findNone');
     els.findInput.classList.toggle('nomatch', r.matches === 0);
   });
 
@@ -542,36 +542,37 @@
 
   // menu
   const mi = (act, ic, label, kbd = '', disabled = false, arg = '') =>
-    `<button class="mi" role="menuitem" data-act="${act}"${arg ? ` data-arg="${arg}"` : ''}${disabled ? ' disabled' : ''}>${icon(ic)}<span>${label}</span>${kbd ? `<span class="hint">${kbd}</span>` : ''}</button>`;
+    `<button class="mi" role="menuitem" data-act="${act}"${arg ? ` data-arg="${arg}"` : ''}${disabled ? ' disabled' : ''}>${icon(ic)}<span>${esc(label)}</span>${kbd ? `<span class="hint">${kbd}</span>` : ''}</button>`;
 
   function menuHtml() {
     const t = active();
     const st = S.settings;
-    const seg = (mode, ic, label) => `<button data-act="apply-mode" data-mode="${mode}" class="${st.mode === mode ? 'on' : ''}">${icon(ic)}${label}</button>`;
+    const seg = (mode, ic) => `<button data-act="apply-mode" data-mode="${mode}" class="${st.mode === mode ? 'on' : ''}">${icon(ic)}${esc(T(`mode.${mode}`))}</button>`;
+    const tip = (k) => esc(T(k));
     return `
-      ${mi('new-tab', 'plus', 'Yeni sekme', 'Ctrl+T')}
-      ${mi('new-window', 'window', 'Yeni pencere', 'Ctrl+N')}
-      ${mi('new-private-window', 'incognito', 'Yeni gizli pencere', 'Ctrl+Shift+N')}
-      ${mi('reopen-tab', 'reload', 'Kapatılan sekmeyi aç', 'Ctrl+Shift+T', !S.canReopen)}
+      ${mi('new-tab', 'plus', T('ui.newTab'), 'Ctrl+T')}
+      ${mi('new-window', 'window', T('ui.newWindow'), 'Ctrl+N')}
+      ${mi('new-private-window', 'incognito', T('ui.newPrivateWindow'), 'Ctrl+Shift+N')}
+      ${mi('reopen-tab', 'reload', T('ui.reopenTab'), 'Ctrl+Shift+T', !S.canReopen)}
       <div class="msep"></div>
-      ${mi('downloads', 'download', 'İndirmeler', 'Ctrl+J')}
-      ${mi('find', 'find', 'Sayfada bul', 'Ctrl+F')}
-      <div class="mrow">${icon('search')}<span class="label">Yakınlaştır</span>
-        <button class="icon-btn" data-act="zoom-out" data-keep="1" title="Uzaklaştır (Ctrl+-)">${icon('minus')}</button>
+      ${mi('downloads', 'download', T('ui.downloads'), 'Ctrl+J')}
+      ${mi('find', 'find', T('ui.find'), 'Ctrl+F')}
+      <div class="mrow">${icon('search')}<span class="label">${tip('ui.zoom')}</span>
+        <button class="icon-btn" data-act="zoom-out" data-keep="1" title="${tip('ui.zoomOutTip')}">${icon('minus')}</button>
         <span class="zoom-val">${t ? t.zoom : 100}%</span>
-        <button class="icon-btn" data-act="zoom-in" data-keep="1" title="Yakınlaştır (Ctrl++)">${icon('plus')}</button>
-        <button class="icon-btn" data-act="fullscreen" title="Tam ekran (F11)">${icon('expand')}</button>
+        <button class="icon-btn" data-act="zoom-in" data-keep="1" title="${tip('ui.zoomInTip')}">${icon('plus')}</button>
+        <button class="icon-btn" data-act="fullscreen" title="${tip('ui.fullscreenTip')}">${icon('expand')}</button>
       </div>
-      ${mi('print', 'print', 'Yazdır…', 'Ctrl+P')}
+      ${mi('print', 'print', T('ui.print'), 'Ctrl+P')}
       <div class="msep"></div>
-      <div class="seg" role="radiogroup" aria-label="Deneyim modu">${seg('optimize', 'zap', 'Optimize')}${seg('advanced', 'layers', 'Gelişmiş')}</div>
-      ${st.mode === 'custom' ? '<div class="seg-note">Şu an özel ayarlar kullanılıyor</div>' : ''}
-      ${mi('toggle-layout', 'layout', st.tabLayout === 'vertical' ? 'Sekmeleri üste al' : 'Sekmeleri yana al', 'Ctrl+Shift+B')}
-      ${st.commandPalette ? mi('palette', 'command', 'Komut paleti', 'Ctrl+K') : ''}
-      ${mi('settings', 'sliders', 'Ayarlar', 'Ctrl+,')}
+      <div class="seg" role="radiogroup" aria-label="${tip('ui.mode')}">${seg('optimize', 'zap')}${seg('advanced', 'layers')}</div>
+      ${st.mode === 'custom' ? `<div class="seg-note">${tip('ui.customActive')}</div>` : ''}
+      ${mi('toggle-layout', 'layout', st.tabLayout === 'vertical' ? T('ui.tabsTop') : T('ui.tabsSide'), 'Ctrl+Shift+B')}
+      ${st.commandPalette ? mi('palette', 'command', T('ui.palette'), 'Ctrl+K') : ''}
+      ${mi('settings', 'sliders', T('ui.settings'), 'Ctrl+,')}
       <div class="msep"></div>
-      ${mi('devtools', 'code', 'Geliştirici araçları', 'F12')}
-      ${mi('quit', 'power', 'Çıkış')}`;
+      ${mi('devtools', 'code', T('ui.devtools'), 'F12')}
+      ${mi('quit', 'power', T('ui.quit'))}`;
   }
 
   function openMenu() {
@@ -600,12 +601,12 @@
     let host = '';
     try { host = new URL(t.url).host.replace(/^www\./, ''); } catch { /* none */ }
     return `
-      <div class="sp-head ${on ? '' : 'off'}">${icon(on ? 'shield' : 'shieldOff')}<span class="sp-title">İzleyici engelleme</span>
-        <button class="switch ${on ? 'on' : ''}" data-act="toggle-blocking" role="switch" aria-checked="${on}" aria-label="İzleyici engelleme"></button></div>
+      <div class="sp-head ${on ? '' : 'off'}">${icon(on ? 'shield' : 'shieldOff')}<span class="sp-title">${esc(T('ui.shield'))}</span>
+        <button class="switch ${on ? 'on' : ''}" data-act="toggle-blocking" role="switch" aria-checked="${on}" aria-label="${esc(T('ui.shield'))}"></button></div>
       ${on
-        ? `<div class="sp-big">${fmt(t.blocked)}</div><div class="sp-sub">${host ? `${esc(host)} üzerinde ` : 'Bu sayfada '}engellenen izleyici</div>`
-        : '<div class="sp-sub" style="margin-top:12px">Kapalı. Reklam ve analiz betikleri yüklenebilir.</div>'}
-      <div class="sp-foot">Şimdiye kadar toplam ${fmt(S.blockedTotal)} izleyici engellendi.</div>`;
+        ? `<div class="sp-big">${fmt(t.blocked)}</div><div class="sp-sub">${host ? T.html('ui.shieldBlockedOn', { host: esc(host) }) : T.html('ui.shieldBlockedHere')}</div>`
+        : `<div class="sp-sub" style="margin-top:12px">${T.html('ui.shieldOff')}</div>`}
+      <div class="sp-foot">${T.html('ui.shieldTotal', { n: fmt(S.blockedTotal) })}</div>`;
   }
   function openShield() {
     if (Overlay.name === 'shield') { Overlay.close(); return; }
@@ -622,24 +623,25 @@
     const pct = d.total ? Math.min(1, d.received / d.total) : 0;
     const meta = {
       progressing: `${size(d.received)} / ${d.total ? size(d.total) : '?'}`,
-      paused: 'Duraklatıldı',
-      completed: `${size(d.total || d.received)} · Tamamlandı`,
-      cancelled: 'İptal edildi',
-      interrupted: 'Yarıda kaldı',
+      paused: T.html('dl.paused'),
+      completed: `${size(d.total || d.received)} · ${T.html('dl.completed')}`,
+      cancelled: T.html('dl.cancelled'),
+      interrupted: T.html('dl.interrupted'),
     }[d.state] || '';
+    const btn = (act, ic, key) => `<button class="icon-btn" data-dl="${act}" title="${T.html(key)}">${icon(ic)}</button>`;
     const acts = d.state === 'completed'
-      ? `<button class="icon-btn" data-dl="open" title="Aç">${icon('external')}</button><button class="icon-btn" data-dl="show" title="Klasörde göster">${icon('folder')}</button>`
+      ? btn('open', 'external', 'dl.open') + btn('show', 'folder', 'dl.show')
       : d.state === 'progressing' || d.state === 'paused'
-        ? `<button class="icon-btn" data-dl="cancel" title="İptal et">${icon('x')}</button>`
-        : `<button class="icon-btn" data-dl="remove" title="Listeden kaldır">${icon('x')}</button>`;
+        ? btn('cancel', 'x', 'dl.cancel')
+        : btn('remove', 'x', 'dl.remove');
     const bar = d.state === 'progressing' || d.state === 'paused' ? `<div class="dl-bar"><i style="transform:scaleX(${pct.toFixed(3)})"></i></div>` : '';
     return `<div class="dl" data-id="${d.id}"><div class="dl-ico">${icon('download')}</div><div class="dl-body"><div class="dl-name" title="${esc(d.name)}">${esc(d.name)}</div><div class="dl-meta">${meta}</div>${bar}</div><div class="dl-acts">${acts}</div></div>`;
   }
   function downloadsHtml() {
     const list = S.downloads;
     const done = list.some((d) => d.state !== 'progressing' && d.state !== 'paused');
-    return `<div class="dp-head"><b>İndirmeler</b>${done ? '<button data-act="downloads-clear">Temizle</button>' : ''}</div>${
-      list.length ? list.map(dlRow).join('') : '<div class="dp-empty">Henüz indirme yok</div>'}`;
+    return `<div class="dp-head"><b>${T.html('ui.downloads')}</b>${done ? `<button data-act="downloads-clear">${T.html('dl.clear')}</button>` : ''}</div>${
+      list.length ? list.map(dlRow).join('') : `<div class="dp-empty">${T.html('dl.empty')}</div>`}`;
   }
   function openDownloads() {
     if (Overlay.name === 'downloads') { Overlay.close(); return; }
@@ -678,27 +680,27 @@
 
   // ------------------------------------------------------------ command palette (keyboard: no animation)
   const COMMANDS = [
-    { id: 'new-tab', label: 'Yeni sekme', icon: 'plus', kbd: 'Ctrl+T' },
-    { id: 'new-window', label: 'Yeni pencere', icon: 'window', kbd: 'Ctrl+N' },
-    { id: 'new-private-window', label: 'Yeni gizli pencere', icon: 'incognito', kbd: 'Ctrl+Shift+N' },
-    { id: 'close-tab', label: 'Sekmeyi kapat', icon: 'x', kbd: 'Ctrl+W' },
-    { id: 'close-window', label: 'Pencereyi kapat', icon: 'x', kbd: 'Ctrl+Shift+W' },
-    { id: 'reopen-tab', label: 'Kapatılan sekmeyi yeniden aç', icon: 'reload', kbd: 'Ctrl+Shift+T' },
-    { id: 'reload', label: 'Sayfayı yeniden yükle', icon: 'reload', kbd: 'Ctrl+R' },
-    { id: 'find', label: 'Sayfada bul', icon: 'find', kbd: 'Ctrl+F' },
-    { id: 'settings', label: 'Ayarlar', icon: 'sliders', kbd: 'Ctrl+,' },
-    { id: 'apply-mode', arg: 'optimize', label: 'Optimize moduna geç', icon: 'zap' },
-    { id: 'apply-mode', arg: 'advanced', label: 'Gelişmiş moduna geç', icon: 'layers' },
-    { id: 'toggle-layout', label: 'Sekme düzenini değiştir (yatay / dikey)', icon: 'layout', kbd: 'Ctrl+Shift+B' },
-    { id: 'toggle-sidebar', label: 'Yan paneli daralt / genişlet', icon: 'sidebar' },
-    { id: 'toggle-blocking', label: 'İzleyici engellemeyi aç / kapat', icon: 'shield' },
-    { id: 'downloads', label: 'İndirmeler', icon: 'download', kbd: 'Ctrl+J' },
-    { id: 'zoom-in', label: 'Yakınlaştır', icon: 'plus', kbd: 'Ctrl++' },
-    { id: 'zoom-out', label: 'Uzaklaştır', icon: 'minus', kbd: 'Ctrl+-' },
-    { id: 'zoom-reset', label: 'Yakınlaştırmayı sıfırla', icon: 'search', kbd: 'Ctrl+0' },
-    { id: 'print', label: 'Yazdır', icon: 'print', kbd: 'Ctrl+P' },
-    { id: 'fullscreen', label: 'Tam ekran', icon: 'expand', kbd: 'F11' },
-    { id: 'devtools', label: 'Geliştirici araçları', icon: 'code', kbd: 'F12' },
+    { id: 'new-tab', key: 'cmd.newTab', icon: 'plus', kbd: 'Ctrl+T' },
+    { id: 'new-window', key: 'cmd.newWindow', icon: 'window', kbd: 'Ctrl+N' },
+    { id: 'new-private-window', key: 'cmd.newPrivateWindow', icon: 'incognito', kbd: 'Ctrl+Shift+N' },
+    { id: 'close-tab', key: 'cmd.closeTab', icon: 'x', kbd: 'Ctrl+W' },
+    { id: 'close-window', key: 'cmd.closeWindow', icon: 'x', kbd: 'Ctrl+Shift+W' },
+    { id: 'reopen-tab', key: 'cmd.reopenTab', icon: 'reload', kbd: 'Ctrl+Shift+T' },
+    { id: 'reload', key: 'cmd.reload', icon: 'reload', kbd: 'Ctrl+R' },
+    { id: 'find', key: 'cmd.find', icon: 'find', kbd: 'Ctrl+F' },
+    { id: 'settings', key: 'cmd.settings', icon: 'sliders', kbd: 'Ctrl+,' },
+    { id: 'apply-mode', arg: 'optimize', key: 'cmd.modeOptimize', icon: 'zap' },
+    { id: 'apply-mode', arg: 'advanced', key: 'cmd.modeAdvanced', icon: 'layers' },
+    { id: 'toggle-layout', key: 'cmd.toggleLayout', icon: 'layout', kbd: 'Ctrl+Shift+B' },
+    { id: 'toggle-sidebar', key: 'cmd.toggleSidebar', icon: 'sidebar' },
+    { id: 'toggle-blocking', key: 'cmd.toggleBlocking', icon: 'shield' },
+    { id: 'downloads', key: 'cmd.downloads', icon: 'download', kbd: 'Ctrl+J' },
+    { id: 'zoom-in', key: 'cmd.zoomIn', icon: 'plus', kbd: 'Ctrl++' },
+    { id: 'zoom-out', key: 'cmd.zoomOut', icon: 'minus', kbd: 'Ctrl+-' },
+    { id: 'zoom-reset', key: 'cmd.zoomReset', icon: 'search', kbd: 'Ctrl+0' },
+    { id: 'print', key: 'cmd.print', icon: 'print', kbd: 'Ctrl+P' },
+    { id: 'fullscreen', key: 'cmd.fullscreen', icon: 'expand', kbd: 'F11' },
+    { id: 'devtools', key: 'cmd.devtools', icon: 'code', kbd: 'F12' },
   ];
   const pal = { items: [], sel: 0, seq: 0, tabs: [] };
 
@@ -723,17 +725,18 @@
     const q = els.palInput.value.trim();
     const seq = ++pal.seq;
     const items = [];
-    if (q) items.push({ group: '', kind: 'go', label: looksUrl(q) ? `Git: ${q}` : `Ara: ${q}`, icon: looksUrl(q) ? 'globe' : 'search', input: q });
+    if (q) items.push({ group: '', kind: 'go', label: T(looksUrl(q) ? 'pal.go' : 'pal.search', { q }), icon: looksUrl(q) ? 'globe' : 'search', input: q });
     pal.tabs.filter((t) => !q || matches(q, `${t.title} ${t.url}`)).slice(0, q ? 6 : 8)
-      .forEach((t) => items.push({ group: 'Sekmeler', kind: 'tab', id: t.id, label: t.title || display(t.url) || 'Yeni sekme', sub: display(t.url), favicon: t.favicon, icon: 'tab', active: t.active }));
-    COMMANDS.filter((c) => !q || matches(q, c.label)).forEach((c) => items.push({ group: 'Komutlar', kind: 'cmd', ...c }));
+      .forEach((t) => items.push({ group: T('pal.tabs'), kind: 'tab', id: t.id, label: t.title || display(t.url) || T('ui.newTab'), sub: display(t.url), favicon: t.favicon, icon: 'tab', active: t.active }));
+    COMMANDS.map((c) => ({ ...c, label: T(c.key) })).filter((c) => !q || matches(q, c.label))
+      .forEach((c) => items.push({ group: T('pal.commands'), kind: 'cmd', ...c }));
     drawPalette(items);
     if (!q) return;
     const hist = (await gz.query('history', q)) || [];
     if (seq !== pal.seq || Overlay.name !== 'palette') return;
     const open = new Set(pal.tabs.map((t) => t.url));
     hist.filter((h) => !open.has(h.url)).slice(0, 5)
-      .forEach((h) => items.push({ group: 'Geçmiş', kind: 'history', label: h.title || display(h.url), sub: display(h.url), favicon: h.favicon, icon: 'clock', url: h.url }));
+      .forEach((h) => items.push({ group: T('pal.history'), kind: 'history', label: h.title || display(h.url), sub: display(h.url), favicon: h.favicon, icon: 'clock', url: h.url }));
     drawPalette(items);
   }
 
@@ -743,11 +746,11 @@
     let html = '';
     let group = null;
     items.forEach((it, i) => {
-      if (it.group && it.group !== group) { group = it.group; html += `<div class="pal-group">${group}</div>`; }
-      const tag = it.kbd ? `<span class="sg-tag"><kbd>${it.kbd}</kbd></span>` : it.active ? '<span class="sg-tag">Şu anki sekme</span>' : '';
+      if (it.group && it.group !== group) { group = it.group; html += `<div class="pal-group">${esc(group)}</div>`; }
+      const tag = it.kbd ? `<span class="sg-tag"><kbd>${it.kbd}</kbd></span>` : it.active ? `<span class="sg-tag">${T.html('pal.current')}</span>` : '';
       html += `<div class="sg${i === pal.sel ? ' sel' : ''}" data-i="${i}" role="option">${palIcon(it)}<span class="sg-title">${esc(it.label)}</span>${it.sub ? `<span class="sg-url">${esc(it.sub)}</span>` : ''}${tag}</div>`;
     });
-    els.palList.innerHTML = html || '<div class="dp-empty">Sonuç yok</div>';
+    els.palList.innerHTML = html || `<div class="dp-empty">${T.html('pal.none')}</div>`;
   }
 
   function movePalette(step) {
@@ -835,6 +838,8 @@
     Overlay.open('onboarding', { layer: false });
     window.GZOnboarding.show(INFO, {
       choose: (mode) => gz.cmd('onboarding-done', mode),
+      language: S.settings.language,
+      setLanguage: (value) => gz.cmd('set', { key: 'language', value }),
       hidden: () => {
         Overlay.close('onboarding');
         gz.cmd('focus-address');
@@ -846,10 +851,11 @@
 
   (async () => {
     const r = await gz.ready();
+    T.load(r.i18n.dict, r.i18n.lang);
     INFO = r.info;
     render(r.state);
     body.classList.remove('booting');
-    if (r.state.private) els.privateChip.innerHTML = `${icon('incognito')}<span>Gizli</span>`;
+    if (r.state.private) els.privateChip.innerHTML = `${icon('incognito')}<span>${T.html('ui.private')}</span>`;
     if (!r.state.settings.onboarded && !r.state.private) startOnboarding();
     requestAnimationFrame(() => {
       sendInsets();
