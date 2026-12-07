@@ -216,6 +216,7 @@ class Window {
   buildState() {
     return {
       tabs: this.tabs.snapshot(),
+      groups: this.tabs.groupsSnapshot(),
       activeId: this.tabs.activeId,
       settings: this.core.publicSettings(),
       downloads: this.profile.downloads.snapshot(),
@@ -256,7 +257,8 @@ class Window {
   sessionData() {
     return {
       bounds: this.bounds(),
-      tabs: this.tabs.tabs.map((t) => ({ url: t.displayUrl || t.url, title: t.title, favicon: t.favicon })),
+      tabs: this.tabs.tabs.map((t) => ({ url: t.displayUrl || t.url, title: t.title, favicon: t.favicon, group: t.groupId || undefined })),
+      groups: this.tabs.groupsSnapshot(),
       active: Math.max(0, this.tabs.tabs.findIndex((t) => t.id === this.tabs.activeId)),
     };
   }
@@ -265,9 +267,10 @@ class Window {
     const list = (Array.isArray(data.tabs) ? data.tabs : []).filter((t) => t && typeof t.url === 'string' && t.url).slice(0, 300);
     if (!list.length && !extraUrls.length) { this.tabs.create(NEWTAB); return; }
     const active = extraUrls.length ? -1 : Math.min(Math.max(0, data.active | 0), list.length - 1);
-    list.forEach((t, i) => this.tabs.create(t.url, { sleeping: i !== active, activate: false, title: t.title, favicon: t.favicon }));
+    const pairs = list.map((t, i) => [this.tabs.create(t.url, { sleeping: i !== active, activate: false, title: t.title, favicon: t.favicon }), t.group]);
     if (active >= 0) this.tabs.activate(this.tabs.tabs[active].id);
-    extraUrls.forEach((u) => this.tabs.create(u));
+    if (Array.isArray(data.groups) && data.groups.length) this.tabs.restoreGroups(data.groups, pairs.filter((p) => p[1]));
+    extraUrls.forEach((u) => this.tabs.create(u, { index: this.tabs.tabs.length }));
   }
 
   // ------------------------------------------------------------ tabs host
@@ -467,12 +470,35 @@ class Window {
     Menu.buildFromTemplate(items).popup({ window: this.win, ...pos });
   }
 
+  // Tabs in collapsed groups are skipped, like they are on screen.
   cycle(step) {
-    const n = this.tabs.tabs.length;
+    const list = this.tabs.tabs.filter((t) => t.id === this.tabs.activeId || this.tabs._visible(t));
+    const n = list.length;
     if (n < 2) return;
-    const i = this.tabs.tabs.findIndex((t) => t.id === this.tabs.activeId);
-    this.tabs.activate(this.tabs.tabs[(i + step + n) % n].id);
+    const i = list.findIndex((t) => t.id === this.tabs.activeId);
+    this.tabs.activate(list[(i + step + n) % n].id);
     this.focusPageOrAddress();
+  }
+
+  groupItems(t) {
+    const tabs = this.tabs;
+    const tr = this.core.t;
+    const others = [...tabs.groups.values()].filter((g) => g.id !== t.groupId);
+    const items = [{ label: tr('group.addNew'), click: () => this.newGroup([t.id], 'click') }];
+    if (others.length) {
+      items.push({
+        label: tr('group.addTo'),
+        submenu: others.map((g) => ({ label: g.title || tr('group.untitled', { n: tabs._runOf(g.id).length }), click: () => tabs.addToGroup(t.id, g.id) })),
+      });
+    }
+    if (t.groupId) items.push({ label: tr('group.remove'), click: () => tabs.removeFromGroup(t.id) });
+    return items;
+  }
+
+  newGroup(ids, anchor) {
+    const g = this.tabs.newGroup(ids);
+    // after the state push that carries the new group
+    if (g) setImmediate(() => this.send('cmd', { name: 'group-edit', id: g.id, fresh: true, animate: anchor === 'click' }));
   }
 
   tabMenu(id) {
@@ -489,6 +515,8 @@ class Window {
       { label: tr('menu.duplicate'), click: () => tabs.create(t.displayUrl || t.url, { index: i + 1 }) },
       { label: t.muted ? tr('menu.unmute') : tr('menu.mute'), enabled: !!t.view, click: () => tabs.setMuted(t, !t.muted) },
       { label: tr('menu.sleep'), enabled: !!t.view && t.id !== tabs.activeId, click: () => this.core.countSleep(tabs.sleep(t)) },
+      { type: 'separator' },
+      ...this.groupItems(t),
       { type: 'separator' },
       { label: tr('menu.close'), accelerator: 'CmdOrCtrl+W', click: () => tabs.close(id) },
       { label: tr('menu.closeOthers'), enabled: tabs.tabs.length > 1, click: () => { tabs.activate(t.id); closeMany(tabs.tabs.filter((x) => x !== t)); } },
@@ -526,7 +554,16 @@ class Window {
         const t = n === 9 ? tabs.tabs[tabs.tabs.length - 1] : tabs.tabs[n - 1];
         if (t) { tabs.activate(t.id); this.focusPageOrAddress(); }
       },
-      'move-tab': (a) => a && tabs.move(a.id, a.index),
+      'move-tab': (a) => a && tabs.move(a.id, a.index, a.group),
+      'tab-group': (a) => {
+        const t = (a && a.id && tabs.get(a.id)) || tabs.active;
+        if (t) this.newGroup([t.id], a && a.from);
+      },
+      'group-update': (a) => a && tabs.updateGroup(a.id, a),
+      'group-toggle': (id) => { const g = tabs.groups.get(id); if (g) tabs.setCollapsed(id, !g.collapsed); },
+      'group-new-tab': (id) => { if (tabs.newTabInGroup(id)) this.focusAddress(); },
+      'group-ungroup': (id) => tabs.ungroup(id),
+      'group-close': (id) => tabs.closeGroup(id),
       'tab-menu': (id) => this.tabMenu(id),
       'mute-tab': (id) => { const t = tabs.get(id); if (t) tabs.setMuted(t, !t.muted); },
       navigate: (a) => {

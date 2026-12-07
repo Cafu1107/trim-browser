@@ -19,8 +19,9 @@ module.exports = async (api) => {
     }
     throw new Error(`timeout waiting for ${what}`);
   };
-  const ui = (js) => api.ui.webContents.executeJavaScript(js);
-  const page = (js) => api.tabs.activeView().webContents.executeJavaScript(js);
+  const where = (js) => (e) => { throw new Error(`${e.message}\n  in: ${js.trim().slice(0, 160)}`); };
+  const ui = (js) => api.ui.webContents.executeJavaScript(js).catch(where(js));
+  const page = (js) => api.tabs.activeView().webContents.executeJavaScript(js).catch(where(js));
   const shot = async (name, win = api.win) => {
     await wait(250);
     const b = win.getBounds();

@@ -7,6 +7,8 @@ const ZOOM_STEPS = [0.25, 0.33, 0.5, 0.67, 0.75, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.
 const PRELOAD = path.join(__dirname, '..', 'preload', 'internal.js');
 
 let nextId = 1;
+let nextGroupId = 1;
+const GROUP_COLORS = ['blue', 'red', 'yellow', 'green', 'pink', 'purple', 'cyan', 'orange', 'grey'];
 
 function errorPageUrl(url, code, desc) {
   const q = new URLSearchParams({ u: url, c: String(code), d: desc || '' });
@@ -36,6 +38,7 @@ class TabManager {
     this.tabs = [];
     this.activeId = null;
     this.closed = [];
+    this.groups = new Map(); // id -> { id, title, color, collapsed }
   }
 
   get active() { return this.tabs.find((t) => t.id === this.activeId) || null; }
@@ -63,6 +66,7 @@ class TabManager {
     };
     const index = Number.isInteger(opts.index) ? Math.max(0, Math.min(opts.index, this.tabs.length)) : this.tabs.length;
     this.tabs.splice(index, 0, tab);
+    this._fitGroup(tab, opts.openerId ? this.get(opts.openerId) : null);
     if (opts.sleeping) tab.sleeping = true;
     else this._wake(tab);
     if (opts.activate !== false) this.activate(tab.id);
@@ -204,6 +208,8 @@ class TabManager {
   activate(id) {
     const tab = this.get(id);
     if (!tab) return;
+    const g = this._group(tab.groupId);
+    if (g) g.collapsed = false;
     const prev = this.active;
     if (prev && prev !== tab) {
       prev.lastActive = Date.now();
@@ -222,10 +228,11 @@ class TabManager {
     const i = this.indexOf(tab);
     const url = tab.displayUrl || tab.url;
     if (!url.startsWith(NEWTAB)) {
-      this.closed.push({ url, title: tab.title, favicon: tab.favicon, index: i });
+      this.closed.push({ url, title: tab.title, favicon: tab.favicon, index: i, groupId: tab.groupId || null });
       if (this.closed.length > 25) this.closed.shift();
     }
     this.tabs.splice(i, 1);
+    this._prune();
     for (const t of this.tabs) if (t.openerId === tab.id) t.openerId = null;
     if (tab.view) {
       this.host.detach(tab.view);
@@ -244,15 +251,176 @@ class TabManager {
 
   reopen() {
     const c = this.closed.pop();
-    if (c) this.create(c.url, { index: c.index, title: c.title, favicon: c.favicon });
+    if (!c) return;
+    const t = this.create(c.url, { index: c.index, title: c.title, favicon: c.favicon, activate: false });
+    // back into its group if that group is still there, next to it
+    if (c.groupId && this._group(c.groupId) && !t.groupId) {
+      const i = this.indexOf(t);
+      if ([this.tabs[i - 1], this.tabs[i + 1]].some((x) => x && x.groupId === c.groupId)) t.groupId = c.groupId;
+    }
+    this.activate(t.id);
   }
 
-  move(id, index) {
+  // `group` is the UI's hint at a group's edge: a group id to join it, null to stay out of it.
+  move(id, index, group) {
     const tab = this.get(id);
     if (!tab) return;
     const from = this.indexOf(tab);
     this.tabs.splice(from, 1);
     this.tabs.splice(Math.max(0, Math.min(index, this.tabs.length)), 0, tab);
+    this._fitGroup(tab);
+    const i = this.indexOf(tab);
+    const near = [this.tabs[i - 1], this.tabs[i + 1]].filter(Boolean).map((t) => t.groupId || null);
+    if (group === null && tab.groupId && near.filter((g) => g === tab.groupId).length < 2) tab.groupId = null;
+    else if (group && this._group(group) && near.includes(group) && !(near[0] && near[0] === near[1])) tab.groupId = group;
+    this._prune();
+    this.host.changed();
+  }
+
+  // ------------------------------------------------------------ tab groups
+  // A group's tabs always sit next to each other. A tab dropped or opened between two tabs of
+  // a group joins it; a tab opened from a grouped tab next to its group joins too; a grouped
+  // tab moved away from its group leaves it.
+  _group(id) { return id ? this.groups.get(id) || null : null; }
+  _runOf(gid) { return this.tabs.filter((t) => t.groupId === gid); }
+  _visible(t) { const g = this._group(t.groupId); return !g || !g.collapsed; }
+
+  _fitGroup(tab, opener = null) {
+    const i = this.indexOf(tab);
+    const lg = this.tabs[i - 1] ? this.tabs[i - 1].groupId || null : null;
+    const rg = this.tabs[i + 1] ? this.tabs[i + 1].groupId || null : null;
+    if (lg && lg === rg) tab.groupId = lg;
+    else if (opener && opener.groupId && (lg === opener.groupId || rg === opener.groupId)) tab.groupId = opener.groupId;
+    else if (tab.groupId && lg !== tab.groupId && rg !== tab.groupId) tab.groupId = null;
+    this._prune();
+  }
+
+  _prune() {
+    for (const id of this.groups.keys()) if (!this.tabs.some((t) => t.groupId === id)) this.groups.delete(id);
+  }
+
+  // Put `list` at `at`, but never inside another group's run.
+  _place(list, at) {
+    let i = Math.max(0, Math.min(at, this.tabs.length));
+    const left = this.tabs[i - 1];
+    const right = this.tabs[i];
+    if (left && right && left.groupId && left.groupId === right.groupId) {
+      while (i < this.tabs.length && this.tabs[i].groupId === left.groupId) i++;
+    }
+    this.tabs.splice(i, 0, ...list);
+  }
+
+  newGroup(tabIds, opts = {}) {
+    const list = tabIds.map((id) => this.get(id)).filter(Boolean);
+    if (!list.length) return null;
+    const used = new Set([...this.groups.values()].map((g) => g.color));
+    const color = GROUP_COLORS.includes(opts.color) ? opts.color : GROUP_COLORS.find((c) => !used.has(c)) || GROUP_COLORS[this.groups.size % GROUP_COLORS.length];
+    const g = { id: nextGroupId++, title: cleanGroupTitle(opts.title), color, collapsed: false };
+    this.groups.set(g.id, g);
+    const at = Math.min(...list.map((t) => this.indexOf(t)));
+    for (const t of list) this.tabs.splice(this.indexOf(t), 1);
+    this._place(list, at);
+    for (const t of list) t.groupId = g.id;
+    this._prune();
+    this.host.changed();
+    return g;
+  }
+
+  addToGroup(tabId, gid) {
+    const t = this.get(tabId);
+    if (!t || !this._group(gid) || t.groupId === gid) return;
+    this.tabs.splice(this.indexOf(t), 1);
+    const run = this._runOf(gid);
+    this.tabs.splice(this.indexOf(run[run.length - 1]) + 1, 0, t);
+    t.groupId = gid;
+    this._prune();
+    this.host.changed();
+  }
+
+  removeFromGroup(tabId) {
+    const t = this.get(tabId);
+    if (!t || !t.groupId) return;
+    const gid = t.groupId;
+    const i = this.indexOf(t);
+    this.tabs.splice(i, 1);
+    const run = this._runOf(gid);
+    t.groupId = null;
+    this.tabs.splice(run.length ? this.indexOf(run[run.length - 1]) + 1 : i, 0, t);
+    this._prune();
+    this.host.changed();
+  }
+
+  updateGroup(gid, patch = {}) {
+    const g = this._group(gid);
+    if (!g) return;
+    if (typeof patch.title === 'string') g.title = cleanGroupTitle(patch.title);
+    if (GROUP_COLORS.includes(patch.color)) g.color = patch.color;
+    this.host.changed();
+  }
+
+  ungroup(gid) {
+    for (const t of this.tabs) if (t.groupId === gid) t.groupId = null;
+    this.groups.delete(gid);
+    this.host.changed();
+  }
+
+  closeGroup(gid) {
+    const run = this._runOf(gid);
+    // closing a group never closes the window
+    if (run.length && run.length === this.tabs.length) this.create(NEWTAB, { index: this.tabs.length });
+    for (const t of run) this.close(t.id);
+  }
+
+  // Collapsing the group the user is in moves them to the nearest tab outside it.
+  setCollapsed(gid, on) {
+    const g = this._group(gid);
+    if (!g) return;
+    g.collapsed = !!on;
+    const a = this.active;
+    if (g.collapsed && a && a.groupId === gid) {
+      const i = this.indexOf(a);
+      const next = this.tabs.slice(i + 1).find((t) => this._visible(t)) || this.tabs.slice(0, i).reverse().find((t) => this._visible(t));
+      if (next) this.activate(next.id);
+      else this.create(NEWTAB);
+    }
+    this.host.changed();
+  }
+
+  newTabInGroup(gid) {
+    const run = this._runOf(gid);
+    if (!run.length) return null;
+    const t = this.create(NEWTAB, { index: this.indexOf(run[run.length - 1]) + 1, activate: false });
+    t.groupId = gid;
+    this.activate(t.id);
+    return t;
+  }
+
+  groupsSnapshot() {
+    return [...this.groups.values()].map((g) => ({ ...g }));
+  }
+
+  // Session restore: saved groups + each tab's saved group id (old ids are remapped).
+  restoreGroups(groups, pairs) {
+    const map = new Map();
+    for (const sg of Array.isArray(groups) ? groups.slice(0, 100) : []) {
+      if (!sg || map.has(sg.id)) continue;
+      const g = { id: nextGroupId++, title: cleanGroupTitle(sg.title), color: GROUP_COLORS.includes(sg.color) ? sg.color : 'grey', collapsed: !!sg.collapsed };
+      this.groups.set(g.id, g);
+      map.set(sg.id, g.id);
+    }
+    for (const [tab, old] of pairs) if (map.has(old)) tab.groupId = map.get(old);
+    // keep runs together even if the saved order was off
+    for (const gid of map.values()) {
+      const run = this._runOf(gid);
+      if (run.length < 2) continue;
+      const at = this.indexOf(run[0]);
+      for (const t of run) this.tabs.splice(this.indexOf(t), 1);
+      this.tabs.splice(at, 0, ...run);
+    }
+    const a = this.active;
+    const ag = a && this._group(a.groupId);
+    if (ag) ag.collapsed = false;
+    this._prune();
     this.host.changed();
   }
 
@@ -337,6 +505,7 @@ class TabManager {
       const wc = t.view && t.view.webContents;
       return {
         id: t.id,
+        groupId: t.groupId || null,
         title: t.title,
         url: t.displayUrl || t.url,
         favicon: t.favicon,
@@ -358,4 +527,8 @@ class TabManager {
   }
 }
 
-module.exports = { TabManager, errorTarget, readerTarget };
+function cleanGroupTitle(v) {
+  return typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, 60) : '';
+}
+
+module.exports = { TabManager, errorTarget, readerTarget, GROUP_COLORS };

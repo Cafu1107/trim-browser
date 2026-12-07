@@ -1,0 +1,16 @@
+{
+  "settings": { "onboarded": true, "language": "tr" },
+  "session": { "windows": [ {
+    "tabs": [
+      { "url": "trim://history/", "title": "Geçmiş", "group": 7 },
+      { "url": "trim://bookmarks/", "title": "Yer imleri", "group": 7 },
+      { "url": "trim://newtab/", "title": "" },
+      { "url": "trim://settings/", "title": "Ayarlar", "group": 9 }
+    ],
+    "groups": [
+      { "id": 7, "title": "Araştırma", "color": "green", "collapsed": false },
+      { "id": 9, "title": "", "color": "purple", "collapsed": true }
+    ],
+    "active": 2
+  } ] }
+}

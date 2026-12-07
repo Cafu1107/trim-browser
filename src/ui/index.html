@@ -82,6 +82,15 @@
     <label class="bp-field" id="bp-folder-row"><span data-i18n="bm.folder"></span><select id="bp-folder"></select></label>
     <div class="bp-acts"><button class="bp-btn" id="bp-remove" data-i18n="bm.remove"></button><button class="bp-btn primary" id="bp-done" data-i18n="bm.done"></button></div>
   </div>
+  <div id="grp-pop" class="pop pop-anim" role="dialog" hidden>
+    <input id="gp-name" type="text" spellcheck="false" maxlength="60" data-i18n-ph="group.namePh" data-i18n-aria="group.namePh">
+    <div id="gp-colors" role="radiogroup" data-i18n-aria="group.color"></div>
+    <div class="gp-acts">
+      <button class="mi" data-act="group-new-tab" data-icon="plus"><span data-i18n="group.newTab"></span></button>
+      <button class="mi" data-act="group-ungroup" data-icon="ungroup"><span data-i18n="group.ungroup"></span></button>
+      <button class="mi" data-act="group-close" data-icon="x"><span data-i18n="group.close"></span></button>
+    </div>
+  </div>
   <div id="palette" class="pop" hidden>
     <div class="pal-input"><span data-icon="search"></span><input id="pal-input" type="text" spellcheck="false" data-i18n-ph="pal.placeholder" data-i18n-aria="ui.palette"></div>
     <div id="pal-list" role="listbox"></div>

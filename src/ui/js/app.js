@@ -16,6 +16,7 @@
     reader: $('#btn-reader'), pip: $('#btn-pip'),
     star: $('#btn-star'), bmbar: $('#bmbar'), bmItems: $('#bm-items'), bmMore: $('#bm-more'),
     bmPop: $('#bm-pop'), bpTitle: $('#bp-title'), bpName: $('#bp-name'), bpFolder: $('#bp-folder'), bpFolderRow: $('#bp-folder-row'),
+    grpPop: $('#grp-pop'), gpName: $('#gp-name'), gpColors: $('#gp-colors'),
   };
 
   let S = null;
@@ -148,6 +149,7 @@
     if (lastLayout !== st.tabLayout) {
       lastLayout = st.tabLayout;
       tabEls.clear();
+      groupEls.clear();
       els.tabs.textContent = '';
       els.sideTabs.textContent = '';
     }
@@ -201,7 +203,7 @@
     el.className = 'tab';
     el.dataset.id = id;
     el.setAttribute('role', 'tab');
-    el.innerHTML = `<span class="tab-fav"></span><span class="tab-title"></span><button class="tab-audio" hidden tabindex="-1"></button><button class="tab-x" tabindex="-1" aria-label="${esc(T('ui.closeTab'))}" title="${esc(T('ui.closeTabTip'))}">${icon('x')}</button>`;
+    el.innerHTML = `<span class="tab-fav"></span><span class="tab-title"></span><button class="tab-audio" hidden tabindex="-1"></button><button class="tab-x" tabindex="-1" aria-label="${esc(T('ui.closeTab'))}" title="${esc(T('ui.closeTabTip'))}">${icon('x')}</button><span class="tab-gline"></span>`;
     return el;
   }
 
@@ -229,23 +231,70 @@
     }
   }
 
+  // ------------------------------------------------------------ tab groups
+  // A group shows as a chip before its first tab; its tabs carry the group's color.
+  const groupEls = new Map();
+  const GROUP_COLORS = { grey: 'group.colorGrey', blue: 'group.colorBlue', red: 'group.colorRed', yellow: 'group.colorYellow', green: 'group.colorGreen', pink: 'group.colorPink', purple: 'group.colorPurple', cyan: 'group.colorCyan', orange: 'group.colorOrange' };
+  const groupOf = (id) => (S && S.groups ? S.groups.find((g) => g.id === id) : null) || null;
+
+  function makeGroupChip(gid) {
+    const el = document.createElement('div');
+    el.className = 'tgroup';
+    el.dataset.gid = gid;
+    el.setAttribute('role', 'button');
+    el.innerHTML = `<span class="tg-chev">${icon('down')}</span><span class="tg-dot"></span><span class="tg-title"></span><span class="tg-count"></span>`;
+    return el;
+  }
+
+  function updateGroupChip(el, g, count) {
+    el.dataset.color = g.color;
+    el.classList.toggle('collapsed', !!g.collapsed);
+    el.classList.toggle('untitled', !g.title);
+    el.setAttribute('aria-expanded', String(!g.collapsed));
+    if (el.children[2].textContent !== g.title) el.children[2].textContent = g.title;
+    // the sidebar has room to say what an unnamed group is; the strip shows just the count
+    const side = el.parentElement === els.sideTabs;
+    el.children[3].textContent = !g.title ? (side ? T('group.untitled', { n: count }) : String(count)) : g.collapsed ? String(count) : '';
+    const tip = `${g.title || T('group.untitled', { n: count })}\n${T('group.chipTip')}`;
+    if (el.title !== tip) el.title = tip;
+  }
+
   function renderTabs(activeChanged) {
     const box = tabBox();
     const seen = new Set();
+    const seenGroups = new Set();
     let prev = null;
     const dragging = drag && drag.moved;
-    for (const t of S.tabs) {
-      let el = tabEls.get(t.id);
-      if (!el) { el = makeTab(t.id); tabEls.set(t.id, el); }
-      seen.add(t.id);
+    const place = (el) => {
       if (!dragging) {
         const want = prev ? prev.nextSibling : box.firstChild;
         if (el !== want) box.insertBefore(el, want);
       }
       prev = el;
+    };
+    S.tabs.forEach((t, i) => {
+      const g = groupOf(t.groupId);
+      if (g && !seenGroups.has(g.id)) {
+        seenGroups.add(g.id);
+        let chip = groupEls.get(g.id);
+        if (!chip) { chip = makeGroupChip(g.id); groupEls.set(g.id, chip); }
+        place(chip);
+        updateGroupChip(chip, g, S.tabs.filter((x) => x.groupId === g.id).length);
+      }
+      let el = tabEls.get(t.id);
+      if (!el) { el = makeTab(t.id); tabEls.set(t.id, el); }
+      seen.add(t.id);
+      place(el);
       updateTab(el, t);
-    }
+      const next = S.tabs[i + 1];
+      if (g) el.dataset.color = g.color; else delete el.dataset.color;
+      el.classList.toggle('grouped', !!g);
+      el.classList.toggle('g-last', !!g && (!next || next.groupId !== g.id));
+      el.classList.toggle('collapsed', !!g && !!g.collapsed && t.id !== S.activeId);
+    });
     for (const [id, el] of tabEls) if (!seen.has(id)) { el.remove(); tabEls.delete(id); }
+    for (const [id, el] of groupEls) if (!seenGroups.has(id)) { el.remove(); groupEls.delete(id); }
+    if (Overlay.name === 'group' && grpEdit && !groupEls.has(grpEdit.id)) Overlay.close('group');
     if (box === els.tabs) {
       for (const el of tabEls.values()) el.classList.toggle('narrow', el.getBoundingClientRect().width < 76);
     }
@@ -254,6 +303,7 @@
   }
 
   const tabIdOf = (node) => Number(node.closest('.tab').dataset.id);
+  const groupIdOf = (node) => Number(node.closest('.tgroup').dataset.gid);
 
   let drag = null;
   function onTabPointerDown(e) {
@@ -275,17 +325,30 @@
     drag.moved = true;
     drag.el.classList.add('dragging');
     drag.el.style.transform = drag.vertical ? `translateY(${d}px)` : `translateX(${d}px)`;
-    const others = [...drag.box.children].filter((x) => x !== drag.el);
+    // Slots are counted over the visible tabs; tabs in collapsed groups are skipped.
+    const others = [...drag.box.querySelectorAll('.tab:not(.collapsed)')].filter((x) => x !== drag.el);
+    const mid = (el) => { const r = el.getBoundingClientRect(); return drag.vertical ? r.top + r.height / 2 : r.left + r.width / 2; };
     let idx = 0;
-    for (const o of others) {
-      const r = o.getBoundingClientRect();
-      if (pos > (drag.vertical ? r.top + r.height / 2 : r.left + r.width / 2)) idx++;
+    for (const o of others) if (pos > mid(o)) idx++;
+    const order = S.tabs.filter((t) => t.id !== drag.id);
+    const index = idx < others.length ? order.findIndex((t) => t.id === Number(others[idx].dataset.id)) : order.length;
+    // At a group's left edge the chip decides: past its middle joins the group, before it stays out.
+    let group;
+    let mark = idx < others.length ? others[idx] : null;
+    const target = order[index];
+    const before = order[index - 1];
+    if (target && target.groupId && (!before || before.groupId !== target.groupId)) {
+      const chip = groupEls.get(target.groupId);
+      if (chip && chip.offsetParent) {
+        if (pos > mid(chip)) group = target.groupId;
+        else { group = null; mark = chip; }
+      }
     }
-    drag.index = idx;
-    others.forEach((o, i) => {
-      o.classList.toggle('drop-before', i === idx);
-      o.classList.toggle('drop-after', idx === others.length && i === others.length - 1);
-    });
+    drag.index = index;
+    drag.group = group;
+    for (const x of drag.box.querySelectorAll('.drop-before, .drop-after')) x.classList.remove('drop-before', 'drop-after');
+    if (mark) mark.classList.add('drop-before');
+    else if (others.length) others[others.length - 1].classList.add('drop-after');
   });
 
   function endDrag(e) {
@@ -297,7 +360,9 @@
     for (const x of d.box.querySelectorAll('.drop-before, .drop-after')) x.classList.remove('drop-before', 'drop-after');
     if (d.moved && d.index != null) {
       const from = S.tabs.findIndex((t) => t.id === d.id);
-      if (d.index !== from) gz.cmd('move-tab', { id: d.id, index: d.index });
+      const t = S.tabs[from];
+      const regroup = t && (d.group === null ? !!t.groupId : d.group != null && d.group !== t.groupId);
+      if (d.index !== from || regroup) gz.cmd('move-tab', { id: d.id, index: d.index, group: d.group });
       else renderTabs(false);
     }
   }
@@ -307,7 +372,8 @@
   for (const box of [els.tabs, els.sideTabs]) {
     box.addEventListener('pointerdown', onTabPointerDown);
     box.addEventListener('click', (e) => {
-      if (e.target.closest('.tab-x')) gz.cmd('close-tab', tabIdOf(e.target));
+      if (e.target.closest('.tgroup')) gz.cmd('group-toggle', groupIdOf(e.target));
+      else if (e.target.closest('.tab-x')) gz.cmd('close-tab', tabIdOf(e.target));
       else if (e.target.closest('.tab-audio')) gz.cmd('mute-tab', tabIdOf(e.target));
     });
     box.addEventListener('mousedown', (e) => { if (e.button === 1) e.preventDefault(); });
@@ -317,6 +383,11 @@
       gz.cmd('close-tab', tabIdOf(e.target));
     });
     box.addEventListener('contextmenu', (e) => {
+      if (e.target.closest('.tgroup')) {
+        e.preventDefault();
+        openGroupEdit({ id: groupIdOf(e.target), animate: true });
+        return;
+      }
       if (!e.target.closest('.tab')) return;
       e.preventDefault();
       gz.cmd('tab-menu', tabIdOf(e.target));
@@ -744,6 +815,7 @@
     { id: 'close-tab', key: 'cmd.closeTab', icon: 'x', kbd: 'Ctrl+W' },
     { id: 'close-window', key: 'cmd.closeWindow', icon: 'x', kbd: 'Ctrl+Shift+W' },
     { id: 'reopen-tab', key: 'cmd.reopenTab', icon: 'reload', kbd: 'Ctrl+Shift+T' },
+    { id: 'tab-group', key: 'cmd.tabGroup', icon: 'group' },
     { id: 'reload', key: 'cmd.reload', icon: 'reload', kbd: 'Ctrl+R' },
     { id: 'find', key: 'cmd.find', icon: 'find', kbd: 'Ctrl+F' },
     { id: 'reader', key: 'cmd.reader', icon: 'book', kbd: 'F9' },
@@ -838,7 +910,7 @@
     else if (it.kind === 'history') gz.cmd('navigate', { input: it.url });
     else if (it.kind === 'tab') gz.cmd('activate-tab', it.id);
     else if (it.id === 'downloads') openDownloads();
-    else { gz.cmd(it.id, it.arg); if (!/^(find|new-tab|new-window|new-private-window|close-window|bookmark-page)$/.test(it.id)) gz.cmd('focus-page'); }
+    else { gz.cmd(it.id, it.arg); if (!/^(find|new-tab|new-window|new-private-window|close-window|bookmark-page|tab-group)$/.test(it.id)) gz.cmd('focus-page'); }
   }
 
   els.palInput.addEventListener('input', () => { pal.sel = 0; renderPalette(); });
@@ -984,6 +1056,57 @@
     Overlay.close('bookmark');
   });
 
+  // ------------------------------------------------------------ group editor (chip right-click, new group)
+  let grpEdit = null;
+  els.gpColors.innerHTML = Object.entries(GROUP_COLORS).map(([c, key]) =>
+    `<button class="gp-c" role="radio" data-color="${c}" aria-label="${esc(T(key))}" title="${esc(T(key))}"></button>`).join('');
+
+  function openGroupEdit(c) {
+    const g = groupOf(c.id);
+    const chip = groupEls.get(c.id);
+    if (!g || !chip) return;
+    if (Overlay.name) Overlay.close();
+    grpEdit = { id: g.id, title: g.title, act: false };
+    els.gpName.value = g.title;
+    for (const b of els.gpColors.children) b.setAttribute('aria-checked', String(b.dataset.color === g.color));
+    const r = chip.getBoundingClientRect();
+    const w = 264;
+    const left = Math.min(window.innerWidth - w - 8, Math.max(8, r.left));
+    els.grpPop.style.top = `${r.bottom + 6}px`;
+    els.grpPop.style.left = `${left}px`;
+    els.grpPop.style.setProperty('--origin', `${Math.max(12, r.left + Math.min(r.width, 40) / 2 - left)}px top`);
+    Overlay.open('group', { el: els.grpPop, animate: !!c.animate && S.settings.animations !== 'reduced', onClose: closeGroupEdit });
+    els.gpName.focus();
+    els.gpName.select();
+  }
+
+  function closeGroupEdit() {
+    const edit = grpEdit;
+    grpEdit = null;
+    if (edit && !edit.act) gz.cmd('focus-page');
+  }
+
+  els.gpName.addEventListener('input', () => {
+    if (grpEdit) gz.cmd('group-update', { id: grpEdit.id, title: els.gpName.value });
+  });
+  els.gpName.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') { e.preventDefault(); Overlay.close('group'); }
+  });
+  els.gpColors.addEventListener('click', (e) => {
+    const b = e.target.closest('.gp-c');
+    if (!b || !grpEdit) return;
+    for (const x of els.gpColors.children) x.setAttribute('aria-checked', String(x === b));
+    gz.cmd('group-update', { id: grpEdit.id, color: b.dataset.color });
+  });
+  els.grpPop.querySelector('.gp-acts').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-act]');
+    if (!b || !grpEdit) return;
+    const id = grpEdit.id;
+    grpEdit.act = b.dataset.act !== 'group-ungroup';
+    Overlay.close('group');
+    gz.cmd(b.dataset.act, id);
+  });
+
   // Escape closes whatever overlay is open (suggestions and onboarding handle their own keys).
   document.addEventListener('keydown', (e) => {
     if (e.key !== 'Escape' || !Overlay.name || Overlay.name === 'suggest' || Overlay.name === 'onboarding') return;
@@ -1007,6 +1130,7 @@
     else if (name === 'downloads') openDownloads();
     else if (name === 'onboarding') startOnboarding();
     else if (name === 'bookmark-edit') openBookmarkEdit(c);
+    else if (name === 'group-edit') openGroupEdit(c);
   });
 
   function render(s) {
@@ -1065,5 +1189,5 @@
     });
   })();
 
-  window.__gz = { Overlay, render: () => S, openMenu, openPalette, openShield, openDownloads, bar: () => overflowIds };
+  window.__gz = { Overlay, render: () => S, openMenu, openPalette, openShield, openDownloads, bar: () => overflowIds, openGroupEdit };
 })();

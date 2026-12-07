@@ -51,6 +51,8 @@
     cpu: '<rect x="6.5" y="6.5" width="11" height="11" rx="2"/><path d="M10 10h4v4h-4zM9.5 3.5v3M14.5 3.5v3M9.5 17.5v3M14.5 17.5v3M3.5 9.5h3M3.5 14.5h3M17.5 9.5h3M17.5 14.5h3"/>',
     book: '<path d="M12 6.5c-1.8-1.3-4.3-2-7.5-2v13c3.2 0 5.7.7 7.5 2 1.8-1.3 4.3-2 7.5-2v-13c-3.2 0-5.7.7-7.5 2z"/><path d="M12 6.5v13"/>',
     pip: '<rect x="3" y="5" width="18" height="14" rx="2.5"/><rect x="12" y="11.5" width="6.5" height="5" rx="1" fill="currentColor" stroke="none"/>',
+    group: '<rect x="3.5" y="8" width="12.5" height="11.5" rx="2"/><path d="M7.5 4.5h10.5a2.5 2.5 0 0 1 2.5 2.5v10"/>',
+    ungroup: '<rect x="3.5" y="10.5" width="9" height="9" rx="2"/><rect x="11.5" y="4.5" width="9" height="9" rx="2"/>',
     logo: '<path d="M11 4.5A7.5 7.5 0 1 0 18.5 12H11V4.5z"/><path d="M14 2.2a7.5 7.5 0 0 1 7.5 7.5H14V2.2z" opacity=".55"/>',
   };
   window.icon = (name, cls = '') =>
