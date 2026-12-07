@@ -388,6 +388,29 @@ body.sidebar-collapsed #side-tabs .tg-title, body.sidebar-collapsed #side-tabs .
 body.sidebar-collapsed #side-tabs .tab.grouped { margin-left: 0; }
 body.sidebar-collapsed #side-tabs .tab-gline { left: 1px; }
 
+/* ------------------------------------------------------------------ split view */
+/* The panes are page views; this layer only shows in the gaps: focus ring + divider. */
+#split { position: absolute; inset: 0; pointer-events: none; }
+#sp-ring { position: absolute; top: 0; bottom: 0; border-radius: 10px; box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--accent) 75%, transparent); }
+#sp-div {
+  position: absolute; top: 0; bottom: 0; width: 10px;
+  display: grid; place-items: center;
+  pointer-events: auto; cursor: col-resize;
+}
+#sp-div i { width: 4px; height: 36px; border-radius: 2px; background: var(--line-2); transition: background-color var(--t-hover) ease; }
+@media (hover: hover) and (pointer: fine) {
+  #sp-div:hover i { background: var(--accent); }
+}
+body.split-dragging #sp-div i { background: var(--accent); }
+body.split-dragging, body.split-dragging * { cursor: col-resize !important; }
+
+.tab.paired { background: var(--fill-2); color: var(--text); }
+.tab.split-l:not(.active):not(.paired), .tab.split-r:not(.active):not(.paired) { background: var(--fill-1); }
+#tabs .tab.split-l { border-top-right-radius: 3px; border-bottom-right-radius: 3px; }
+#tabs .tab.split-r { border-top-left-radius: 3px; border-bottom-left-radius: 3px; margin-left: -1px; }
+#side-tabs .tab.split-l { border-bottom-left-radius: 3px; border-bottom-right-radius: 3px; }
+#side-tabs .tab.split-r { border-top-left-radius: 3px; border-top-right-radius: 3px; margin-top: -1px; }
+
 /* group editor */
 #grp-pop { width: 264px; padding: 10px; display: flex; flex-direction: column; gap: 10px; }
 #gp-name {

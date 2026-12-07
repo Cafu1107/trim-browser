@@ -1,0 +1,11 @@
+{
+  "settings": { "onboarded": true, "language": "tr" },
+  "session": { "windows": [ {
+    "tabs": [
+      { "url": "trim://history/", "title": "Geçmiş", "split": 0.4 },
+      { "url": "trim://bookmarks/", "title": "Yer imleri" },
+      { "url": "trim://newtab/", "title": "" }
+    ],
+    "active": 2
+  } ] }
+}

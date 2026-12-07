@@ -11,6 +11,20 @@ const { NEWTAB, resolveInput, searchUrl } = require('./url');
 
 const SRC = path.join(__dirname, '..');
 
+// Split view geometry: two halves with a gap for the divider; panes sit inside their half
+// with room for the focus ring. Mirrored in ui/js/app.js.
+const SPLIT_GAP = 10;
+const SPLIT_PAD = 2;
+const SPLIT_RADIUS = 8;
+function splitRects(r, ratio) {
+  const lw = Math.round((r.width - SPLIT_GAP) * ratio);
+  return [
+    { x: r.x, y: r.y, width: lw, height: r.height },
+    { x: r.x + lw + SPLIT_GAP, y: r.y, width: Math.max(0, r.width - lw - SPLIT_GAP), height: r.height },
+  ];
+}
+const inset = (r, d) => ({ x: r.x + d, y: r.y + d, width: Math.max(0, r.width - 2 * d), height: Math.max(0, r.height - 2 * d) });
+
 function onScreen(b) {
   return screen.getAllDisplays().some(({ workArea: a }) =>
     b.x < a.x + a.width - 80 && b.x + b.width > a.x + 80 && b.y >= a.y - 10 && b.y < a.y + a.height - 40);
@@ -132,7 +146,8 @@ class Window {
   }
 
   applyRadius() {
-    for (const t of this.tabs.tabs) if (t.view) t.view.setBorderRadius(this._radius());
+    for (const t of this.tabs.tabs) if (t.view) { t.view._radius = this._radius(); t.view.setBorderRadius(t.view._radius); }
+    this.layout();
   }
 
   // ------------------------------------------------------------ layout & z-order
@@ -147,13 +162,28 @@ class Window {
     if (!this.win || this.win.isDestroyed()) return;
     const { width, height } = this.win.getContentBounds();
     this.ui.setBounds({ x: 0, y: 0, width, height });
-    const view = this.tabs && this.tabs.activeView();
-    if (view) view.setBounds(this.contentRect());
+    if (!this.tabs) return;
+    const rect = this.contentRect();
+    const shown = this.tabs.shown().filter((t) => t.view);
+    const split = shown.length === 2 && !this.htmlFullscreen ? this.tabs.splitState() : null;
+    if (split) {
+      // must match splitRects() in ui/js/app.js
+      const rects = splitRects(rect, split.ratio);
+      shown.forEach((t, i) => this._place(t.view, inset(rects[i], SPLIT_PAD), SPLIT_RADIUS, true));
+    } else {
+      for (const t of shown) this._place(t.view, rect, this._radius(), t.id === this.tabs.activeId);
+    }
+  }
+
+  _place(view, bounds, radius, visible) {
+    view.setVisible(visible);
+    if (!visible) return;
+    view.setBounds(bounds);
+    if (view._radius !== radius) { view._radius = radius; view.setBorderRadius(radius); }
   }
 
   attach(view) {
     view.setBounds(this.contentRect());
-    view.setBorderRadius(this._radius());
     this.win.contentView.addChildView(view);
     if (this.overlayOpen) this.win.contentView.addChildView(this.ui);
   }
@@ -166,9 +196,9 @@ class Window {
   // UI's transparent "hole"); while a menu/popup is open the UI goes on top instead.
   setOverlay(open) {
     this.overlayOpen = !!open;
-    const view = this.tabs.activeView();
-    if (this.overlayOpen || !view) this.win.contentView.addChildView(this.ui);
-    else this.win.contentView.addChildView(view);
+    const views = this.tabs.shown().map((t) => t.view).filter(Boolean);
+    if (this.overlayOpen || !views.length) this.win.contentView.addChildView(this.ui);
+    else for (const v of views) this.win.contentView.addChildView(v);
     if (this.overlayOpen) this.ui.webContents.focus();
   }
 
@@ -186,8 +216,6 @@ class Window {
     if (on && !this.htmlFullscreen) this.fullscreenBeforeHtml = this.win.isFullScreen();
     this.htmlFullscreen = on;
     if (!this.fullscreenBeforeHtml) this.win.setFullScreen(on);
-    const view = this.tabs.activeView();
-    if (view) view.setBorderRadius(this._radius());
     this.layout();
     this.changed();
   }
@@ -217,6 +245,7 @@ class Window {
     return {
       tabs: this.tabs.snapshot(),
       groups: this.tabs.groupsSnapshot(),
+      split: this.tabs.splitState(),
       activeId: this.tabs.activeId,
       settings: this.core.publicSettings(),
       downloads: this.profile.downloads.snapshot(),
@@ -257,7 +286,10 @@ class Window {
   sessionData() {
     return {
       bounds: this.bounds(),
-      tabs: this.tabs.tabs.map((t) => ({ url: t.displayUrl || t.url, title: t.title, favicon: t.favicon, group: t.groupId || undefined })),
+      tabs: this.tabs.tabs.map((t) => ({
+        url: t.displayUrl || t.url, title: t.title, favicon: t.favicon, group: t.groupId || undefined,
+        split: this.tabs.unit(t)[0] === t && t.splitId ? this.tabs.splits.get(t.splitId).ratio : undefined,
+      })),
       groups: this.tabs.groupsSnapshot(),
       active: Math.max(0, this.tabs.tabs.findIndex((t) => t.id === this.tabs.activeId)),
     };
@@ -268,6 +300,9 @@ class Window {
     if (!list.length && !extraUrls.length) { this.tabs.create(NEWTAB); return; }
     const active = extraUrls.length ? -1 : Math.min(Math.max(0, data.active | 0), list.length - 1);
     const pairs = list.map((t, i) => [this.tabs.create(t.url, { sleeping: i !== active, activate: false, title: t.title, favicon: t.favicon }), t.group]);
+    const splits = [];
+    list.forEach((t, i) => { if (typeof t.split === 'number' && list[i + 1] && list[i + 1].group === t.group) splits.push([pairs[i][0], t.split]); });
+    this.tabs.restoreSplits(splits);
     if (active >= 0) this.tabs.activate(this.tabs.tabs[active].id);
     if (Array.isArray(data.groups) && data.groups.length) this.tabs.restoreGroups(data.groups, pairs.filter((p) => p[1]));
     extraUrls.forEach((u) => this.tabs.create(u, { index: this.tabs.tabs.length }));
@@ -281,6 +316,9 @@ class Window {
       changed: () => this.changed(),
       attach: (v) => this.attach(v),
       detach: (v) => this.detach(v),
+      layout: () => this.layout(),
+      // clicking into the other half of a split makes it the active pane
+      focused: (tab) => { if (tab.id !== this.tabs.activeId && this.tabs.shown().includes(tab)) this.tabs.activate(tab.id); },
       decorateView: (v) => v.setBorderRadius(this._radius()),
       visited: (url, title, fav) => { if (!this.private) this.core.history.visit(url, title, fav); },
       titled: (url, title) => { if (!this.private) this.core.history.update(url, { title }); },
@@ -298,6 +336,7 @@ class Window {
           params,
           t: this.core.t,
           openTab: (url, activate) => this.tabs.create(url, { activate, index: this.tabs.childIndex(tab), openerId: tab.id }),
+          openSplit: (url) => this.openInSplit(tab, url),
           openPrivate: this.private ? null : (url) => this.core.openWindow({ private: true, urls: [url] }),
           search: (text) => this.tabs.create(searchUrl(text, this.S.searchEngine), { index: this.tabs.childIndex(tab), openerId: tab.id }),
           pip: (point, frame) => reader.pip(tab.view && tab.view.webContents, point, frame),
@@ -495,6 +534,26 @@ class Window {
     return items;
   }
 
+  splitItems(t) {
+    const tabs = this.tabs;
+    const tr = this.core.t;
+    if (t.splitId) {
+      return [
+        { label: tr('split.swap'), click: () => tabs.swapSplit(t.id) },
+        { label: tr('split.close'), click: () => tabs.unsplit(t.id) },
+      ];
+    }
+    if (t.id === tabs.activeId) return [{ label: tr('split.newTab'), click: () => this.run('split-new') }];
+    return [{ label: tr('split.withActive'), click: () => this.run('split-with', t.id) }];
+  }
+
+  // A link opened "in split view" goes to the other pane, or starts a split with a new tab.
+  openInSplit(tab, url) {
+    const p = this.tabs.partner(tab);
+    if (p) { this.tabs.navigate(p, url); this.tabs.activate(p.id); } else this.tabs.splitWithNew(tab.id, url);
+    this.focusPage();
+  }
+
   newGroup(ids, anchor) {
     const g = this.tabs.newGroup(ids);
     // after the state push that carries the new group
@@ -517,6 +576,8 @@ class Window {
       { label: tr('menu.sleep'), enabled: !!t.view && t.id !== tabs.activeId, click: () => this.core.countSleep(tabs.sleep(t)) },
       { type: 'separator' },
       ...this.groupItems(t),
+      { type: 'separator' },
+      ...this.splitItems(t),
       { type: 'separator' },
       { label: tr('menu.close'), accelerator: 'CmdOrCtrl+W', click: () => tabs.close(id) },
       { label: tr('menu.closeOthers'), enabled: tabs.tabs.length > 1, click: () => { tabs.activate(t.id); closeMany(tabs.tabs.filter((x) => x !== t)); } },
@@ -560,6 +621,12 @@ class Window {
         if (t) this.newGroup([t.id], a && a.from);
       },
       'group-update': (a) => a && tabs.updateGroup(a.id, a),
+      'split-new': () => { const t = tabs.active; if (t && tabs.splitWithNew(t.id)) this.focusAddress(); },
+      'split-with': (id) => { const t = tabs.active; if (t && tabs.get(id) && t.id !== id) { tabs.split(t.id, id); this.focusPage(); } },
+      'split-toggle': () => { const t = tabs.active; if (!t) return; if (t.splitId) { tabs.unsplit(t.id); this.focusPage(); } else this.run('split-new'); },
+      'split-swap': () => { const t = tabs.active; if (t) tabs.swapSplit(t.id); },
+      'split-close': (id) => tabs.unsplit(typeof id === 'number' ? id : tabs.activeId),
+      'split-ratio': (a) => { const t = tabs.active; if (t && a) tabs.setSplitRatio(t.id, Number(a.ratio), !!a.done); },
       'group-toggle': (id) => { const g = tabs.groups.get(id); if (g) tabs.setCollapsed(id, !g.collapsed); },
       'group-new-tab': (id) => { if (tabs.newTabInGroup(id)) this.focusAddress(); },
       'group-ungroup': (id) => tabs.ungroup(id),

@@ -15,6 +15,7 @@
   "ctx.noSuggestions": "No hay sugerencias",
   "ctx.addToDictionary": "Añadir al diccionario",
   "ctx.openLinkNewTab": "Abrir enlace en una pestaña nueva",
+  "ctx.openLinkSplit": "Abrir enlace en vista dividida",
   "ctx.openLinkPrivate": "Abrir enlace en una ventana privada",
   "ctx.copyLink": "Copiar dirección del enlace",
   "ctx.openImageNewTab": "Abrir imagen en una pestaña nueva",
@@ -182,6 +183,7 @@
   "cmd.closeWindow": "Cerrar ventana",
   "cmd.reopenTab": "Reabrir pestaña cerrada",
   "cmd.tabGroup": "Añadir pestaña a un grupo nuevo",
+  "cmd.splitToggle": "Activar o desactivar vista dividida",
   "cmd.reload": "Volver a cargar la página",
   "cmd.find": "Buscar en la página",
   "cmd.settings": "Ajustes",
@@ -524,5 +526,11 @@
   "group.colorPink": "Rosa",
   "group.colorPurple": "Morado",
   "group.colorCyan": "Cian",
-  "group.colorOrange": "Naranja"
+  "group.colorOrange": "Naranja",
+
+  "split.newTab": "Dividir con una pestaña nueva",
+  "split.withActive": "Abrir junto a la pestaña actual",
+  "split.close": "Cerrar vista dividida",
+  "split.swap": "Intercambiar paneles",
+  "split.divider": "Arrastra para cambiar el tamaño · Doble clic para centrar"
 }

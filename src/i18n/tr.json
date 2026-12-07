@@ -15,6 +15,7 @@
   "ctx.noSuggestions": "Öneri yok",
   "ctx.addToDictionary": "Sözlüğe ekle",
   "ctx.openLinkNewTab": "Bağlantıyı yeni sekmede aç",
+  "ctx.openLinkSplit": "Bağlantıyı bölünmüş görünümde aç",
   "ctx.openLinkPrivate": "Bağlantıyı gizli pencerede aç",
   "ctx.copyLink": "Bağlantı adresini kopyala",
   "ctx.openImageNewTab": "Resmi yeni sekmede aç",
@@ -182,6 +183,7 @@
   "cmd.closeWindow": "Pencereyi kapat",
   "cmd.reopenTab": "Kapatılan sekmeyi yeniden aç",
   "cmd.tabGroup": "Sekmeyi yeni gruba ekle",
+  "cmd.splitToggle": "Bölünmüş görünümü aç / kapat",
   "cmd.reload": "Sayfayı yeniden yükle",
   "cmd.find": "Sayfada bul",
   "cmd.settings": "Ayarlar",
@@ -524,5 +526,11 @@
   "group.colorPink": "Pembe",
   "group.colorPurple": "Mor",
   "group.colorCyan": "Turkuaz",
-  "group.colorOrange": "Turuncu"
+  "group.colorOrange": "Turuncu",
+
+  "split.newTab": "Yeni sekmeyle böl",
+  "split.withActive": "Etkin sekmeyle yan yana aç",
+  "split.close": "Bölünmüş görünümü kapat",
+  "split.swap": "Bölmelerin yerini değiştir",
+  "split.divider": "Sürükle: yeniden boyutlandır · Çift tık: ortala"
 }

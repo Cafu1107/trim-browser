@@ -7,7 +7,7 @@ function truncate(s, n) {
 }
 
 // Native right-click menu for web pages.
-function showContextMenu({ win, wc, params, t, openTab, openPrivate, search, pip, reader }) {
+function showContextMenu({ win, wc, params, t, openTab, openSplit, openPrivate, search, pip, reader }) {
   const p = params;
   const items = [];
   const sep = () => { if (items.length && items[items.length - 1].type !== 'separator') items.push({ type: 'separator' }); };
@@ -23,6 +23,7 @@ function showContextMenu({ win, wc, params, t, openTab, openPrivate, search, pip
 
   if (p.linkURL) {
     items.push({ label: t('ctx.openLinkNewTab'), click: () => openTab(p.linkURL, false) });
+    if (openSplit && /^(https?|file):/i.test(p.linkURL)) items.push({ label: t('ctx.openLinkSplit'), click: () => openSplit(p.linkURL) });
     if (openPrivate && /^https?:/i.test(p.linkURL)) items.push({ label: t('ctx.openLinkPrivate'), click: () => openPrivate(p.linkURL) });
     items.push({ label: t('ctx.copyLink'), click: () => clipboard.writeText(p.linkURL) });
     sep();

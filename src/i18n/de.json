@@ -15,6 +15,7 @@
   "ctx.noSuggestions": "Keine Vorschläge",
   "ctx.addToDictionary": "Zum Wörterbuch hinzufügen",
   "ctx.openLinkNewTab": "Link in neuem Tab öffnen",
+  "ctx.openLinkSplit": "Link in geteilter Ansicht öffnen",
   "ctx.openLinkPrivate": "Link in privatem Fenster öffnen",
   "ctx.copyLink": "Linkadresse kopieren",
   "ctx.openImageNewTab": "Bild in neuem Tab öffnen",
@@ -182,6 +183,7 @@
   "cmd.closeWindow": "Fenster schließen",
   "cmd.reopenTab": "Geschlossenen Tab wieder öffnen",
   "cmd.tabGroup": "Tab zu neuer Gruppe hinzufügen",
+  "cmd.splitToggle": "Geteilte Ansicht ein/aus",
   "cmd.reload": "Seite neu laden",
   "cmd.find": "Auf Seite suchen",
   "cmd.settings": "Einstellungen",
@@ -524,5 +526,11 @@
   "group.colorPink": "Pink",
   "group.colorPurple": "Lila",
   "group.colorCyan": "Türkis",
-  "group.colorOrange": "Orange"
+  "group.colorOrange": "Orange",
+
+  "split.newTab": "Mit neuem Tab teilen",
+  "split.withActive": "Neben dem aktuellen Tab öffnen",
+  "split.close": "Geteilte Ansicht schließen",
+  "split.swap": "Bereiche tauschen",
+  "split.divider": "Ziehen: Größe ändern · Doppelklick: zentrieren"
 }

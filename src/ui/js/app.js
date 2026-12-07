@@ -17,6 +17,7 @@
     star: $('#btn-star'), bmbar: $('#bmbar'), bmItems: $('#bm-items'), bmMore: $('#bm-more'),
     bmPop: $('#bm-pop'), bpTitle: $('#bp-title'), bpName: $('#bp-name'), bpFolder: $('#bp-folder'), bpFolderRow: $('#bp-folder-row'),
     grpPop: $('#grp-pop'), gpName: $('#gp-name'), gpColors: $('#gp-colors'),
+    split: $('#split'), spRing: $('#sp-ring'), spDiv: $('#sp-div'),
   };
 
   let S = null;
@@ -291,6 +292,9 @@
       el.classList.toggle('grouped', !!g);
       el.classList.toggle('g-last', !!g && (!next || next.groupId !== g.id));
       el.classList.toggle('collapsed', !!g && !!g.collapsed && t.id !== S.activeId);
+      el.classList.toggle('split-l', t.split === 'l');
+      el.classList.toggle('split-r', t.split === 'r');
+      el.classList.toggle('paired', !!S.split && t.id !== S.activeId && (t.id === S.split.left || t.id === S.split.right));
     });
     for (const [id, el] of tabEls) if (!seen.has(id)) { el.remove(); tabEls.delete(id); }
     for (const [id, el] of groupEls) if (!seenGroups.has(id)) { el.remove(); groupEls.delete(id); }
@@ -684,6 +688,7 @@
       ${mi('find', 'find', T('ui.find'), 'Ctrl+F')}
       ${mi('reader', 'book', t && t.reader ? T('ui.readerExit') : T('ui.reader'), 'F9', !(t && (t.readerable || t.reader)))}
       ${t && t.pipable ? mi('pip', 'pip', T('ui.pip')) : ''}
+      ${mi('split-toggle', 'split', S.split ? T('split.close') : T('split.newTab'))}
       <div class="mrow">${icon('search')}<span class="label">${tip('ui.zoom')}</span>
         <button class="icon-btn" data-act="zoom-out" data-keep="1" title="${tip('ui.zoomOutTip')}">${icon('minus')}</button>
         <span class="zoom-val">${t ? t.zoom : 100}%</span>
@@ -816,6 +821,8 @@
     { id: 'close-window', key: 'cmd.closeWindow', icon: 'x', kbd: 'Ctrl+Shift+W' },
     { id: 'reopen-tab', key: 'cmd.reopenTab', icon: 'reload', kbd: 'Ctrl+Shift+T' },
     { id: 'tab-group', key: 'cmd.tabGroup', icon: 'group' },
+    { id: 'split-toggle', key: 'cmd.splitToggle', icon: 'split' },
+    { id: 'split-swap', key: 'split.swap', icon: 'swap', when: () => !!S.split },
     { id: 'reload', key: 'cmd.reload', icon: 'reload', kbd: 'Ctrl+R' },
     { id: 'find', key: 'cmd.find', icon: 'find', kbd: 'Ctrl+F' },
     { id: 'reader', key: 'cmd.reader', icon: 'book', kbd: 'F9' },
@@ -866,7 +873,7 @@
     if (q) items.push({ group: '', kind: 'go', label: T(looksUrl(q) ? 'pal.go' : 'pal.search', { q }), icon: looksUrl(q) ? 'globe' : 'search', input: q });
     pal.tabs.filter((t) => !q || matches(q, `${t.title} ${t.url}`)).slice(0, q ? 6 : 8)
       .forEach((t) => items.push({ group: T('pal.tabs'), kind: 'tab', id: t.id, label: t.title || display(t.url) || T('ui.newTab'), sub: display(t.url), favicon: t.favicon, icon: 'tab', active: t.active }));
-    COMMANDS.map((c) => ({ ...c, label: T(c.key) })).filter((c) => !q || matches(q, c.label))
+    COMMANDS.filter((c) => !c.when || c.when()).map((c) => ({ ...c, label: T(c.key) })).filter((c) => !q || matches(q, c.label))
       .forEach((c) => items.push({ group: T('pal.commands'), kind: 'cmd', ...c }));
     drawPalette(items);
     if (!q) return;
@@ -910,7 +917,7 @@
     else if (it.kind === 'history') gz.cmd('navigate', { input: it.url });
     else if (it.kind === 'tab') gz.cmd('activate-tab', it.id);
     else if (it.id === 'downloads') openDownloads();
-    else { gz.cmd(it.id, it.arg); if (!/^(find|new-tab|new-window|new-private-window|close-window|bookmark-page|tab-group)$/.test(it.id)) gz.cmd('focus-page'); }
+    else { gz.cmd(it.id, it.arg); if (!/^(find|new-tab|new-window|new-private-window|close-window|bookmark-page|tab-group|split-toggle)$/.test(it.id)) gz.cmd('focus-page'); }
   }
 
   els.palInput.addEventListener('input', () => { pal.sel = 0; renderPalette(); });
@@ -1056,6 +1063,70 @@
     Overlay.close('bookmark');
   });
 
+  // ------------------------------------------------------------ split view
+  // The two panes are page views laid out by the main process; this layer draws what shows
+  // through the gaps: a ring around the active pane and the divider between them.
+  const SPLIT_GAP = 10; // must match window.js
+  let splitDrag = null;
+
+  function splitRects(width, height, ratio) {
+    const lw = Math.round((width - SPLIT_GAP) * ratio);
+    return [{ x: 0, w: lw }, { x: lw + SPLIT_GAP, w: Math.max(0, width - lw - SPLIT_GAP) }].map((r) => ({ ...r, h: height }));
+  }
+
+  function renderSplit(ratio) {
+    const sp = S && S.split;
+    els.split.hidden = !sp;
+    if (!sp) return;
+    const box = els.holeInner.getBoundingClientRect();
+    const r = ratio ?? sp.ratio;
+    const [l, rt] = splitRects(box.width, box.height, r);
+    const side = S.activeId === sp.right ? rt : l;
+    Object.assign(els.spRing.style, { left: `${side.x}px`, width: `${side.w}px` });
+    els.spDiv.style.left = `${l.w}px`;
+    els.spDiv.setAttribute('aria-valuenow', String(Math.round(r * 100)));
+  }
+  new ResizeObserver(() => renderSplit(splitDrag && splitDrag.ratio)).observe(els.holeInner);
+
+  els.spDiv.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0 || !S.split) return;
+    e.preventDefault();
+    splitDrag = { pointerId: e.pointerId, ratio: S.split.ratio, raf: 0 };
+    els.spDiv.setPointerCapture(e.pointerId);
+    body.classList.add('split-dragging');
+    // the UI layer goes over the pages so the pointer keeps reaching it
+    Overlay.open('split-drag', { layer: false, onClose: () => endSplitDrag() });
+  });
+  els.spDiv.addEventListener('pointermove', (e) => {
+    if (!splitDrag || e.pointerId !== splitDrag.pointerId) return;
+    const box = els.holeInner.getBoundingClientRect();
+    splitDrag.ratio = Math.min(0.85, Math.max(0.15, (e.clientX - box.left - SPLIT_GAP / 2) / Math.max(1, box.width - SPLIT_GAP)));
+    renderSplit(splitDrag.ratio);
+    if (!splitDrag.raf) {
+      splitDrag.raf = requestAnimationFrame(() => {
+        if (!splitDrag) return;
+        splitDrag.raf = 0;
+        gz.cmd('split-ratio', { ratio: splitDrag.ratio });
+      });
+    }
+  });
+  function endSplitDrag() {
+    const d = splitDrag;
+    if (!d) return;
+    splitDrag = null;
+    body.classList.remove('split-dragging');
+    if (d.raf) cancelAnimationFrame(d.raf);
+    gz.cmd('split-ratio', { ratio: d.ratio, done: true });
+  }
+  const releaseSplit = (e) => {
+    if (!splitDrag || e.pointerId !== splitDrag.pointerId) return;
+    Overlay.close('split-drag'); // runs endSplitDrag
+    gz.cmd('focus-page');
+  };
+  els.spDiv.addEventListener('pointerup', releaseSplit);
+  els.spDiv.addEventListener('pointercancel', releaseSplit);
+  els.spDiv.addEventListener('dblclick', () => { gz.cmd('split-ratio', { ratio: 0.5, done: true }); renderSplit(0.5); });
+
   // ------------------------------------------------------------ group editor (chip right-click, new group)
   let grpEdit = null;
   els.gpColors.innerHTML = Object.entries(GROUP_COLORS).map(([c, key]) =>
@@ -1143,6 +1214,7 @@
     body.classList.toggle('html-fullscreen', !!s.fullscreen);
     body.classList.toggle('private', !!s.private);
     renderTabs(activeChanged);
+    if (!splitDrag) renderSplit();
     renderBar();
     const t = active();
     if (omniFocused && !omniTyped && t && (activeChanged || t.url !== prevUrl)) {

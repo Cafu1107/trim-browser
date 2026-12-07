@@ -8,6 +8,7 @@ const PRELOAD = path.join(__dirname, '..', 'preload', 'internal.js');
 
 let nextId = 1;
 let nextGroupId = 1;
+let nextSplitId = 1;
 const GROUP_COLORS = ['blue', 'red', 'yellow', 'green', 'pink', 'purple', 'cyan', 'orange', 'grey'];
 
 function errorPageUrl(url, code, desc) {
@@ -39,6 +40,8 @@ class TabManager {
     this.activeId = null;
     this.closed = [];
     this.groups = new Map(); // id -> { id, title, color, collapsed }
+    this.splits = new Map(); // id -> { id, ratio } ; both tabs of a pair carry splitId
+    this.attached = new Set(); // views currently on screen
   }
 
   get active() { return this.tabs.find((t) => t.id === this.activeId) || null; }
@@ -64,7 +67,7 @@ class TabManager {
       lastActive: Date.now(),
       openerId: opts.openerId || null,
     };
-    const index = Number.isInteger(opts.index) ? Math.max(0, Math.min(opts.index, this.tabs.length)) : this.tabs.length;
+    const index = Number.isInteger(opts.index) ? this._safeIndex(Math.max(0, Math.min(opts.index, this.tabs.length))) : this.tabs.length;
     this.tabs.splice(index, 0, tab);
     this._fitGroup(tab, opts.openerId ? this.get(opts.openerId) : null);
     if (opts.sleeping) tab.sleeping = true;
@@ -200,6 +203,8 @@ class TabManager {
     wc.on('enter-html-full-screen', () => host.setHtmlFullscreen(tab, true));
     wc.on('leave-html-full-screen', () => host.setHtmlFullscreen(tab, false));
     wc.on('found-in-page', (_e, result) => host.foundInPage(tab, result));
+    // A press inside a page (not a programmatic focus, which loading pages also do) picks the pane.
+    wc.on('input-event', (_e, ie) => { if (ie.type === 'mouseDown') host.focused(tab); });
     wc.on('before-input-event', (e, input) => host.onInput(e, input));
     wc.on('context-menu', (_e, params) => host.contextMenu(tab, params));
     wc.on('zoom-changed', (_e, dir) => this.zoom(tab, dir === 'in' ? 1 : -1));
@@ -211,15 +216,21 @@ class TabManager {
     const g = this._group(tab.groupId);
     if (g) g.collapsed = false;
     const prev = this.active;
-    if (prev && prev !== tab) {
-      prev.lastActive = Date.now();
-      if (prev.view) this.host.detach(prev.view);
-    }
+    if (prev && prev !== tab) prev.lastActive = Date.now();
     this.activeId = tab.id;
     tab.lastActive = Date.now();
-    if (!tab.view) this._wake(tab);
-    this.host.attach(tab.view);
+    this._show();
     this.host.changed();
+  }
+
+  // Put the active tab (and its split partner) on screen, take everything else off.
+  _show() {
+    const want = this.shown();
+    for (const t of want) if (!t.view) this._wake(t);
+    const views = new Set(want.map((t) => t.view));
+    for (const v of [...this.attached]) if (!views.has(v)) { this.host.detach(v); this.attached.delete(v); }
+    for (const v of views) if (!this.attached.has(v)) { this.host.attach(v); this.attached.add(v); }
+    this.host.layout();
   }
 
   close(id) {
@@ -231,21 +242,25 @@ class TabManager {
       this.closed.push({ url, title: tab.title, favicon: tab.favicon, index: i, groupId: tab.groupId || null });
       if (this.closed.length > 25) this.closed.shift();
     }
+    const partner = this.partner(tab);
+    this._unsplit(tab);
     this.tabs.splice(i, 1);
     this._prune();
     for (const t of this.tabs) if (t.openerId === tab.id) t.openerId = null;
     if (tab.view) {
       this.host.detach(tab.view);
+      this.attached.delete(tab.view);
       tab.view.webContents.close();
       tab.view = null;
     }
     if (this.activeId === tab.id) {
       this.activeId = null;
       const opener = tab.openerId && this.get(tab.openerId);
-      const next = this.tabs[i] && this.tabs[i].openerId === tab.openerId && tab.openerId ? this.tabs[i] : opener || this.tabs[i] || this.tabs[i - 1];
+      // the other half of a split is already on screen
+      const next = partner || (this.tabs[i] && this.tabs[i].openerId === tab.openerId && tab.openerId ? this.tabs[i] : opener || this.tabs[i] || this.tabs[i - 1]);
       if (next) this.activate(next.id);
       else this.host.lastTabClosed();
-    }
+    } else if (partner) this._show();
     this.host.changed();
   }
 
@@ -262,19 +277,140 @@ class TabManager {
   }
 
   // `group` is the UI's hint at a group's edge: a group id to join it, null to stay out of it.
+  // `index` counts the other tabs; a split pair moves as one.
   move(id, index, group) {
     const tab = this.get(id);
     if (!tab) return;
-    const from = this.indexOf(tab);
-    this.tabs.splice(from, 1);
-    this.tabs.splice(Math.max(0, Math.min(index, this.tabs.length)), 0, tab);
-    this._fitGroup(tab);
-    const i = this.indexOf(tab);
-    const near = [this.tabs[i - 1], this.tabs[i + 1]].filter(Boolean).map((t) => t.groupId || null);
-    if (group === null && tab.groupId && near.filter((g) => g === tab.groupId).length < 2) tab.groupId = null;
-    else if (group && this._group(group) && near.includes(group) && !(near[0] && near[0] === near[1])) tab.groupId = group;
+    const unit = this.unit(tab);
+    const others = this.tabs.filter((t) => t !== tab);
+    let anchor = others[Math.max(0, index)];
+    if (anchor && unit.includes(anchor)) anchor = others[others.indexOf(anchor) + 1];
+    for (const t of unit) this.tabs.splice(this.indexOf(t), 1);
+    this.tabs.splice(this._safeIndex(anchor ? this.indexOf(anchor) : this.tabs.length), 0, ...unit);
+    this._fitUnit(unit, group);
     this._prune();
     this.host.changed();
+  }
+
+  // Group membership after a move: between two tabs of a group -> that group; the UI's edge
+  // hint (a group id to join, null to leave) next; otherwise a tab away from its group leaves it.
+  _fitUnit(unit, hint) {
+    const i = this.indexOf(unit[0]);
+    const j = this.indexOf(unit[unit.length - 1]);
+    const lg = this.tabs[i - 1] ? this.tabs[i - 1].groupId || null : null;
+    const rg = this.tabs[j + 1] ? this.tabs[j + 1].groupId || null : null;
+    let g = unit[0].groupId || null;
+    if (lg && lg === rg) g = lg;
+    else if (hint === null) g = null;
+    else if (hint && this._group(hint) && (lg === hint || rg === hint)) g = hint;
+    else if (g && lg !== g && rg !== g) g = null;
+    for (const t of unit) t.groupId = g;
+  }
+
+  // ------------------------------------------------------------ split view
+  // Two tabs side by side. They sit next to each other in the strip (left pane first), share a
+  // group, move together, and both stay on screen (and awake) while either one is active.
+  partner(tab) {
+    if (!tab || !tab.splitId) return null;
+    return this.tabs.find((t) => t !== tab && t.splitId === tab.splitId) || null;
+  }
+
+  unit(tab) {
+    const p = this.partner(tab);
+    if (!p) return [tab];
+    return this.indexOf(tab) < this.indexOf(p) ? [tab, p] : [p, tab];
+  }
+
+  shown() { const a = this.active; return a ? this.unit(a) : []; }
+
+  splitState() {
+    const a = this.active;
+    if (!this.partner(a)) return null;
+    const [l, r] = this.unit(a);
+    return { id: a.splitId, ratio: this.splits.get(a.splitId).ratio, left: l.id, right: r.id };
+  }
+
+  // An insert position never lands between the two halves of a pair.
+  _safeIndex(i) {
+    const l = this.tabs[i - 1];
+    const r = this.tabs[i];
+    return l && r && l.splitId && l.splitId === r.splitId ? i + 1 : i;
+  }
+
+  _pair(a, b, ratio = 0.5) {
+    const s = { id: nextSplitId++, ratio: clampRatio(ratio) };
+    this.splits.set(s.id, s);
+    a.splitId = s.id;
+    b.splitId = s.id;
+  }
+
+  _unsplit(tab) {
+    const p = this.partner(tab);
+    if (tab && tab.splitId) this.splits.delete(tab.splitId);
+    if (tab) tab.splitId = null;
+    if (p) p.splitId = null;
+  }
+
+  // Show `otherId` next to `tabId` (on its right) and make it the active pane.
+  split(tabId, otherId) {
+    const a = this.get(tabId);
+    const b = this.get(otherId);
+    if (!a || !b || a === b) return null;
+    this._unsplit(a);
+    this._unsplit(b);
+    this.tabs.splice(this.indexOf(b), 1);
+    this.tabs.splice(this.indexOf(a) + 1, 0, b);
+    b.groupId = a.groupId || null;
+    this._prune();
+    this._pair(a, b);
+    this.activate(b.id);
+    return b;
+  }
+
+  splitWithNew(tabId, url = NEWTAB) {
+    const a = this.get(tabId);
+    if (!a) return null;
+    if (this.partner(a)) this.unsplit(a.id);
+    const b = this.create(url, { index: this.indexOf(a) + 1, activate: false, openerId: a.id });
+    return this.split(a.id, b.id);
+  }
+
+  unsplit(tabId) {
+    const t = this.get(tabId);
+    if (!t || !t.splitId) return;
+    this._unsplit(t);
+    this._show();
+    this.host.changed();
+  }
+
+  swapSplit(tabId) {
+    const t = this.get(tabId);
+    if (!this.partner(t)) return;
+    const [l, r] = this.unit(t);
+    const i = this.indexOf(l);
+    this.tabs[i] = r;
+    this.tabs[i + 1] = l;
+    const s = this.splits.get(t.splitId);
+    s.ratio = clampRatio(1 - s.ratio);
+    this.host.layout();
+    this.host.changed();
+  }
+
+  setSplitRatio(tabId, ratio, done) {
+    const t = this.get(tabId);
+    const s = t && t.splitId && this.splits.get(t.splitId);
+    if (!s || !Number.isFinite(ratio)) return;
+    s.ratio = clampRatio(ratio);
+    this.host.layout();
+    if (done) this.host.changed();
+  }
+
+  // Session restore: [leftTab, ratio] pairs with the tab right after each left tab.
+  restoreSplits(list) {
+    for (const [l, ratio] of list) {
+      const r = this.tabs[this.indexOf(l) + 1];
+      if (r && !l.splitId && !r.splitId) this._pair(l, r, ratio);
+    }
   }
 
   // ------------------------------------------------------------ tab groups
@@ -299,7 +435,7 @@ class TabManager {
     for (const id of this.groups.keys()) if (!this.tabs.some((t) => t.groupId === id)) this.groups.delete(id);
   }
 
-  // Put `list` at `at`, but never inside another group's run.
+  // Put `list` at `at`, but never inside another group's run or a split pair.
   _place(list, at) {
     let i = Math.max(0, Math.min(at, this.tabs.length));
     const left = this.tabs[i - 1];
@@ -307,11 +443,18 @@ class TabManager {
     if (left && right && left.groupId && left.groupId === right.groupId) {
       while (i < this.tabs.length && this.tabs[i].groupId === left.groupId) i++;
     }
-    this.tabs.splice(i, 0, ...list);
+    this.tabs.splice(this._safeIndex(i), 0, ...list);
+  }
+
+  // The given tabs plus their split partners, in strip order.
+  _units(ids) {
+    const set = new Set();
+    for (const id of ids) { const t = this.get(id); if (t) for (const u of this.unit(t)) set.add(u); }
+    return [...set].sort((a, b) => this.indexOf(a) - this.indexOf(b));
   }
 
   newGroup(tabIds, opts = {}) {
-    const list = tabIds.map((id) => this.get(id)).filter(Boolean);
+    const list = this._units(tabIds);
     if (!list.length) return null;
     const used = new Set([...this.groups.values()].map((g) => g.color));
     const color = GROUP_COLORS.includes(opts.color) ? opts.color : GROUP_COLORS.find((c) => !used.has(c)) || GROUP_COLORS[this.groups.size % GROUP_COLORS.length];
@@ -329,10 +472,11 @@ class TabManager {
   addToGroup(tabId, gid) {
     const t = this.get(tabId);
     if (!t || !this._group(gid) || t.groupId === gid) return;
-    this.tabs.splice(this.indexOf(t), 1);
+    const unit = this.unit(t);
+    for (const u of unit) this.tabs.splice(this.indexOf(u), 1);
     const run = this._runOf(gid);
-    this.tabs.splice(this.indexOf(run[run.length - 1]) + 1, 0, t);
-    t.groupId = gid;
+    this.tabs.splice(this.indexOf(run[run.length - 1]) + 1, 0, ...unit);
+    for (const u of unit) u.groupId = gid;
     this._prune();
     this.host.changed();
   }
@@ -341,11 +485,12 @@ class TabManager {
     const t = this.get(tabId);
     if (!t || !t.groupId) return;
     const gid = t.groupId;
-    const i = this.indexOf(t);
-    this.tabs.splice(i, 1);
+    const unit = this.unit(t);
+    const i = this.indexOf(unit[0]);
+    for (const u of unit) this.tabs.splice(this.indexOf(u), 1);
     const run = this._runOf(gid);
-    t.groupId = null;
-    this.tabs.splice(run.length ? this.indexOf(run[run.length - 1]) + 1 : i, 0, t);
+    for (const u of unit) u.groupId = null;
+    this.tabs.splice(run.length ? this.indexOf(run[run.length - 1]) + 1 : i, 0, ...unit);
     this._prune();
     this.host.changed();
   }
@@ -429,7 +574,7 @@ class TabManager {
     tab.url = url;
     tab.displayUrl = null;
     if (!tab.view) {
-      if (tab.id === this.activeId) { this._wake(tab); this.host.attach(tab.view); }
+      if (this.shown().includes(tab)) this._show();
       else tab.sleeping = true;
     } else {
       tab.view.webContents.loadURL(url).catch(() => {});
@@ -467,7 +612,7 @@ class TabManager {
 
   // Sleep = close the page's renderer to free memory, keep the tab entry.
   sleep(tab) {
-    if (!tab || !tab.view || tab.id === this.activeId || tab.audible) return false;
+    if (!tab || !tab.view || this.shown().includes(tab) || tab.audible) return false;
     const view = tab.view;
     const wc = view.webContents;
     const url = wc.getURL();
@@ -479,6 +624,7 @@ class TabManager {
     tab.sleeping = true;
     tab.loading = false;
     this.host.detach(view);
+    this.attached.delete(view);
     wc.close();
     this.host.changed();
     return true;
@@ -489,7 +635,7 @@ class TabManager {
     const cutoff = Date.now() - minutes * 60_000;
     let n = 0;
     for (const t of this.tabs) {
-      if (t.view && t.id !== this.activeId && !t.audible && t.lastActive < cutoff && this.sleep(t)) n++;
+      if (t.view && !t.audible && t.lastActive < cutoff && this.sleep(t)) n++;
     }
     return n;
   }
@@ -506,6 +652,7 @@ class TabManager {
       return {
         id: t.id,
         groupId: t.groupId || null,
+        split: t.splitId ? (this.indexOf(t) < this.indexOf(this.partner(t)) ? 'l' : 'r') : null,
         title: t.title,
         url: t.displayUrl || t.url,
         favicon: t.favicon,
@@ -525,6 +672,10 @@ class TabManager {
       };
     });
   }
+}
+
+function clampRatio(r) {
+  return Number.isFinite(r) ? Math.min(0.85, Math.max(0.15, r)) : 0.5;
 }
 
 function cleanGroupTitle(v) {

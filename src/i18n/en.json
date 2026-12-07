@@ -15,6 +15,7 @@
   "ctx.noSuggestions": "No suggestions",
   "ctx.addToDictionary": "Add to dictionary",
   "ctx.openLinkNewTab": "Open link in new tab",
+  "ctx.openLinkSplit": "Open link in split view",
   "ctx.openLinkPrivate": "Open link in private window",
   "ctx.copyLink": "Copy link address",
   "ctx.openImageNewTab": "Open image in new tab",
@@ -182,6 +183,7 @@
   "cmd.closeWindow": "Close window",
   "cmd.reopenTab": "Reopen closed tab",
   "cmd.tabGroup": "Add tab to new group",
+  "cmd.splitToggle": "Toggle split view",
   "cmd.reload": "Reload page",
   "cmd.find": "Find in page",
   "cmd.settings": "Settings",
@@ -524,5 +526,11 @@
   "group.colorPink": "Pink",
   "group.colorPurple": "Purple",
   "group.colorCyan": "Cyan",
-  "group.colorOrange": "Orange"
+  "group.colorOrange": "Orange",
+
+  "split.newTab": "Split with new tab",
+  "split.withActive": "Open side by side with current tab",
+  "split.close": "Close split view",
+  "split.swap": "Swap panes",
+  "split.divider": "Drag to resize · Double-click to center"
 }
