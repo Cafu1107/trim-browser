@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="{{lang}}" data-scheme="{{scheme}}">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src * data:; style-src 'self' 'unsafe-inline'; script-src 'self'">
+<title>{{hist.title}}</title>
+<link rel="stylesheet" href="/_shared/base.css">
+<link rel="stylesheet" href="history.css">
+{{themeStyle}}
+<script src="/_shared/i18n.js"></script>
+<script src="/_shared/icons.js"></script>
+</head>
+<body class="lp">
+<main class="wrap">
+  <header class="lp-top">
+    <h1>{{hist.title}}</h1>
+    <label class="search"><span data-icon="search"></span><input id="q" type="search" placeholder="{{hist.search}}" aria-label="{{hist.search}}" spellcheck="false" autocomplete="off"></label>
+  </header>
+  <div class="lp-tools">
+    <p class="lp-note" id="private-note" hidden><span data-icon="incognito"></span>{{hist.privateNote}}</p>
+    <p class="msg" id="msg" aria-live="polite"></p>
+    <span class="grow"></span>
+    <a href="trim://settings/#clear">{{hist.clearData}}</a>
+    <button class="btn sm danger" id="clear" hidden>{{hist.clearAll}}</button>
+  </div>
+  <div id="list"></div>
+  <div class="more"><button class="btn sm" id="more" hidden>{{hist.more}}</button></div>
+</main>
+<script src="history.js"></script>
+</body>
+</html>

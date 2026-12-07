@@ -223,7 +223,22 @@ class Window {
       blockedTotal: this.core.stores.stats.data.blockedTotal,
       private: this.private,
       theme: this.core.theme(this),
+      bookmarks: this.bookmarkState(),
     };
+  }
+
+  // The bar's top level (folders as closed entries) and whether the active page is bookmarked.
+  bookmarkState() {
+    const bm = this.core.bookmarks;
+    const hist = this.core.history;
+    const t = this.tabs.active;
+    const hit = t ? bm.findByUrl(t.displayUrl || t.url) : null;
+    const bar = this.S.bookmarksBar
+      ? bm.data.bar.map((n) => (n.type === 'folder'
+        ? { id: n.id, type: 'folder', title: n.title, count: n.children.length }
+        : { id: n.id, type: 'url', title: n.title, url: n.url, favicon: n.favicon || hist.faviconOf(n.url) }))
+      : [];
+    return { starred: hit ? hit.id : null, bar };
   }
 
   changed() {
@@ -291,11 +306,110 @@ class Window {
   }
 
   // ------------------------------------------------------------ commands
+  // Switch to the page if a tab already shows it (a #hash in `url` is applied to that tab).
   openInternal(url) {
-    const existing = this.tabs.tabs.find((t) => (t.displayUrl || t.url).startsWith(url));
-    if (existing) this.tabs.activate(existing.id);
-    else this.tabs.create(url);
+    const base = url.split('#')[0];
+    const existing = this.tabs.tabs.find((t) => (t.displayUrl || t.url).split('#')[0] === base);
+    if (existing) {
+      this.tabs.activate(existing.id);
+      if (url !== base && existing.view) existing.view.webContents.loadURL(url).catch(() => {});
+    } else this.tabs.create(url);
     this.focusPage();
+  }
+
+  // ------------------------------------------------------------ bookmarks
+  bookmarkPage(fromClick) {
+    const t = this.tabs.active;
+    if (!t) return;
+    const url = t.displayUrl || t.url;
+    if (url.startsWith(NEWTAB)) return;
+    const bm = this.core.bookmarks;
+    let node = bm.findByUrl(url);
+    let added = false;
+    if (!node) {
+      node = bm.add({ url, title: t.title || url, parent: this._lastFolder(), favicon: t.favicon });
+      added = true;
+    }
+    if (!node) return;
+    this.send('cmd', { name: 'bookmark-edit', id: node.id, title: node.title, parent: bm.parentOf(node.id), added, animate: !!fromClick, anchor: 'star' });
+  }
+
+  _lastFolder() {
+    const f = this.S.lastBookmarkFolder;
+    return f === 'bar' || f === 'other' || (Number.isInteger(f) && this.core.bookmarks.get(f)) ? f : 'bar';
+  }
+
+  bookmarkUpdate(a) {
+    if (!a) return;
+    const bm = this.core.bookmarks;
+    const id = Number(a.id);
+    const hit = bm.get(id);
+    if (!hit) return;
+    if (typeof a.title === 'string' && a.title.trim() && a.title !== hit.node.title) bm.update(id, { title: a.title });
+    const parent = a.parent === 'bar' || a.parent === 'other' ? a.parent : Number(a.parent);
+    if (a.parent != null && parent !== bm.parentOf(id) && bm.move(id, parent)) {
+      this.core.settings().lastBookmarkFolder = parent;
+      this.core.stores.settings.save();
+    }
+  }
+
+  openBookmark(id, where = 'current') {
+    const hit = this.core.bookmarks.get(Number(id));
+    if (!hit) return;
+    const urls = hit.node.type === 'url' ? [hit.node.url] : hit.node.children.filter((n) => n.type === 'url').map((n) => n.url).slice(0, 50);
+    if (!urls.length) return;
+    if (where === 'window') this.core.openWindow({ urls });
+    else if (where === 'private') this.core.openWindow({ private: true, urls });
+    else if (where === 'current' && urls.length === 1) { this.tabs.navigate(this.tabs.active, urls[0]); this.focusPage(); }
+    else urls.forEach((u, i) => this.tabs.create(u, { activate: where === 'tab' && i === 0 }));
+  }
+
+  // Native menus for bar folders and the overflow chevron: items open in the current tab.
+  _bookmarkItems(list, depth = 0) {
+    const tr = this.core.t;
+    if (!list.length) return [{ label: tr('bm.empty'), enabled: false }];
+    return list.slice(0, 500).map((n) => (n.type === 'folder'
+      ? { label: n.title.replace(/&/g, '&&'), submenu: depth < 12 ? this._bookmarkItems(n.children, depth + 1) : [] }
+      : { label: (n.title || n.url).replace(/&/g, '&&').slice(0, 80), click: () => this.openBookmark(n.id) }));
+  }
+
+  bookmarkFolderMenu(a) {
+    const bm = this.core.bookmarks;
+    let list;
+    if (a && Array.isArray(a.ids)) list = a.ids.map((id) => bm.get(Number(id))).filter(Boolean).map((h) => h.node);
+    else {
+      const hit = a && bm.get(Number(a.id));
+      if (!hit || hit.node.type !== 'folder') return;
+      list = hit.node.children;
+    }
+    const pos = a && Number.isFinite(a.x) ? { x: Math.round(a.x), y: Math.round(a.y) } : {};
+    Menu.buildFromTemplate(this._bookmarkItems(list)).popup({ window: this.win, ...pos });
+  }
+
+  bookmarkContext(a) {
+    const tr = this.core.t;
+    const bm = this.core.bookmarks;
+    const hit = a && a.id != null ? bm.get(Number(a.id)) : null;
+    const items = [];
+    if (hit) {
+      const n = hit.node;
+      const folder = n.type === 'folder';
+      const count = folder ? n.children.filter((c) => c.type === 'url').length : 1;
+      if (folder) items.push({ label: tr('bm.openAll', { n: count }), enabled: count > 0, click: () => this.openBookmark(n.id, 'tab') });
+      else {
+        items.push({ label: tr('bm.openNewTab'), click: () => this.openBookmark(n.id, 'tab') });
+        items.push({ label: tr('bm.openNewWindow'), click: () => this.openBookmark(n.id, 'window') });
+        if (!this.private) items.push({ label: tr('bm.openPrivate'), click: () => this.openBookmark(n.id, 'private') });
+      }
+      items.push({ type: 'separator' });
+      items.push({ label: tr('bm.editMenu'), click: () => this.send('cmd', { name: 'bookmark-edit', id: n.id, title: n.title, parent: bm.parentOf(n.id), folder, animate: true, anchor: 'bar' }) });
+      items.push({ label: tr('bm.delete'), click: () => bm.remove(n.id) });
+      items.push({ type: 'separator' });
+    }
+    items.push({ label: tr('bm.manager'), accelerator: 'CmdOrCtrl+Shift+O', click: () => this.openInternal('trim://bookmarks/') });
+    items.push({ label: tr('bm.showBar'), type: 'checkbox', checked: !!this.S.bookmarksBar, accelerator: 'CmdOrCtrl+Shift+B', click: () => this.core.runApp('toggle-bookmarks-bar', null, this) });
+    const pos = a && Number.isFinite(a.x) ? { x: Math.round(a.x), y: Math.round(a.y) } : {};
+    Menu.buildFromTemplate(items).popup({ window: this.win, ...pos });
   }
 
   cycle(step) {
@@ -390,6 +504,15 @@ class Window {
       download: (a) => a && this.profile.downloads.action(a.id, a.action),
       'downloads-clear': () => this.profile.downloads.clearFinished(),
       settings: () => this.openInternal('trim://settings/'),
+      'clear-data': () => this.openInternal('trim://settings/#clear'),
+      history: () => this.openInternal('trim://history/'),
+      bookmarks: () => this.openInternal('trim://bookmarks/'),
+      'bookmark-page': (a) => this.bookmarkPage(a === 'click'),
+      'bookmark-update': (a) => this.bookmarkUpdate(a),
+      'bookmark-remove': (id) => this.core.bookmarks.remove(Number(id)),
+      'bookmark-open': (a) => a && this.openBookmark(a.id, a.where),
+      'bookmark-menu': (a) => this.bookmarkFolderMenu(a),
+      'bookmark-context': (a) => this.bookmarkContext(a),
       devtools: () => {
         const v = tabs.activeView();
         if (!v) return;

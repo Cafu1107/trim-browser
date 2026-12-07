@@ -40,6 +40,13 @@
     home: '<path d="M4 11 12 4.5 20 11"/><path d="M6.5 9.5V19.5h11V9.5"/>',
     incognito: '<path d="M3 11.5h18"/><path d="m5.6 11.5 1.7-5.6a1 1 0 0 1 1.3-.65L12 6.4l3.4-1.15a1 1 0 0 1 1.3.65l1.7 5.6"/><circle cx="7.5" cy="16.2" r="2.6"/><circle cx="16.5" cy="16.2" r="2.6"/><path d="M10.1 16.2h3.8"/>',
     window: '<rect x="3" y="4.5" width="18" height="15" rx="2.5"/><path d="M3 9h18"/>',
+    star: '<path d="m12 3.8 2.5 5.1 5.6.8-4 3.9.9 5.6-5-2.6-5 2.6.9-5.6-4-3.9 5.6-.8L12 3.8z"/>',
+    starFill: '<path d="m12 3.8 2.5 5.1 5.6.8-4 3.9.9 5.6-5-2.6-5 2.6.9-5.6-4-3.9 5.6-.8L12 3.8z" fill="currentColor"/>',
+    chevrons: '<path d="m7 7 5 5-5 5M13 7l5 5-5 5"/>',
+    pencil: '<path d="M14.5 5.5 18.5 9.5 9 19H5v-4l9.5-9.5z"/><path d="m12.5 7.5 4 4"/>',
+    trash: '<path d="M4.5 7h15M10 4h4M6.5 7l1 12.5h9l1-12.5"/><path d="M10 11v5M14 11v5"/>',
+    folderPlus: '<path d="M3.5 7.5a2 2 0 0 1 2-2h4l2 2h7a2 2 0 0 1 2 2v7.5a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2v-9.5z"/><path d="M12 10.5v5M9.5 13h5"/>',
+    import: '<path d="M12 4v10M7.5 9.5 12 14l4.5-4.5"/><path d="M4.5 15v3.5a1 1 0 0 0 1 1h13a1 1 0 0 0 1-1V15"/>',
     logo: '<path d="M11 4.5A7.5 7.5 0 1 0 18.5 12H11V4.5z"/><path d="M14 2.2a7.5 7.5 0 0 1 7.5 7.5H14V2.2z" opacity=".55"/>',
   };
   window.icon = (name, cls = '') =>

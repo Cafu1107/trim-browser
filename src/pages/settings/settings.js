@@ -119,9 +119,21 @@
       .map((n) => opt(n, n === 0 ? T('set.off') : n < 60 ? T('set.minutes', { n }) : T('set.hours', { n: n / 60 }))).join('');
     $('#about-ver').textContent = `${T('set.version', { v: info.versions.app })} · Electron ${info.versions.electron} · Chromium ${info.versions.chrome}`;
     render();
+    jump();
     memory();
     setInterval(() => { if (!document.hidden) memory(); }, 2500);
   });
+
+  // trim://settings/#clear (Ctrl+Shift+Delete, history page link) points at "clear browsing data".
+  function jump() {
+    if (location.hash !== '#clear') return;
+    const el = $('#clear');
+    el.scrollIntoView({ block: 'center' });
+    el.classList.remove('flash');
+    void el.offsetWidth;
+    el.classList.add('flash');
+  }
+  window.addEventListener('hashchange', jump);
 
   api.on((name, data) => {
     if (name === 'settings') { settings = data; render(); }

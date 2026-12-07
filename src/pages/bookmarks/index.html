@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="{{lang}}" data-scheme="{{scheme}}">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src * data:; style-src 'self' 'unsafe-inline'; script-src 'self'">
+<title>{{bm.title}}</title>
+<link rel="stylesheet" href="/_shared/base.css">
+<link rel="stylesheet" href="bookmarks.css">
+{{themeStyle}}
+<script src="/_shared/i18n.js"></script>
+<script src="/_shared/icons.js"></script>
+</head>
+<body class="lp">
+<main class="wrap">
+  <header class="lp-top">
+    <h1>{{bm.title}}</h1>
+    <label class="search"><span data-icon="search"></span><input id="q" type="search" placeholder="{{bm.search}}" aria-label="{{bm.search}}" spellcheck="false" autocomplete="off"></label>
+  </header>
+  <div class="lp-tools">
+    <button class="btn sm" id="add"><span data-icon="plus"></span>{{bm.addBookmark}}</button>
+    <button class="btn sm" id="new-folder"><span data-icon="folderPlus"></span>{{bm.newFolder}}</button>
+    <p class="msg" id="msg" aria-live="polite"></p>
+    <span class="grow"></span>
+    <div class="import" id="import" hidden><span data-icon="import"></span><span>{{bm.importFrom}}</span><span id="sources"></span></div>
+  </div>
+  <div class="cols">
+    <nav id="tree" aria-label="{{bm.folders}}"></nav>
+    <section class="pane">
+      <h2 id="crumb"></h2>
+      <form class="card add-form" id="add-form" hidden>
+        <input id="add-title" type="text" placeholder="{{bm.name}}" aria-label="{{bm.name}}" spellcheck="false" maxlength="300">
+        <input id="add-url" type="text" placeholder="{{bm.url}}" aria-label="{{bm.url}}" spellcheck="false" required>
+        <button class="btn sm primary" type="submit">{{bm.save}}</button>
+        <button class="btn sm" type="button" id="add-cancel">{{bm.cancel}}</button>
+      </form>
+      <div id="rows"></div>
+      <p class="hint">{{bm.dragHint}}</p>
+    </section>
+  </div>
+</main>
+<script src="bookmarks.js"></script>
+</body>
+</html>

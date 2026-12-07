@@ -1,0 +1,14 @@
+{
+  "settings": { "onboarded": true, "language": "tr" },
+  "bookmarks": {
+    "nextId": 10,
+    "bar": [
+      { "id": 1, "type": "url", "title": "Example", "url": "https://example.com/", "added": 1 },
+      { "id": 2, "type": "folder", "title": "Haberler", "added": 1, "children": [
+        { "id": 3, "type": "url", "title": "Example org", "url": "https://example.org/", "added": 1 }
+      ] }
+    ],
+    "other": []
+  },
+  "session": { "windows": [ { "tabs": [ { "url": "https://example.com/", "title": "Example Domain" }, { "url": "trim://newtab/", "title": "" } ], "active": 0 } ] }
+}

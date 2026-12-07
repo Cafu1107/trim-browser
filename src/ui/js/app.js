@@ -13,6 +13,8 @@
     suggest: $('#suggest'), menu: $('#menu'), shieldPop: $('#shield-pop'), dlPop: $('#downloads-pop'),
     palette: $('#palette'), palInput: $('#pal-input'), palList: $('#pal-list'),
     findbar: $('#findbar'), findInput: $('#find-input'), findCount: $('#find-count'),
+    star: $('#btn-star'), bmbar: $('#bmbar'), bmItems: $('#bm-items'), bmMore: $('#bm-more'),
+    bmPop: $('#bm-pop'), bpTitle: $('#bp-title'), bpName: $('#bp-name'), bpFolder: $('#bp-folder'), bpFolderRow: $('#bp-folder-row'),
   };
 
   let S = null;
@@ -49,6 +51,8 @@
     if (t.title && !(t.error && t.title.startsWith('trim://'))) return t.title;
     if (isNewtab(t.url)) return T('ui.newTab');
     if (t.url.startsWith('trim://settings')) return T('ui.settings');
+    if (t.url.startsWith('trim://history')) return T('ui.history');
+    if (t.url.startsWith('trim://bookmarks')) return T('ui.bookmarks');
     return display(t.url) || T('ui.newTab');
   }
 
@@ -63,7 +67,8 @@
     name: null,
     el: null,
     onClose: null,
-    open(name, { el = null, dim = false, passthrough = false, layer = true, onClose = null } = {}) {
+    // animate: false for surfaces opened from the keyboard.
+    open(name, { el = null, dim = false, passthrough = false, layer = true, onClose = null, animate = true } = {}) {
       if (this.name && this.name !== name) this.close();
       this.name = name;
       this.el = el;
@@ -76,8 +81,10 @@
         el.style.pointerEvents = 'auto';
         if (el.classList.contains('pop-anim')) {
           el.classList.remove('open');
-          void el.offsetWidth;
-          el.classList.add('open');
+          if (animate) {
+            void el.offsetWidth;
+            el.classList.add('open');
+          }
         }
       }
       gz.cmd('overlay', true);
@@ -167,6 +174,8 @@
     if (t.loading && !t.sleeping) return 'L';
     if (t.crashed || t.error) return 'E';
     if (t.url.startsWith('trim://settings')) return 'S';
+    if (t.url.startsWith('trim://history')) return 'H';
+    if (t.url.startsWith('trim://bookmarks')) return 'B';
     if (t.url.startsWith('trim://')) return 'N';
     return t.favicon || 'G';
   }
@@ -174,6 +183,8 @@
     if (k === 'L') return '<span class="spinner"></span>';
     if (k === 'E') return icon('warn');
     if (k === 'S') return icon('sliders');
+    if (k === 'H') return icon('clock');
+    if (k === 'B') return icon('star');
     if (k === 'N') return icon('logo');
     if (k === 'G') return icon('globe');
     return `<img src="${esc(k)}" alt="" draggable="false">`;
@@ -357,6 +368,13 @@
     els.zoom.hidden = t.zoom === 100;
     els.zoom.textContent = `${t.zoom}%`;
 
+    const starred = !!(S.bookmarks && S.bookmarks.starred);
+    els.star.hidden = isNewtab(t.url);
+    const stk = starred ? 'starFill' : 'star';
+    if (els.star._k !== stk) { els.star._k = stk; els.star.innerHTML = icon(stk); }
+    els.star.classList.toggle('on', starred);
+    els.star.title = T(starred ? 'ui.starEdit' : 'ui.starAdd');
+
     els.home.hidden = !S.settings.showHome;
     const on = S.settings.blockTrackers;
     els.shield.hidden = t.url.startsWith('trim://') || !S.settings.showShield;
@@ -378,6 +396,10 @@
   els.zoom.addEventListener('click', () => gz.cmd('zoom-reset'));
   els.home.addEventListener('click', () => gz.cmd('home'));
   els.shield.addEventListener('click', () => openShield());
+  els.star.addEventListener('click', () => {
+    if (Overlay.name === 'bookmark') Overlay.close();
+    else gz.cmd('bookmark-page', 'click');
+  });
   els.menuBtn.addEventListener('click', () => openMenu());
   els.dl.addEventListener('click', () => openDownloads());
 
@@ -459,7 +481,7 @@
     if (it.kind === 'search') return `<span class="sg-ico">${icon('search')}</span>`;
     if (it.kind === 'tab') return `<span class="sg-ico">${icon('tab')}</span>`;
     if (it.favicon) return `<span class="sg-ico"><img src="${esc(it.favicon)}" alt=""></span>`;
-    return `<span class="sg-ico">${icon(it.kind === 'history' ? 'clock' : 'globe')}</span>`;
+    return `<span class="sg-ico">${icon(it.kind === 'history' ? 'clock' : it.kind === 'bookmark' ? 'star' : 'globe')}</span>`;
   }
 
   function drawSuggest() {
@@ -468,9 +490,10 @@
     Object.assign(els.suggest.style, { left: `${r.left}px`, top: `${r.bottom + 6}px`, width: `${r.width}px` });
     els.suggest.innerHTML = sugItems.map((it, i) => {
       const title = it.kind === 'history' ? (it.title || display(it.url)) : it.title || display(it.url);
-      const url = it.kind === 'history' || it.kind === 'tab' ? `<span class="sg-url">${esc(display(it.url))}</span>` : '';
+      const url = it.kind === 'history' || it.kind === 'tab' || it.kind === 'bookmark' ? `<span class="sg-url">${esc(display(it.url))}</span>` : '';
+      const star = it.kind === 'bookmark' && it.favicon ? `<span class="sg-star">${icon('starFill')}</span>` : '';
       const tag = it.kind === 'search' ? esc(T('ui.searchWith', { engine: it.engine })) : it.kind === 'tab' ? esc(T('ui.switchToTab')) : it.kind === 'url' ? esc(T('ui.go')) : '';
-      return `<div class="sg${i === sugSel ? ' sel' : ''}" data-i="${i}" role="option">${sgIcon(it)}<span class="sg-title">${esc(title)}</span>${url}${tag ? `<span class="sg-tag">${tag}</span>` : ''}</div>`;
+      return `<div class="sg${i === sugSel ? ' sel' : ''}" data-i="${i}" role="option">${sgIcon(it)}<span class="sg-title">${esc(title)}</span>${star}${url}${tag ? `<span class="sg-tag">${tag}</span>` : ''}</div>`;
     }).join('');
     if (Overlay.name !== 'suggest') Overlay.open('suggest', { el: els.suggest, passthrough: true });
   }
@@ -571,6 +594,8 @@
       ${mi('new-private-window', 'incognito', T('ui.newPrivateWindow'), 'Ctrl+Shift+N')}
       ${mi('reopen-tab', 'reload', T('ui.reopenTab'), 'Ctrl+Shift+T', !S.canReopen)}
       <div class="msep"></div>
+      ${mi('history', 'clock', T('ui.history'), 'Ctrl+H')}
+      ${mi('bookmarks', 'star', T('ui.bookmarks'), 'Ctrl+Shift+O')}
       ${mi('downloads', 'download', T('ui.downloads'), 'Ctrl+J')}
       ${mi('find', 'find', T('ui.find'), 'Ctrl+F')}
       <div class="mrow">${icon('search')}<span class="label">${tip('ui.zoom')}</span>
@@ -583,7 +608,8 @@
       <div class="msep"></div>
       <div class="seg" role="radiogroup" aria-label="${tip('ui.mode')}">${seg('optimize', 'zap')}${seg('advanced', 'layers')}</div>
       ${st.mode === 'custom' ? `<div class="seg-note">${tip('ui.customActive')}</div>` : ''}
-      ${mi('toggle-layout', 'layout', st.tabLayout === 'vertical' ? T('ui.tabsTop') : T('ui.tabsSide'), 'Ctrl+Shift+B')}
+      ${mi('toggle-layout', 'layout', st.tabLayout === 'vertical' ? T('ui.tabsTop') : T('ui.tabsSide'), 'Ctrl+Shift+,')}
+      ${mi('toggle-bookmarks-bar', 'star', st.bookmarksBar ? T('ui.hideBookmarksBar') : T('ui.showBookmarksBar'), 'Ctrl+Shift+B')}
       ${st.commandPalette ? mi('palette', 'command', T('ui.palette'), 'Ctrl+K') : ''}
       ${mi('settings', 'sliders', T('ui.settings'), 'Ctrl+,')}
       <div class="msep"></div>
@@ -705,9 +731,14 @@
     { id: 'reload', key: 'cmd.reload', icon: 'reload', kbd: 'Ctrl+R' },
     { id: 'find', key: 'cmd.find', icon: 'find', kbd: 'Ctrl+F' },
     { id: 'settings', key: 'cmd.settings', icon: 'sliders', kbd: 'Ctrl+,' },
+    { id: 'history', key: 'cmd.history', icon: 'clock', kbd: 'Ctrl+H' },
+    { id: 'bookmarks', key: 'cmd.bookmarks', icon: 'star', kbd: 'Ctrl+Shift+O' },
+    { id: 'bookmark-page', key: 'cmd.bookmarkPage', icon: 'star', kbd: 'Ctrl+D' },
+    { id: 'toggle-bookmarks-bar', key: 'cmd.toggleBookmarksBar', icon: 'star', kbd: 'Ctrl+Shift+B' },
+    { id: 'clear-data', key: 'cmd.clearData', icon: 'trash', kbd: 'Ctrl+Shift+Del' },
     { id: 'apply-mode', arg: 'optimize', key: 'cmd.modeOptimize', icon: 'zap' },
     { id: 'apply-mode', arg: 'advanced', key: 'cmd.modeAdvanced', icon: 'layers' },
-    { id: 'toggle-layout', key: 'cmd.toggleLayout', icon: 'layout', kbd: 'Ctrl+Shift+B' },
+    { id: 'toggle-layout', key: 'cmd.toggleLayout', icon: 'layout', kbd: 'Ctrl+Shift+,' },
     { id: 'toggle-sidebar', key: 'cmd.toggleSidebar', icon: 'sidebar' },
     { id: 'toggle-blocking', key: 'cmd.toggleBlocking', icon: 'shield' },
     { id: 'downloads', key: 'cmd.downloads', icon: 'download', kbd: 'Ctrl+J' },
@@ -748,9 +779,13 @@
       .forEach((c) => items.push({ group: T('pal.commands'), kind: 'cmd', ...c }));
     drawPalette(items);
     if (!q) return;
-    const hist = (await gz.query('history', q)) || [];
+    const [marks, hist] = await Promise.all([gz.query('bookmarks', q), gz.query('history', q)]);
     if (seq !== pal.seq || Overlay.name !== 'palette') return;
     const open = new Set(pal.tabs.map((t) => t.url));
+    (marks || []).filter((b) => !open.has(b.url)).slice(0, 5).forEach((b) => {
+      open.add(b.url);
+      items.push({ group: T('pal.bookmarks'), kind: 'history', label: b.title || display(b.url), sub: display(b.url), favicon: b.favicon, icon: 'star', url: b.url });
+    });
     hist.filter((h) => !open.has(h.url)).slice(0, 5)
       .forEach((h) => items.push({ group: T('pal.history'), kind: 'history', label: h.title || display(h.url), sub: display(h.url), favicon: h.favicon, icon: 'clock', url: h.url }));
     drawPalette(items);
@@ -784,7 +819,7 @@
     else if (it.kind === 'history') gz.cmd('navigate', { input: it.url });
     else if (it.kind === 'tab') gz.cmd('activate-tab', it.id);
     else if (it.id === 'downloads') openDownloads();
-    else { gz.cmd(it.id, it.arg); if (!/^(find|new-tab|new-window|new-private-window|close-window)$/.test(it.id)) gz.cmd('focus-page'); }
+    else { gz.cmd(it.id, it.arg); if (!/^(find|new-tab|new-window|new-private-window|close-window|bookmark-page)$/.test(it.id)) gz.cmd('focus-page'); }
   }
 
   els.palInput.addEventListener('input', () => { pal.sel = 0; renderPalette(); });
@@ -802,6 +837,134 @@
     if (e.target.tagName === 'IMG') e.target.parentElement.innerHTML = icon('globe');
   }, true);
 
+  // ------------------------------------------------------------ bookmarks bar
+  let barKey = '';
+  let overflowIds = [];
+
+  function barItem(n) {
+    const title = n.title || (n.url ? display(n.url) : '');
+    const ic = n.type === 'folder' ? icon('folder') : n.favicon ? `<img src="${esc(n.favicon)}" alt="" draggable="false">` : icon('globe');
+    const tip = n.type === 'folder' ? title : `${title}\n${n.url}`;
+    return `<button class="bm${n.type === 'folder' ? ' folder' : ''}" data-id="${n.id}" title="${esc(tip)}" tabindex="-1">${ic}<span>${esc(title)}</span></button>`;
+  }
+
+  function renderBar() {
+    const on = !!S.settings.bookmarksBar;
+    if (els.bmbar.hidden === on) { els.bmbar.hidden = !on; requestAnimationFrame(sendInsets); }
+    if (!on) { barKey = ''; return; }
+    const items = (S.bookmarks && S.bookmarks.bar) || [];
+    const key = JSON.stringify(items);
+    if (key === barKey) return;
+    barKey = key;
+    els.bmItems.innerHTML = items.length
+      ? items.map(barItem).join('')
+      : `<span class="bm-empty">${T.html('bm.barEmpty')}</span><button class="bm-link" data-act="bookmarks" tabindex="-1">${T.html('bm.import')}</button>`;
+    layoutBar();
+  }
+
+  // Items that don't fit go behind the » button (a native menu).
+  function layoutBar() {
+    const kids = [...els.bmItems.querySelectorAll('.bm')];
+    for (const k of kids) k.hidden = false;
+    els.bmMore.hidden = true;
+    overflowIds = [];
+    if (els.bmItems.scrollWidth <= els.bmItems.clientWidth) return;
+    els.bmMore.hidden = false;
+    const max = els.bmItems.clientWidth;
+    for (const k of kids) {
+      if (k.offsetLeft + k.offsetWidth > max) { k.hidden = true; overflowIds.push(Number(k.dataset.id)); }
+    }
+  }
+  new ResizeObserver(() => { if (!els.bmbar.hidden) layoutBar(); }).observe(els.bmbar);
+
+  const barWhere = (e) => (e.ctrlKey || e.metaKey ? 'background' : e.shiftKey ? 'window' : 'current');
+  els.bmItems.addEventListener('click', (e) => {
+    if (e.target.closest('[data-act="bookmarks"]')) { gz.cmd('bookmarks'); return; }
+    const b = e.target.closest('.bm');
+    if (!b) return;
+    const id = Number(b.dataset.id);
+    if (b.classList.contains('folder')) {
+      const r = b.getBoundingClientRect();
+      gz.cmd('bookmark-menu', { id, x: r.left, y: r.bottom + 2 });
+    } else gz.cmd('bookmark-open', { id, where: barWhere(e) });
+  });
+  els.bmItems.addEventListener('mousedown', (e) => { if (e.button === 1) e.preventDefault(); });
+  els.bmItems.addEventListener('auxclick', (e) => {
+    const b = e.target.closest('.bm');
+    if (e.button !== 1 || !b) return;
+    e.preventDefault();
+    gz.cmd('bookmark-open', { id: Number(b.dataset.id), where: 'background' });
+  });
+  els.bmbar.addEventListener('contextmenu', (e) => {
+    e.preventDefault();
+    const b = e.target.closest('.bm[data-id]');
+    gz.cmd('bookmark-context', { id: b ? Number(b.dataset.id) : null, x: e.clientX, y: e.clientY });
+  });
+  els.bmItems.addEventListener('error', (e) => {
+    if (e.target.tagName === 'IMG') e.target.outerHTML = icon('globe');
+  }, true);
+  els.bmMore.addEventListener('click', () => {
+    const r = els.bmMore.getBoundingClientRect();
+    gz.cmd('bookmark-menu', { ids: overflowIds, x: r.left, y: r.bottom + 2 });
+  });
+
+  // ------------------------------------------------------------ bookmark popover (star, Ctrl+D, "Edit…")
+  let bmEdit = null;
+
+  async function openBookmarkEdit(c) {
+    if (Overlay.name === 'bookmark') Overlay.close();
+    bmEdit = { id: c.id, title: c.title, parent: c.parent, folder: !!c.folder, cancel: false, removed: false };
+    const edit = bmEdit;
+    els.bpTitle.textContent = T(c.added ? 'bm.added' : c.folder ? 'bm.editFolder' : 'bm.edit');
+    els.bpName.value = c.title || '';
+    els.bpFolderRow.hidden = edit.folder;
+    els.bpFolder.textContent = '';
+    let anchor = els.star.hidden ? els.menuBtn : els.star;
+    if (c.anchor === 'bar') {
+      const b = els.bmItems.querySelector(`.bm[data-id="${Number(c.id)}"]:not([hidden])`);
+      anchor = b || (els.bmMore.hidden ? anchor : els.bmMore);
+    }
+    anchorBelow(els.bmPop, anchor, 320);
+    Overlay.open('bookmark', { el: els.bmPop, animate: !!c.animate && S.settings.animations !== 'reduced', onClose: commitBookmark });
+    els.bpName.focus();
+    els.bpName.select();
+    if (edit.folder) return;
+    const folders = (await gz.query('bookmark-folders')) || [];
+    if (bmEdit !== edit) return;
+    els.bpFolder.innerHTML = folders.map((f) => {
+      const name = f.title != null ? f.title : T(f.id === 'bar' ? 'bm.bar' : 'bm.other');
+      return `<option value="${esc(f.id)}">${'\u2003'.repeat(Math.max(0, f.depth - 1))}${esc(name)}</option>`;
+    }).join('');
+    els.bpFolder.value = String(edit.parent);
+  }
+
+  function commitBookmark() {
+    const edit = bmEdit;
+    bmEdit = null;
+    if (!edit) return;
+    if (!edit.cancel && !edit.removed) {
+      const title = els.bpName.value.trim() || edit.title;
+      const v = els.bpFolder.value;
+      const parent = edit.folder || !v ? null : v === 'bar' || v === 'other' ? v : Number(v);
+      if (title !== edit.title || (parent != null && parent !== edit.parent)) gz.cmd('bookmark-update', { id: edit.id, title, parent });
+    }
+    gz.cmd('focus-page');
+  }
+
+  els.bpName.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') { e.preventDefault(); Overlay.close('bookmark'); }
+  });
+  els.bmPop.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && bmEdit) bmEdit.cancel = true; // the document handler closes it
+  });
+  $('#bp-done').addEventListener('click', () => Overlay.close('bookmark'));
+  $('#bp-remove').addEventListener('click', () => {
+    if (!bmEdit) return;
+    bmEdit.removed = true;
+    gz.cmd('bookmark-remove', bmEdit.id);
+    Overlay.close('bookmark');
+  });
+
   // Escape closes whatever overlay is open (suggestions and onboarding handle their own keys).
   document.addEventListener('keydown', (e) => {
     if (e.key !== 'Escape' || !Overlay.name || Overlay.name === 'suggest' || Overlay.name === 'onboarding') return;
@@ -812,7 +975,8 @@
   });
 
   // ------------------------------------------------------------ main-process events
-  gz.on('cmd', ({ name }) => {
+  gz.on('cmd', (c) => {
+    const { name } = c;
     if (name === 'focus-address') {
       if (Overlay.name && Overlay.name !== 'onboarding' && Overlay.name !== 'suggest') Overlay.close();
       els.address.focus();
@@ -823,6 +987,7 @@
     else if (name === 'palette') openPalette();
     else if (name === 'downloads') openDownloads();
     else if (name === 'onboarding') startOnboarding();
+    else if (name === 'bookmark-edit') openBookmarkEdit(c);
   });
 
   function render(s) {
@@ -835,6 +1000,7 @@
     body.classList.toggle('html-fullscreen', !!s.fullscreen);
     body.classList.toggle('private', !!s.private);
     renderTabs(activeChanged);
+    renderBar();
     const t = active();
     if (omniFocused && !omniTyped && t && (activeChanged || t.url !== prevUrl)) {
       els.address.value = editValue(t.url);
@@ -880,5 +1046,5 @@
     });
   })();
 
-  window.__gz = { Overlay, render: () => S, openMenu, openPalette, openShield, openDownloads };
+  window.__gz = { Overlay, render: () => S, openMenu, openPalette, openShield, openDownloads, bar: () => overflowIds };
 })();

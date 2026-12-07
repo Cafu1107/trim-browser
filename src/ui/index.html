@@ -29,6 +29,7 @@
       <button id="btn-shield" class="chip shield" data-i18n-aria="ui.shield">
         <span class="shield-ico"></span><span id="shield-count"></span>
       </button>
+      <button id="btn-star" class="chip star" data-i18n-aria="ui.bookmarkPage"></button>
     </div>
     <button id="btn-downloads" class="icon-btn nodrag" data-icon="download" hidden data-i18n-title="ui.downloadsTip" data-i18n-aria="ui.downloads">
       <svg class="ring" viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="15"/></svg>
@@ -37,6 +38,11 @@
     <button id="btn-menu" class="icon-btn nodrag" data-icon="dots" data-i18n-title="ui.menu" data-i18n-aria="ui.menu"></button>
     <div class="wco-space only-vertical"></div>
   </nav>
+
+  <div id="bmbar" class="nodrag" role="toolbar" data-i18n-aria="ui.bookmarksBar" hidden>
+    <div id="bm-items"></div>
+    <button id="bm-more" class="bm" data-icon="chevrons" data-i18n-title="bm.overflow" data-i18n-aria="bm.overflow" hidden></button>
+  </div>
 
   <aside id="sidebar">
     <button id="side-newtab" class="side-row side-new">
@@ -68,6 +74,12 @@
   <div id="menu" class="pop pop-anim" role="menu" hidden></div>
   <div id="shield-pop" class="pop pop-anim" hidden></div>
   <div id="downloads-pop" class="pop pop-anim" hidden></div>
+  <div id="bm-pop" class="pop pop-anim" role="dialog" hidden>
+    <div class="bp-head"><b id="bp-title"></b></div>
+    <label class="bp-field"><span data-i18n="bm.name"></span><input id="bp-name" type="text" spellcheck="false" maxlength="300"></label>
+    <label class="bp-field" id="bp-folder-row"><span data-i18n="bm.folder"></span><select id="bp-folder"></select></label>
+    <div class="bp-acts"><button class="bp-btn" id="bp-remove" data-i18n="bm.remove"></button><button class="bp-btn primary" id="bp-done" data-i18n="bm.done"></button></div>
+  </div>
   <div id="palette" class="pop" hidden>
     <div class="pal-input"><span data-icon="search"></span><input id="pal-input" type="text" spellcheck="false" data-i18n-ph="pal.placeholder" data-i18n-aria="ui.palette"></div>
     <div id="pal-list" role="listbox"></div>

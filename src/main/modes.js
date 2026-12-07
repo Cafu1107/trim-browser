@@ -42,6 +42,7 @@ const DEFAULT_SETTINGS = {
   showHome: false,
   showShield: true,
   alwaysShowDownloads: false,
+  bookmarksBar: false,
   windowBounds: null,
 };
 
@@ -68,6 +69,7 @@ const SCHEMA = {
   showHome: bool,
   showShield: bool,
   alwaysShowDownloads: bool,
+  bookmarksBar: bool,
 };
 
 function detectMode(settings) {

@@ -104,6 +104,10 @@
       <button class="switch" data-key="showShield" role="switch" aria-label="{{set.showShield}}"></button>
     </div>
     <div class="row">
+      <div><b>{{set.bookmarksBar}}</b><span>{{set.bookmarksBarDesc}}</span></div>
+      <button class="switch" data-key="bookmarksBar" role="switch" aria-label="{{set.bookmarksBar}}"></button>
+    </div>
+    <div class="row">
       <div><b>{{set.alwaysShowDownloads}}</b><span>{{set.alwaysShowDownloadsDesc}}</span></div>
       <button class="switch" data-key="alwaysShowDownloads" role="switch" aria-label="{{set.alwaysShowDownloads}}"></button>
     </div>
@@ -115,7 +119,7 @@
       <div><b>{{set.blocking}}</b><span id="blocked-note">{{set.blockingDesc}}</span></div>
       <button class="switch" data-key="blockTrackers" role="switch" aria-label="{{set.blocking}}"></button>
     </div>
-    <div class="row col">
+    <div class="row col" id="clear">
       <div><b>{{set.clear}}</b><span>{{set.clearDesc}}</span></div>
       <div class="clear">
         <label><input type="checkbox" id="c-history" checked> {{set.clearHistory}}</label>

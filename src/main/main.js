@@ -16,6 +16,7 @@ const { Downloads } = require('./downloads');
 const permissions = require('./permissions');
 const i18n = require('./i18n');
 const { Window } = require('./window');
+const { Bookmarks } = require('./bookmarks');
 const themes = require('./themes');
 const { ENGINES, resolveInput, searchUrl, looksLikeUrl, isInternal } = require('./url');
 
@@ -29,6 +30,7 @@ protocol.registerSchemesAsPrivileged([
 app.userAgentFallback = app.userAgentFallback.replace(/\s(?:Electron|trim-browser|trim)\/\S+/gi, '');
 
 let stores = null;
+let bookmarks = null;
 let normalProfile = null;
 let privateProfile = null;
 let privateSeq = 0;
@@ -196,6 +198,14 @@ function broadcastTheme() {
     w.applyColors();
     const th = theme(w);
     w.tabs.forEachInternal((wc) => wc.send('page:event', 'theme', th));
+  }
+}
+
+// Bookmarks changed: toolbars (star, bar) and open trim://bookmarks pages refresh.
+function broadcastBookmarks() {
+  for (const w of windows) {
+    w.changed();
+    w.tabs.forEachInternal((wc) => wc.send('page:event', 'bookmarks', null));
   }
 }
 
@@ -380,6 +390,9 @@ function suggest(text, w) {
       tabHits++;
     }
   }
+  for (const b of bookmarks.search(q, 3)) {
+    if (!items.some((i) => i.url === b.url)) items.push({ kind: 'bookmark', url: b.url, title: b.title, favicon: b.favicon || stores.historyIndex.faviconOf(b.url) });
+  }
   if (!w.private) {
     for (const h of stores.historyIndex.query(q, 6)) {
       if (!items.some((i) => i.url === h.url)) items.push({ kind: 'history', ...h });
@@ -406,6 +419,7 @@ const appCommands = {
   'toggle-layout': () => setSetting('tabLayout', S().tabLayout === 'vertical' ? 'horizontal' : 'vertical'),
   'toggle-sidebar': () => setSetting('sidebarCollapsed', !S().sidebarCollapsed),
   'toggle-blocking': () => setSetting('blockTrackers', !S().blockTrackers),
+  'toggle-bookmarks-bar': () => setSetting('bookmarksBar', !S().bookmarksBar),
   'new-window': () => openWindow(),
   'new-private-window': () => openWindow({ private: true }),
   quit: () => app.quit(),
@@ -454,6 +468,25 @@ function pageInvoke({ w, tab }, cmd, arg) {
       return !!url;
     }
     case 'clear-data': return clearData(arg || {});
+    case 'history-list': {
+      const a = arg || {};
+      return { ...stores.historyIndex.list({ q: String(a.q || '').slice(0, 200), before: Number.isFinite(a.before) ? a.before : Infinity, limit: 150 }), private: w.private };
+    }
+    case 'history-delete': {
+      const urls = Array.isArray(arg) ? arg.filter((u) => typeof u === 'string').slice(0, 5000) : [];
+      return stores.historyIndex.remove(urls);
+    }
+    case 'history-clear': return clearData({ history: true });
+    case 'bookmarks': return bookmarksPageData();
+    case 'bookmark-add': return !!(arg && bookmarks.add({ url: arg.url, title: arg.title, parent: bmParent(arg.parent) }));
+    case 'bookmark-folder': return (bookmarks.addFolder({ title: arg && arg.title, parent: bmParent(arg && arg.parent) }) || {}).id || null;
+    case 'bookmark-update': return !!(arg && bookmarks.update(Number(arg.id), { title: arg.title, url: arg.url }));
+    case 'bookmark-move': return !!(arg && bookmarks.move(Number(arg.id), bmParent(arg.parent), Number.isInteger(arg.index) ? arg.index : undefined));
+    case 'bookmark-remove': return bookmarks.remove(Number(arg));
+    case 'bookmark-import': {
+      const src = Bookmarks.sources()[arg];
+      return src ? bookmarks.importChromium(src.file, src.name) : { ok: false, count: 0 };
+    }
     case 'newtab-image': return setNewtabImage(arg);
     case 'newtab-image-remove': return removeNewtabImage();
     case 'replay-onboarding':
@@ -463,6 +496,16 @@ function pageInvoke({ w, tab }, cmd, arg) {
       return true;
     default: throw new Error(`unknown command ${cmd}`);
   }
+}
+
+// 'bar' | 'other' | folder id
+const bmParent = (p) => (p === 'bar' || p === 'other' ? p : Number(p));
+
+function bookmarksPageData() {
+  const sources = Object.fromEntries(Object.entries(Bookmarks.sources()).map(([k, v]) => [k, v.name]));
+  const icons = {};
+  bookmarks._walk((n) => { if (n.type === 'url' && !n.favicon) { const f = stores.historyIndex.faviconOf(n.url); if (f) icons[n.id] = f; } return true; });
+  return { tree: bookmarks.tree(), icons, sources };
 }
 
 function setupIpc() {
@@ -482,6 +525,8 @@ function setupIpc() {
     if (kind === 'suggest') return suggest(String(arg || ''), w);
     if (kind === 'tabs') return paletteTabs(w);
     if (kind === 'history') return w.private ? [] : stores.historyIndex.query(String(arg || ''), 8);
+    if (kind === 'bookmarks') return bookmarks.search(String(arg || ''), 6).map((b) => ({ ...b, favicon: b.favicon || stores.historyIndex.faviconOf(b.url) }));
+    if (kind === 'bookmark-folders') return bookmarks.folders();
     return null;
   });
   ipcMain.handle('page:invoke', (e, cmd, arg) => {
@@ -513,6 +558,7 @@ async function serveInternal(req, isPrivate) {
   let rel = decodeURIComponent(u.pathname || '/');
   if (rel === '/' || rel === '') rel = '/index.html';
   if (rel === '/_shared/i18n.js') return i18nScript();
+  if (rel === '/_shared/icons.js') return serveFile(ICONS_JS);
   if (u.hostname === 'newtab' && rel === '/_bg') return serveNewtabImage();
   const dir = rel.startsWith('/_shared/') ? 'shared' : u.hostname;
   if (rel.startsWith('/_shared/')) rel = rel.slice('/_shared'.length);
@@ -546,6 +592,11 @@ function translateHtml(html, isPrivate) {
 }
 
 const I18N_RUNTIME = path.join(__dirname, '..', 'ui', 'js', 'i18n.js');
+const ICONS_JS = path.join(__dirname, '..', 'ui', 'js', 'icons.js');
+async function serveFile(file) {
+  const data = await fs.promises.readFile(file);
+  return new Response(data, { headers: { 'content-type': MIME[path.extname(file)], 'x-content-type-options': 'nosniff', 'cache-control': 'no-cache' } });
+}
 async function i18nScript() {
   const runtime = await fs.promises.readFile(I18N_RUNTIME, 'utf8');
   const data = JSON.stringify({ lang: i18n.language, dict: i18n.dict() });
@@ -575,6 +626,7 @@ const core = {
   settings: () => S(),
   get stores() { return stores; },
   get history() { return stores.historyIndex; },
+  get bookmarks() { return bookmarks; },
   t: (key, vars) => i18n.t(key, vars),
   colors,
   theme,
@@ -590,6 +642,8 @@ const core = {
 async function start() {
   Menu.setApplicationMenu(null);
   stores = createStores(modes.DEFAULT_SETTINGS);
+  bookmarks = new Bookmarks(stores.bookmarks);
+  bookmarks.onChange(broadcastBookmarks);
   S().mode = modes.detectMode(S());
   i18n.setLanguage(S().language);
   applyNativeTheme();
@@ -642,6 +696,7 @@ module.exports = {
   get ui() { const w = current(); return w && w.ui; },
   get tabs() { const w = current(); return w && w.tabs; },
   get stores() { return stores; },
+  get bookmarks() { return bookmarks; },
   settings: () => S(),
 };
 

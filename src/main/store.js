@@ -103,6 +103,32 @@ class History {
     return [...byOrigin.values()].sort((a, b) => b.visits - a.visits || b.last - a.last).slice(0, limit);
   }
 
+  // Newest first. `before` (a timestamp) pages backwards; `q` matches title or address.
+  list({ q = '', before = Infinity, limit = 100 } = {}) {
+    const needle = String(q).trim().toLowerCase();
+    const items = [];
+    const all = [...this.map.values()].sort((a, b) => b.last - a.last);
+    for (const e of all) {
+      if (e.last >= before) continue;
+      if (needle && !(e.url.toLowerCase().includes(needle) || (e.title || '').toLowerCase().includes(needle))) continue;
+      if (items.length === limit) return { items, more: true };
+      items.push({ url: e.url, title: e.title, favicon: e.favicon, last: e.last, visits: e.visits });
+    }
+    return { items, more: false };
+  }
+
+  faviconOf(url) {
+    const e = this.map.get(url);
+    return (e && e.favicon) || null;
+  }
+
+  remove(urls) {
+    let n = 0;
+    for (const u of urls) if (this.map.delete(u)) n++;
+    if (n) this._persist();
+    return n;
+  }
+
   clear() {
     this.map.clear();
     this._persist();
@@ -122,10 +148,11 @@ function createStores(defaultSettings) {
     session: new JsonStore('session', { tabs: [], active: 0 }),
     history: new JsonStore('history', { entries: [] }),
     stats: new JsonStore('stats', { blockedTotal: 0, sleptTotal: 0 }),
+    bookmarks: new JsonStore('bookmarks', { nextId: 1, bar: [], other: [] }),
   };
   stores.historyIndex = new History(stores.history);
   stores.flushAll = () => {
-    for (const k of ['settings', 'session', 'history', 'stats']) stores[k].flush();
+    for (const k of ['settings', 'session', 'history', 'stats', 'bookmarks']) stores[k].flush();
   };
   return stores;
 }

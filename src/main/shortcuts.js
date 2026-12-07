@@ -27,9 +27,13 @@ function matchShortcut(input) {
       case 'KeyK': return ['palette'];
       case 'KeyP': return ['print'];
       case 'KeyJ': return ['downloads'];
-      case 'Comma': return ['settings'];
+      case 'Comma': return shift ? ['toggle-layout'] : ['settings'];
+      case 'KeyH': return shift ? null : ['history'];
+      case 'KeyO': return shift ? ['bookmarks'] : null;
+      case 'KeyD': return shift ? null : ['bookmark-page'];
+      case 'Delete': return shift ? ['clear-data'] : null;
       case 'KeyI': return shift ? ['devtools'] : null;
-      case 'KeyB': return shift ? ['toggle-layout'] : null;
+      case 'KeyB': return shift ? ['toggle-bookmarks-bar'] : null;
       default: {
         const m = /^Digit([1-9])$/.exec(code);
         if (m && !shift) return ['select-tab', Number(m[1])];
