@@ -43,6 +43,10 @@ const DEFAULT_SETTINGS = {
   showShield: true,
   alwaysShowDownloads: false,
   bookmarksBar: false,
+  readerSize: 19,
+  readerFont: 'serif',
+  readerTheme: 'auto',
+  readerWidth: 'medium',
   windowBounds: null,
 };
 
@@ -70,6 +74,10 @@ const SCHEMA = {
   showShield: bool,
   alwaysShowDownloads: bool,
   bookmarksBar: bool,
+  readerSize: oneOf(15, 16, 17, 18, 19, 20, 22, 24, 26, 28),
+  readerFont: oneOf('serif', 'sans'),
+  readerTheme: oneOf('auto', 'paper', 'light', 'dark'),
+  readerWidth: oneOf('narrow', 'medium', 'wide'),
 };
 
 function detectMode(settings) {

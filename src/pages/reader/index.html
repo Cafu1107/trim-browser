@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="{{lang}}" data-scheme="{{scheme}}">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src https: http: data:; style-src 'self' 'unsafe-inline'; script-src 'self'; font-src 'self'; form-action 'none'; base-uri 'none'">
+<meta name="referrer" content="no-referrer">
+<title>{{reader.title}}</title>
+<link rel="stylesheet" href="/_shared/base.css">
+<link rel="stylesheet" href="reader.css">
+{{themeStyle}}
+<script src="/_shared/i18n.js"></script>
+<script src="/_shared/icons.js"></script>
+</head>
+<body class="reader">
+<div class="progress" aria-hidden="true"><i id="progress"></i></div>
+<header class="rbar" id="rbar">
+  <button class="rb" id="exit" title="{{reader.exitTip}}"><span data-icon="back"></span><span>{{reader.exit}}</span></button>
+  <span class="grow"></span>
+  <span class="rtime" id="rtime"></span>
+  <button class="rb icon" id="speak" title="{{reader.listen}}" aria-label="{{reader.listen}}" aria-pressed="false" hidden><span data-icon="volume"></span></button>
+  <button class="rb icon" id="aa" title="{{reader.appearance}}" aria-label="{{reader.appearance}}" aria-expanded="false" aria-controls="panel"><span class="aa">Aa</span></button>
+  <div class="rpanel" id="panel" role="dialog" aria-label="{{reader.appearance}}" hidden>
+    <div class="rp-row"><span>{{reader.size}}</span><div class="seg"><button id="smaller" aria-label="{{reader.smaller}}" title="{{reader.smaller}}"><small>A</small>−</button><span class="rsize" id="rsize"></span><button id="bigger" aria-label="{{reader.bigger}}" title="{{reader.bigger}}">A+</button></div></div>
+    <div class="rp-row"><span>{{reader.font}}</span><div class="seg" data-key="readerFont" role="radiogroup" aria-label="{{reader.font}}"><button data-value="serif" class="f-serif" role="radio">{{reader.serif}}</button><button data-value="sans" role="radio">{{reader.sans}}</button></div></div>
+    <div class="rp-row"><span>{{reader.width}}</span><div class="seg" data-key="readerWidth" role="radiogroup" aria-label="{{reader.width}}"><button data-value="narrow" role="radio">{{reader.narrow}}</button><button data-value="medium" role="radio">{{reader.medium}}</button><button data-value="wide" role="radio">{{reader.wide}}</button></div></div>
+    <div class="rp-row"><span>{{reader.theme}}</span><div class="rthemes" data-key="readerTheme" role="radiogroup" aria-label="{{reader.theme}}">
+      <button data-value="auto" class="rt rt-auto" role="radio" title="{{reader.auto}}" aria-label="{{reader.auto}}">A</button>
+      <button data-value="paper" class="rt rt-paper" role="radio" title="{{reader.paper}}" aria-label="{{reader.paper}}">A</button>
+      <button data-value="light" class="rt rt-light" role="radio" title="{{reader.light}}" aria-label="{{reader.light}}">A</button>
+      <button data-value="dark" class="rt rt-dark" role="radio" title="{{reader.dark}}" aria-label="{{reader.dark}}">A</button>
+    </div></div>
+  </div>
+</header>
+<main class="rmain">
+  <article id="art" hidden>
+    <p class="meta" id="meta"></p>
+    <h1 id="title"></h1>
+    <p class="byline" id="byline" hidden></p>
+    <div class="content" id="content"></div>
+    <footer class="afoot"><a id="orig" href="#">{{reader.original}}</a></footer>
+  </article>
+  <p class="rstate" id="state">{{reader.loading}}</p>
+</main>
+<script src="reader.js"></script>
+</body>
+</html>

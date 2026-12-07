@@ -18,6 +18,7 @@ const i18n = require('./i18n');
 const { Window } = require('./window');
 const { Bookmarks } = require('./bookmarks');
 const tasks = require('./tasks');
+const reader = require('./reader');
 const themes = require('./themes');
 const { ENGINES, resolveInput, searchUrl, looksLikeUrl, isInternal } = require('./url');
 
@@ -525,6 +526,11 @@ function pageInvoke({ w, tab }, cmd, arg) {
     case 'task-close': return closeTabs(tabIds(arg));
     case 'task-activate': return activateTab(Number(arg));
     case 'task-sleep-all': return sleepBackground();
+    case 'reader-article': {
+      const hit = reader.get(arg);
+      return hit ? { url: hit.url, ...hit.article } : null;
+    }
+    case 'reader-exit': w.exitReader(tab); return true;
     case 'bookmarks': return bookmarksPageData();
     case 'bookmark-add': return !!(arg && bookmarks.add({ url: arg.url, title: arg.title, parent: bmParent(arg.parent) }));
     case 'bookmark-folder': return (bookmarks.addFolder({ title: arg && arg.title, parent: bmParent(arg && arg.parent) }) || {}).id || null;

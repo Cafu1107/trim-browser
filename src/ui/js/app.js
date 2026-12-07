@@ -13,6 +13,7 @@
     suggest: $('#suggest'), menu: $('#menu'), shieldPop: $('#shield-pop'), dlPop: $('#downloads-pop'),
     palette: $('#palette'), palInput: $('#pal-input'), palList: $('#pal-list'),
     findbar: $('#findbar'), findInput: $('#find-input'), findCount: $('#find-count'),
+    reader: $('#btn-reader'), pip: $('#btn-pip'),
     star: $('#btn-star'), bmbar: $('#bmbar'), bmItems: $('#bm-items'), bmMore: $('#bm-more'),
     bmPop: $('#bm-pop'), bpTitle: $('#bp-title'), bpName: $('#bp-name'), bpFolder: $('#bp-folder'), bpFolderRow: $('#bp-folder-row'),
   };
@@ -174,6 +175,7 @@
   function favKey(t) {
     if (t.loading && !t.sleeping) return 'L';
     if (t.crashed || t.error) return 'E';
+    if (t.reader) return 'R';
     if (t.url.startsWith('trim://settings')) return 'S';
     if (t.url.startsWith('trim://history')) return 'H';
     if (t.url.startsWith('trim://bookmarks')) return 'B';
@@ -188,6 +190,7 @@
     if (k === 'H') return icon('clock');
     if (k === 'B') return icon('star');
     if (k === 'K') return icon('activity');
+    if (k === 'R') return icon('book');
     if (k === 'N') return icon('logo');
     if (k === 'G') return icon('globe');
     return `<img src="${esc(k)}" alt="" draggable="false">`;
@@ -355,6 +358,7 @@
     let tip = '';
     if (!omniFocused) {
       if (t.error) { ic = 'warn'; cls = 'insecure'; tip = T('ui.pageFailed'); }
+      else if (t.reader) { ic = 'book'; cls = 'internal'; tip = T('ui.reader'); }
       else if (t.url.startsWith('trim://')) { if (!isNewtab(t.url)) { ic = 'logo'; cls = 'internal'; tip = T('ui.internalPage'); } }
       else if (t.url.startsWith('https:')) { ic = 'lock'; cls = 'secure'; tip = T('ui.secure'); }
       else if (t.url.startsWith('http:')) { ic = 'warn'; cls = 'insecure'; tip = T('ui.insecure'); }
@@ -380,7 +384,11 @@
 
     els.home.hidden = !S.settings.showHome;
     const on = S.settings.blockTrackers;
-    els.shield.hidden = t.url.startsWith('trim://') || !S.settings.showShield;
+    els.shield.hidden = t.url.startsWith('trim://') || t.reader || !S.settings.showShield;
+    els.reader.hidden = !(t.readerable || t.reader);
+    els.reader.classList.toggle('on', !!t.reader);
+    els.reader.title = T(t.reader ? 'ui.readerExitTip' : 'ui.readerTip');
+    els.pip.hidden = !t.pipable;
     els.shield.classList.toggle('off', !on);
     els.shield.classList.toggle('active', on && t.blocked > 0);
     els.shieldCount.textContent = on && t.blocked ? (t.blocked > 99 ? '99+' : String(t.blocked)) : '';
@@ -399,6 +407,8 @@
   els.zoom.addEventListener('click', () => gz.cmd('zoom-reset'));
   els.home.addEventListener('click', () => gz.cmd('home'));
   els.shield.addEventListener('click', () => openShield());
+  els.reader.addEventListener('click', () => gz.cmd('reader'));
+  els.pip.addEventListener('click', () => gz.cmd('pip'));
   els.star.addEventListener('click', () => {
     if (Overlay.name === 'bookmark') Overlay.close();
     else gz.cmd('bookmark-page', 'click');
@@ -601,6 +611,8 @@
       ${mi('bookmarks', 'star', T('ui.bookmarks'), 'Ctrl+Shift+O')}
       ${mi('downloads', 'download', T('ui.downloads'), 'Ctrl+J')}
       ${mi('find', 'find', T('ui.find'), 'Ctrl+F')}
+      ${mi('reader', 'book', t && t.reader ? T('ui.readerExit') : T('ui.reader'), 'F9', !(t && (t.readerable || t.reader)))}
+      ${t && t.pipable ? mi('pip', 'pip', T('ui.pip')) : ''}
       <div class="mrow">${icon('search')}<span class="label">${tip('ui.zoom')}</span>
         <button class="icon-btn" data-act="zoom-out" data-keep="1" title="${tip('ui.zoomOutTip')}">${icon('minus')}</button>
         <span class="zoom-val">${t ? t.zoom : 100}%</span>
@@ -734,6 +746,8 @@
     { id: 'reopen-tab', key: 'cmd.reopenTab', icon: 'reload', kbd: 'Ctrl+Shift+T' },
     { id: 'reload', key: 'cmd.reload', icon: 'reload', kbd: 'Ctrl+R' },
     { id: 'find', key: 'cmd.find', icon: 'find', kbd: 'Ctrl+F' },
+    { id: 'reader', key: 'cmd.reader', icon: 'book', kbd: 'F9' },
+    { id: 'pip', key: 'cmd.pip', icon: 'pip' },
     { id: 'settings', key: 'cmd.settings', icon: 'sliders', kbd: 'Ctrl+,' },
     { id: 'history', key: 'cmd.history', icon: 'clock', kbd: 'Ctrl+H' },
     { id: 'bookmarks', key: 'cmd.bookmarks', icon: 'star', kbd: 'Ctrl+Shift+O' },

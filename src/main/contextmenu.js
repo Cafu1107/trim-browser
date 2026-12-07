@@ -7,7 +7,7 @@ function truncate(s, n) {
 }
 
 // Native right-click menu for web pages.
-function showContextMenu({ win, wc, params, t, openTab, openPrivate, search }) {
+function showContextMenu({ win, wc, params, t, openTab, openPrivate, search, pip, reader }) {
   const p = params;
   const items = [];
   const sep = () => { if (items.length && items[items.length - 1].type !== 'separator') items.push({ type: 'separator' }); };
@@ -36,8 +36,9 @@ function showContextMenu({ win, wc, params, t, openTab, openPrivate, search }) {
       { label: t('ctx.saveImage'), click: () => wc.downloadURL(p.srcURL) },
     );
     sep();
-  } else if ((p.mediaType === 'video' || p.mediaType === 'audio') && p.srcURL && !p.srcURL.startsWith('blob:')) {
-    items.push({ label: t('ctx.saveMedia'), click: () => wc.downloadURL(p.srcURL) });
+  } else if (p.mediaType === 'video' || p.mediaType === 'audio') {
+    if (p.mediaType === 'video' && pip) items.push({ label: t('ctx.pip'), click: () => pip({ x: p.x, y: p.y }, p.frame) });
+    if (p.srcURL && /^https?:/i.test(p.srcURL)) items.push({ label: t('ctx.saveMedia'), click: () => wc.downloadURL(p.srcURL) });
     sep();
   }
 
@@ -68,6 +69,7 @@ function showContextMenu({ win, wc, params, t, openTab, openPrivate, search }) {
       { label: t('ctx.forward'), accelerator: 'Alt+Right', enabled: h.canGoForward(), click: () => h.goForward() },
       { label: t('ctx.reload'), accelerator: 'CmdOrCtrl+R', click: () => wc.reload() },
       { type: 'separator' },
+      ...(reader ? [{ label: t('ctx.reader'), accelerator: 'F9', click: reader }] : []),
       { label: t('ctx.print'), accelerator: 'CmdOrCtrl+P', click: () => wc.print() },
     );
     sep();

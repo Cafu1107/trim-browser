@@ -18,6 +18,16 @@ function errorTarget(url) {
   try { return new URL(url).searchParams.get('u'); } catch { return null; }
 }
 
+// Reader pages show (and save, bookmark, restore) the address of the article they came from.
+function readerTarget(url) {
+  if (!url || !url.startsWith('trim://reader')) return null;
+  try {
+    const u = new URL(url).searchParams.get('u');
+    return /^https?:\/\//i.test(u || '') ? u : null;
+  } catch { return null; }
+}
+const targetOf = (url) => errorTarget(url) || readerTarget(url);
+
 // Owns tab data and each tab's WebContentsView. Window concerns (attaching views,
 // layout, z-order) are delegated to `host` so this file stays about tabs.
 class TabManager {
@@ -129,12 +139,15 @@ class TabManager {
     wc.on('did-start-navigation', (details) => {
       if (!details.isMainFrame || details.isSameDocument) return;
       tab.blocked = 0;
+      tab.readerable = false;
+      tab.playing = false;
+      tab.hasVideo = false;
       if (!isInternal(details.url)) tab.view && tab.view.setBackgroundColor('#ffffff');
     });
 
     wc.on('did-navigate', (_e, url) => {
       tab.url = url;
-      const target = errorTarget(url);
+      const target = targetOf(url);
       tab.displayUrl = target;
       if (!target && !isInternal(url)) host.visited(url, '', null);
       changed();
@@ -177,6 +190,9 @@ class TabManager {
     });
 
     wc.on('audio-state-changed', (e) => { tab.audible = !!e.audible; changed(); });
+    wc.on('media-started-playing', () => { tab.playing = true; changed(); if (host.mediaStarted) host.mediaStarted(tab); });
+    wc.on('media-paused', () => { tab.playing = false; changed(); });
+    wc.on('did-finish-load', () => { if (!isInternal(wc.getURL()) && host.loaded) host.loaded(tab); });
     wc.on('enter-html-full-screen', () => host.setHtmlFullscreen(tab, true));
     wc.on('leave-html-full-screen', () => host.setHtmlFullscreen(tab, false));
     wc.on('found-in-page', (_e, result) => host.foundInPage(tab, result));
@@ -289,7 +305,7 @@ class TabManager {
     const url = wc.getURL();
     if (url) {
       tab.url = url;
-      tab.displayUrl = errorTarget(url);
+      tab.displayUrl = targetOf(url);
     }
     tab.view = null;
     tab.sleeping = true;
@@ -330,7 +346,10 @@ class TabManager {
         muted: t.muted,
         blocked: t.blocked,
         crashed: t.crashed,
-        error: !!t.displayUrl,
+        error: !!t.displayUrl && t.url.startsWith('trim://error'),
+        reader: t.url.startsWith('trim://reader'),
+        readerable: !!t.readerable,
+        pipable: !!(t.playing && t.hasVideo && t.view),
         zoom: wc ? Math.round(wc.getZoomFactor() * 100) : 100,
         canGoBack: wc ? wc.navigationHistory.canGoBack() : false,
         canGoForward: wc ? wc.navigationHistory.canGoForward() : false,
@@ -339,4 +358,4 @@ class TabManager {
   }
 }
 
-module.exports = { TabManager, errorTarget };
+module.exports = { TabManager, errorTarget, readerTarget };

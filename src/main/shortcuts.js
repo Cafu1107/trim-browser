@@ -7,6 +7,8 @@ function matchShortcut(input) {
   const ctrl = input.control || input.meta;
   const { shift, alt, code } = input;
 
+  if (ctrl && alt && !shift && code === 'KeyR') return ['reader'];
+
   if (ctrl && !alt) {
     switch (code) {
       case 'KeyT': return shift ? ['reopen-tab'] : ['new-tab'];
@@ -53,6 +55,7 @@ function matchShortcut(input) {
   if (!ctrl && !alt) {
     if (shift && code === 'Escape') return ['task-manager'];
     if (code === 'F5') return ['reload'];
+    if (code === 'F9') return ['reader'];
     if (code === 'F6') return ['focus-address'];
     if (code === 'F11') return ['fullscreen'];
     if (code === 'F12') return ['devtools'];

@@ -6,6 +6,7 @@ const { BaseWindow, WebContentsView, Menu, screen } = require('electron');
 const { TabManager } = require('./tabs');
 const { showContextMenu } = require('./contextmenu');
 const { matchShortcut } = require('./shortcuts');
+const reader = require('./reader');
 const { NEWTAB, resolveInput, searchUrl } = require('./url');
 
 const SRC = path.join(__dirname, '..');
@@ -296,6 +297,26 @@ class Window {
           openTab: (url, activate) => this.tabs.create(url, { activate, index: this.tabs.childIndex(tab), openerId: tab.id }),
           openPrivate: this.private ? null : (url) => this.core.openWindow({ private: true, urls: [url] }),
           search: (text) => this.tabs.create(searchUrl(text, this.S.searchEngine), { index: this.tabs.childIndex(tab), openerId: tab.id }),
+          pip: (point, frame) => reader.pip(tab.view && tab.view.webContents, point, frame),
+          reader: tab.readerable ? () => { this.tabs.activate(tab.id); this.toggleReader(); } : null,
+        });
+      },
+      mediaStarted: (tab) => {
+        const wc = tab.view && tab.view.webContents;
+        reader.hasVideo(wc).then((v) => {
+          if (!tab.view || tab.view.webContents !== wc || tab.hasVideo === v) return;
+          tab.hasVideo = v;
+          this.changed();
+        });
+      },
+      // After each page load: is there an article to read? (the reader button)
+      loaded: (tab) => {
+        const wc = tab.view && tab.view.webContents;
+        if (!wc || !/^https?:/i.test(wc.getURL())) return;
+        reader.readerable(wc).then((v) => {
+          if (!tab.view || tab.view.webContents !== wc || tab.readerable === !!v) return;
+          tab.readerable = !!v;
+          this.changed();
         });
       },
       lastTabClosed: () => {
@@ -315,6 +336,40 @@ class Window {
       if (url !== base && existing.view) existing.view.webContents.loadURL(url).catch(() => {});
     } else this.tabs.create(url);
     this.focusPage();
+  }
+
+  // ------------------------------------------------------------ reader mode & picture-in-picture
+  async toggleReader() {
+    const t = this.tabs.active;
+    if (!t || !t.view) return;
+    const wc = t.view.webContents;
+    if (t.url.startsWith('trim://reader')) { this.exitReader(t); return; }
+    const url = wc.getURL();
+    if (!/^https?:/i.test(url)) return;
+    const article = await reader.parse(wc);
+    // Readability always returns its best guess; a few words of navigation aren't an article.
+    if (!article || article.length < 200 || !t.view || t.view.webContents !== wc || wc.getURL() !== url) return;
+    const key = reader.remember(url, article);
+    this.tabs.navigate(t, `trim://reader/?u=${encodeURIComponent(url)}&k=${key}`);
+    t.displayUrl = url;
+    this.changed();
+    this.focusPage();
+  }
+
+  // Back to the article as it was (same scroll position, no reload) when it is the previous entry.
+  exitReader(t) {
+    const target = t.displayUrl;
+    const h = t.view && t.view.webContents.navigationHistory;
+    if (h && h.canGoBack()) {
+      const prev = h.getEntryAtIndex(h.getActiveIndex() - 1);
+      if (prev && prev.url === target) { h.goBack(); this.focusPage(); return; }
+    }
+    if (target) { this.tabs.navigate(t, target); this.focusPage(); }
+  }
+
+  async pip(tabId) {
+    const t = Number.isInteger(tabId) ? this.tabs.get(tabId) : this.tabs.active;
+    if (t && t.view) await reader.pip(t.view.webContents);
   }
 
   // ------------------------------------------------------------ bookmarks
@@ -507,6 +562,9 @@ class Window {
       'clear-data': () => this.openInternal('trim://settings/#clear'),
       history: () => this.openInternal('trim://history/'),
       'task-manager': () => this.openInternal('trim://tasks/'),
+      reader: () => this.toggleReader(),
+      'reader-exit': () => { const t = tabs.active; if (t && t.url.startsWith('trim://reader')) this.exitReader(t); },
+      pip: (id) => this.pip(id),
       bookmarks: () => this.openInternal('trim://bookmarks/'),
       'bookmark-page': (a) => this.bookmarkPage(a === 'click'),
       'bookmark-update': (a) => this.bookmarkUpdate(a),
