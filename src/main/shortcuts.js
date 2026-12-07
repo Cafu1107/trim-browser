@@ -10,7 +10,9 @@ function matchShortcut(input) {
   if (ctrl && !alt) {
     switch (code) {
       case 'KeyT': return shift ? ['reopen-tab'] : ['new-tab'];
-      case 'KeyW': case 'F4': return ['close-tab'];
+      case 'KeyN': return shift ? ['new-private-window'] : ['new-window'];
+      case 'KeyW': return shift ? ['close-window'] : ['close-tab'];
+      case 'F4': return ['close-tab'];
       case 'Tab': return shift ? ['prev-tab'] : ['next-tab'];
       case 'PageDown': return ['next-tab'];
       case 'PageUp': return ['prev-tab'];

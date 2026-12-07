@@ -8,7 +8,7 @@
     address: $('#address'), omnibox: $('#omnibox'), omniIcon: $('#omni-icon'),
     back: $('#btn-back'), forward: $('#btn-forward'), reload: $('#btn-reload'),
     zoom: $('#zoom-chip'), shield: $('#btn-shield'), shieldIco: $('.shield-ico'), shieldCount: $('#shield-count'),
-    dl: $('#btn-downloads'), dlRing: $('#btn-downloads .ring circle'), menuBtn: $('#btn-menu'),
+    dl: $('#btn-downloads'), dlRing: $('#btn-downloads .ring circle'), menuBtn: $('#btn-menu'), privateChip: $('#private-chip'),
     layer: $('#layer'), scrim: $('#scrim'), hole: $('#hole'), holeInner: $('#hole-inner'),
     suggest: $('#suggest'), menu: $('#menu'), shieldPop: $('#shield-pop'), dlPop: $('#downloads-pop'),
     palette: $('#palette'), palInput: $('#pal-input'), palList: $('#pal-list'),
@@ -550,6 +550,8 @@
     const seg = (mode, ic, label) => `<button data-act="apply-mode" data-mode="${mode}" class="${st.mode === mode ? 'on' : ''}">${icon(ic)}${label}</button>`;
     return `
       ${mi('new-tab', 'plus', 'Yeni sekme', 'Ctrl+T')}
+      ${mi('new-window', 'window', 'Yeni pencere', 'Ctrl+N')}
+      ${mi('new-private-window', 'incognito', 'Yeni gizli pencere', 'Ctrl+Shift+N')}
       ${mi('reopen-tab', 'reload', 'Kapatılan sekmeyi aç', 'Ctrl+Shift+T', !S.canReopen)}
       <div class="msep"></div>
       ${mi('downloads', 'download', 'İndirmeler', 'Ctrl+J')}
@@ -677,7 +679,10 @@
   // ------------------------------------------------------------ command palette (keyboard: no animation)
   const COMMANDS = [
     { id: 'new-tab', label: 'Yeni sekme', icon: 'plus', kbd: 'Ctrl+T' },
+    { id: 'new-window', label: 'Yeni pencere', icon: 'window', kbd: 'Ctrl+N' },
+    { id: 'new-private-window', label: 'Yeni gizli pencere', icon: 'incognito', kbd: 'Ctrl+Shift+N' },
     { id: 'close-tab', label: 'Sekmeyi kapat', icon: 'x', kbd: 'Ctrl+W' },
+    { id: 'close-window', label: 'Pencereyi kapat', icon: 'x', kbd: 'Ctrl+Shift+W' },
     { id: 'reopen-tab', label: 'Kapatılan sekmeyi yeniden aç', icon: 'reload', kbd: 'Ctrl+Shift+T' },
     { id: 'reload', label: 'Sayfayı yeniden yükle', icon: 'reload', kbd: 'Ctrl+R' },
     { id: 'find', label: 'Sayfada bul', icon: 'find', kbd: 'Ctrl+F' },
@@ -760,7 +765,7 @@
     else if (it.kind === 'history') gz.cmd('navigate', { input: it.url });
     else if (it.kind === 'tab') gz.cmd('activate-tab', it.id);
     else if (it.id === 'downloads') openDownloads();
-    else { gz.cmd(it.id, it.arg); if (it.id !== 'find' && it.id !== 'new-tab') gz.cmd('focus-page'); }
+    else { gz.cmd(it.id, it.arg); if (!/^(find|new-tab|new-window|new-private-window|close-window)$/.test(it.id)) gz.cmd('focus-page'); }
   }
 
   els.palInput.addEventListener('input', () => { pal.sel = 0; renderPalette(); });
@@ -808,6 +813,7 @@
     const activeChanged = prevActive !== s.activeId;
     applySettings(s.settings);
     body.classList.toggle('html-fullscreen', !!s.fullscreen);
+    body.classList.toggle('private', !!s.private);
     renderTabs(activeChanged);
     const t = active();
     if (omniFocused && !omniTyped && t && (activeChanged || t.url !== prevUrl)) {
@@ -843,7 +849,8 @@
     INFO = r.info;
     render(r.state);
     body.classList.remove('booting');
-    if (!r.state.settings.onboarded) startOnboarding();
+    if (r.state.private) els.privateChip.innerHTML = `${icon('incognito')}<span>Gizli</span>`;
+    if (!r.state.settings.onboarded && !r.state.private) startOnboarding();
     requestAnimationFrame(() => {
       sendInsets();
       gz.cmd('show');

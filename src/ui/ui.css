@@ -428,3 +428,21 @@ body.reduced #btn-downloads.pulse { animation: none; }
   @keyframes fade-in { from { opacity: 0; } }
   .icon-btn:active:not(:disabled) { transform: none; }
 }
+
+/* ---------------------------------------------------------------- private window */
+body.private {
+  --bg: #100c18;
+  --raise-1: #1a1524;
+  --raise-2: #231c30;
+  --raise-3: #2c243b;
+  --accent: #b9a5ff;
+  --accent-ink: #1a1030;
+}
+.private-chip { display: none; }
+body.private .private-chip {
+  display: inline-flex; align-items: center; gap: 6px; flex: none;
+  height: 28px; padding: 0 11px 0 8px; margin-right: 2px; border-radius: 999px;
+  background: rgba(166, 140, 255, 0.15); color: #d9cfff;
+  font-size: 12px; font-weight: 600; letter-spacing: 0.01em; cursor: default;
+}
+.private-chip svg { width: 17px; height: 17px; }

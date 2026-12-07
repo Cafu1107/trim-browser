@@ -21,9 +21,8 @@ module.exports = async (api) => {
   };
   const ui = (js) => api.ui.webContents.executeJavaScript(js);
   const page = (js) => api.tabs.activeView().webContents.executeJavaScript(js);
-  const shot = async (name) => {
+  const shot = async (name, win = api.win) => {
     await wait(250);
-    const win = api.win;
     const b = win.getBounds();
     const sf = screen.getDisplayMatching(b).scaleFactor;
     const sources = await desktopCapturer.getSources({ types: ['window'], thumbnailSize: { width: Math.round(b.width * sf), height: Math.round(b.height * sf) } });

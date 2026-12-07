@@ -1,0 +1,7 @@
+{
+  "settings": { "onboarded": true },
+  "session": { "windows": [
+    { "tabs": [{ "url": "trim://newtab/", "title": "" }], "active": 0, "bounds": { "x": 80, "y": 60, "width": 1100, "height": 760 } },
+    { "tabs": [{ "url": "trim://settings/", "title": "Ayarlar" }, { "url": "https://example.org/", "title": "Example org" }], "active": 0 }
+  ] }
+}

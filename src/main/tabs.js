@@ -81,7 +81,7 @@ class TabManager {
         backgroundThrottling: true,
       },
     });
-    view.setBackgroundColor(isInternal(tab.url) ? '#0c0c0f' : '#ffffff');
+    view.setBackgroundColor(isInternal(tab.url) ? this.host.internalBg() : '#ffffff');
     this.host.decorateView(view);
     tab.view = view;
     tab.sleeping = false;

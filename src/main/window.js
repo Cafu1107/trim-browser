@@ -1,0 +1,418 @@
+'use strict';
+// One browser window: native window, the UI layer view, its tabs and window-level commands.
+// App-wide things (settings, stores, profiles, other windows) live in `core` (main.js).
+const path = require('path');
+const { BaseWindow, WebContentsView, Menu, screen } = require('electron');
+const { TabManager } = require('./tabs');
+const { showContextMenu } = require('./contextmenu');
+const { matchShortcut } = require('./shortcuts');
+const { NEWTAB, resolveInput, searchUrl } = require('./url');
+
+const SRC = path.join(__dirname, '..');
+
+function onScreen(b) {
+  return screen.getAllDisplays().some(({ workArea: a }) =>
+    b.x < a.x + a.width - 80 && b.x + b.width > a.x + 80 && b.y >= a.y - 10 && b.y < a.y + a.height - 40);
+}
+
+let nextWindowId = 1;
+
+class Window {
+  constructor(core, profile, opts = {}) {
+    this.id = nextWindowId++;
+    this.core = core;
+    this.profile = profile;
+    this.private = !!profile.private;
+    this.overlayOpen = false;
+    this.htmlFullscreen = false;
+    this.fullscreenBeforeHtml = false;
+    this.insets = { top: 84, left: 0, right: 0, bottom: 0 };
+    this.pushQueued = false;
+    this.discardSession = false;
+    this.lastFocus = Date.now();
+    this._createNative(opts.bounds);
+    this.tabs = new TabManager(this._host());
+    if (opts.restore) this._restore(opts.restore, opts.urls || []);
+    else if (opts.urls && opts.urls.length) opts.urls.forEach((u) => this.tabs.create(u));
+    else this.tabs.create(NEWTAB);
+  }
+
+  get S() { return this.core.settings(); }
+
+  // ------------------------------------------------------------ native window
+  _wcoHeight() { return this.S.tabLayout === 'vertical' ? 44 : 40; }
+  _radius() { return this.S.floating && !this.htmlFullscreen ? 10 : 0; }
+
+  _createNative(bounds) {
+    const core = this.core;
+    const c = this.core.colors(this);
+    const opts = {
+      width: 1280, height: 820, minWidth: 480, minHeight: 360, show: false,
+      title: this.private ? `Trim (${core.t('window.private')})` : 'Trim',
+      backgroundColor: c.bg,
+      titleBarStyle: 'hidden',
+      titleBarOverlay: { color: c.bg, symbolColor: c.symbol, height: this._wcoHeight() },
+    };
+    if (bounds && bounds.width > 200 && bounds.height > 200) {
+      opts.width = bounds.width;
+      opts.height = bounds.height;
+      if (Number.isFinite(bounds.x) && Number.isFinite(bounds.y) && onScreen(bounds)) {
+        opts.x = bounds.x;
+        opts.y = bounds.y;
+      }
+    }
+    const win = new BaseWindow(opts);
+    this.win = win;
+    if (bounds && bounds.maximized) win.maximize();
+
+    const ui = new WebContentsView({
+      webPreferences: {
+        preload: path.join(SRC, 'preload', 'ui.js'),
+        sandbox: true, contextIsolation: true, nodeIntegration: false,
+        spellcheck: false, backgroundThrottling: false,
+      },
+    });
+    this.ui = ui;
+    ui.setBackgroundColor('#00000000');
+    win.contentView.addChildView(ui);
+    const uwc = ui.webContents;
+    uwc.on('before-input-event', (e, input) => this.onInput(e, input));
+    uwc.on('will-navigate', (e) => e.preventDefault());
+    uwc.setWindowOpenHandler(() => ({ action: 'deny' }));
+    uwc.on('render-process-gone', () => setTimeout(() => !uwc.isDestroyed() && uwc.reload(), 300));
+    uwc.loadFile(path.join(SRC, 'ui', 'index.html'));
+
+    for (const ev of ['resize', 'maximize', 'unmaximize', 'enter-full-screen', 'leave-full-screen']) win.on(ev, () => this.layout());
+    win.on('focus', () => { this.lastFocus = Date.now(); });
+    win.on('app-command', (_e, cmd) => {
+      if (cmd === 'browser-backward') this.run('back');
+      else if (cmd === 'browser-forward') this.run('forward');
+    });
+    win.on('close', () => this.core.windowClosing(this));
+    win.on('closed', () => this._closed());
+    setTimeout(() => !win.isDestroyed() && !win.isVisible() && win.show(), 3000);
+    this.layout();
+  }
+
+  bounds() {
+    if (!this.win || this.win.isDestroyed()) return null;
+    return { ...this.win.getNormalBounds(), maximized: this.win.isMaximized() };
+  }
+
+  _closed() {
+    for (const t of this.tabs.tabs) if (t.view && !t.view.webContents.isDestroyed()) t.view.webContents.close();
+    if (!this.ui.webContents.isDestroyed()) this.ui.webContents.close();
+    this.win = null;
+    this.core.windowClosed(this);
+  }
+
+  applyColors() {
+    if (!this.win || this.win.isDestroyed()) return;
+    const c = this.core.colors(this);
+    this.win.setBackgroundColor(c.bg);
+    this.win.setTitleBarOverlay({ color: c.bg, symbolColor: c.symbol, height: this._wcoHeight() });
+  }
+
+  applyRadius() {
+    for (const t of this.tabs.tabs) if (t.view) t.view.setBorderRadius(this._radius());
+  }
+
+  // ------------------------------------------------------------ layout & z-order
+  contentRect() {
+    const { width, height } = this.win.getContentBounds();
+    if (this.htmlFullscreen) return { x: 0, y: 0, width, height };
+    const i = this.insets;
+    return { x: i.left, y: i.top, width: Math.max(0, width - i.left - i.right), height: Math.max(0, height - i.top - i.bottom) };
+  }
+
+  layout() {
+    if (!this.win || this.win.isDestroyed()) return;
+    const { width, height } = this.win.getContentBounds();
+    this.ui.setBounds({ x: 0, y: 0, width, height });
+    const view = this.tabs && this.tabs.activeView();
+    if (view) view.setBounds(this.contentRect());
+  }
+
+  attach(view) {
+    view.setBounds(this.contentRect());
+    view.setBorderRadius(this._radius());
+    this.win.contentView.addChildView(view);
+    if (this.overlayOpen) this.win.contentView.addChildView(this.ui);
+  }
+
+  detach(view) {
+    if (this.win && !this.win.isDestroyed()) this.win.contentView.removeChildView(view);
+  }
+
+  // The UI layer covers the whole window. Normally the page sits on top of it (inside the
+  // UI's transparent "hole"); while a menu/popup is open the UI goes on top instead.
+  setOverlay(open) {
+    this.overlayOpen = !!open;
+    const view = this.tabs.activeView();
+    if (this.overlayOpen || !view) this.win.contentView.addChildView(this.ui);
+    else this.win.contentView.addChildView(view);
+    if (this.overlayOpen) this.ui.webContents.focus();
+  }
+
+  setInsets(v) {
+    if (!v || typeof v !== 'object') return;
+    const n = (x) => (Number.isFinite(x) ? Math.max(0, Math.min(4000, Math.round(x))) : 0);
+    const next = { top: n(v.top), left: n(v.left), right: n(v.right), bottom: n(v.bottom) };
+    if (JSON.stringify(next) === JSON.stringify(this.insets)) return;
+    this.insets = next;
+    this.layout();
+  }
+
+  setHtmlFullscreen(tab, on) {
+    if (!tab || tab.id !== this.tabs.activeId) return;
+    if (on && !this.htmlFullscreen) this.fullscreenBeforeHtml = this.win.isFullScreen();
+    this.htmlFullscreen = on;
+    if (!this.fullscreenBeforeHtml) this.win.setFullScreen(on);
+    const view = this.tabs.activeView();
+    if (view) view.setBorderRadius(this._radius());
+    this.layout();
+    this.changed();
+  }
+
+  focusAddress() {
+    this.ui.webContents.focus();
+    this.send('cmd', { name: 'focus-address' });
+  }
+
+  focusPage() {
+    const v = this.tabs.activeView();
+    if (v) v.webContents.focus();
+  }
+
+  focusPageOrAddress() {
+    const t = this.tabs.active;
+    if (t && (t.displayUrl || t.url).startsWith(NEWTAB)) this.focusAddress();
+    else this.focusPage();
+  }
+
+  // ------------------------------------------------------------ state push
+  send(channel, data) {
+    if (this.ui && !this.ui.webContents.isDestroyed()) this.ui.webContents.send(channel, data);
+  }
+
+  buildState() {
+    return {
+      tabs: this.tabs.snapshot(),
+      activeId: this.tabs.activeId,
+      settings: this.core.publicSettings(),
+      downloads: this.profile.downloads.snapshot(),
+      fullscreen: this.htmlFullscreen,
+      canReopen: this.tabs.closed.length > 0,
+      blockedTotal: this.core.stores.stats.data.blockedTotal,
+      private: this.private,
+    };
+  }
+
+  changed() {
+    if (this.pushQueued) return;
+    this.pushQueued = true;
+    setImmediate(() => {
+      this.pushQueued = false;
+      if (!this.win) return;
+      this.send('state', this.buildState());
+      this.core.saveSession();
+    });
+  }
+
+  sessionData() {
+    return {
+      bounds: this.bounds(),
+      tabs: this.tabs.tabs.map((t) => ({ url: t.displayUrl || t.url, title: t.title, favicon: t.favicon })),
+      active: Math.max(0, this.tabs.tabs.findIndex((t) => t.id === this.tabs.activeId)),
+    };
+  }
+
+  _restore(data, extraUrls) {
+    const list = (Array.isArray(data.tabs) ? data.tabs : []).filter((t) => t && typeof t.url === 'string' && t.url).slice(0, 300);
+    if (!list.length && !extraUrls.length) { this.tabs.create(NEWTAB); return; }
+    const active = extraUrls.length ? -1 : Math.min(Math.max(0, data.active | 0), list.length - 1);
+    list.forEach((t, i) => this.tabs.create(t.url, { sleeping: i !== active, activate: false, title: t.title, favicon: t.favicon }));
+    if (active >= 0) this.tabs.activate(this.tabs.tabs[active].id);
+    extraUrls.forEach((u) => this.tabs.create(u));
+  }
+
+  // ------------------------------------------------------------ tabs host
+  _host() {
+    return {
+      partition: this.profile.partition,
+      internalBg: () => this.core.colors(this).bg,
+      changed: () => this.changed(),
+      attach: (v) => this.attach(v),
+      detach: (v) => this.detach(v),
+      decorateView: (v) => v.setBorderRadius(this._radius()),
+      visited: (url, title, fav) => { if (!this.private) this.core.history.visit(url, title, fav); },
+      titled: (url, title) => { if (!this.private) this.core.history.update(url, { title }); },
+      favicon: (url, fav) => { if (!this.private) this.core.history.update(url, { favicon: fav }); },
+      setHtmlFullscreen: (tab, on) => this.setHtmlFullscreen(tab, on),
+      foundInPage: (tab, r) => {
+        if (tab.id === this.tabs.activeId) this.send('find', { matches: r.matches, active: r.activeMatchOrdinal, final: r.finalUpdate });
+      },
+      onInput: (e, input) => this.onInput(e, input),
+      contextMenu: (tab, params) => {
+        if (!tab.view) return;
+        showContextMenu({
+          win: this.win,
+          wc: tab.view.webContents,
+          params,
+          t: this.core.t,
+          openTab: (url, activate) => this.tabs.create(url, { activate, index: this.tabs.childIndex(tab), openerId: tab.id }),
+          openPrivate: this.private ? null : (url) => this.core.openWindow({ private: true, urls: [url] }),
+          search: (text) => this.tabs.create(searchUrl(text, this.S.searchEngine), { index: this.tabs.childIndex(tab), openerId: tab.id }),
+        });
+      },
+      lastTabClosed: () => {
+        this.discardSession = true;
+        if (this.win) this.win.close();
+      },
+    };
+  }
+
+  // ------------------------------------------------------------ commands
+  openInternal(url) {
+    const existing = this.tabs.tabs.find((t) => (t.displayUrl || t.url).startsWith(url));
+    if (existing) this.tabs.activate(existing.id);
+    else this.tabs.create(url);
+    this.focusPage();
+  }
+
+  cycle(step) {
+    const n = this.tabs.tabs.length;
+    if (n < 2) return;
+    const i = this.tabs.tabs.findIndex((t) => t.id === this.tabs.activeId);
+    this.tabs.activate(this.tabs.tabs[(i + step + n) % n].id);
+    this.focusPageOrAddress();
+  }
+
+  tabMenu(id) {
+    const tabs = this.tabs;
+    const t = tabs.get(id);
+    if (!t) return;
+    const i = tabs.indexOf(t);
+    const tr = this.core.t;
+    const closeMany = (list) => list.forEach((x) => tabs.close(x.id));
+    Menu.buildFromTemplate([
+      { label: tr('menu.newTabRight'), click: () => { tabs.create(NEWTAB, { index: i + 1 }); this.focusAddress(); } },
+      { type: 'separator' },
+      { label: tr('menu.reload'), click: () => tabs.reload(t) },
+      { label: tr('menu.duplicate'), click: () => tabs.create(t.displayUrl || t.url, { index: i + 1 }) },
+      { label: t.muted ? tr('menu.unmute') : tr('menu.mute'), enabled: !!t.view, click: () => tabs.setMuted(t, !t.muted) },
+      { label: tr('menu.sleep'), enabled: !!t.view && t.id !== tabs.activeId, click: () => this.core.countSleep(tabs.sleep(t)) },
+      { type: 'separator' },
+      { label: tr('menu.close'), accelerator: 'CmdOrCtrl+W', click: () => tabs.close(id) },
+      { label: tr('menu.closeOthers'), enabled: tabs.tabs.length > 1, click: () => { tabs.activate(t.id); closeMany(tabs.tabs.filter((x) => x !== t)); } },
+      { label: tr('menu.closeRight'), enabled: i < tabs.tabs.length - 1, click: () => closeMany(tabs.tabs.slice(i + 1)) },
+      { type: 'separator' },
+      { label: tr('menu.reopenClosed'), accelerator: 'CmdOrCtrl+Shift+T', enabled: tabs.closed.length > 0, click: () => tabs.reopen() },
+    ]).popup({ window: this.win });
+  }
+
+  navHistory() {
+    const v = this.tabs.activeView();
+    return v ? v.webContents.navigationHistory : null;
+  }
+
+  _commands() {
+    const tabs = this.tabs;
+    const S = () => this.S;
+    return {
+      show: () => {
+        if (!this.win || this.win.isVisible()) return;
+        this.win.show();
+        if (S().onboarded || this.private) this.focusPageOrAddress();
+      },
+      'new-tab': (a) => {
+        const url = a && a.url ? resolveInput(a.url, S().searchEngine) : NEWTAB;
+        tabs.create(url || NEWTAB);
+        if (a && a.url) this.focusPage(); else this.focusAddress();
+      },
+      'close-tab': (id) => tabs.close(typeof id === 'number' ? id : tabs.activeId),
+      'reopen-tab': () => tabs.reopen(),
+      'activate-tab': (id) => { tabs.activate(id); this.focusPageOrAddress(); },
+      'next-tab': () => this.cycle(1),
+      'prev-tab': () => this.cycle(-1),
+      'select-tab': (n) => {
+        const t = n === 9 ? tabs.tabs[tabs.tabs.length - 1] : tabs.tabs[n - 1];
+        if (t) { tabs.activate(t.id); this.focusPageOrAddress(); }
+      },
+      'move-tab': (a) => a && tabs.move(a.id, a.index),
+      'tab-menu': (id) => this.tabMenu(id),
+      'mute-tab': (id) => { const t = tabs.get(id); if (t) tabs.setMuted(t, !t.muted); },
+      navigate: (a) => {
+        const t = (a && a.id && tabs.get(a.id)) || tabs.active;
+        const url = resolveInput(a && a.input, S().searchEngine);
+        if (t && url) { tabs.navigate(t, url); this.focusPage(); }
+      },
+      back: () => { const h = this.navHistory(); if (h && h.canGoBack()) h.goBack(); },
+      forward: () => { const h = this.navHistory(); if (h && h.canGoForward()) h.goForward(); },
+      reload: () => tabs.reload(tabs.active),
+      'hard-reload': () => tabs.reload(tabs.active, true),
+      stop: () => { const v = tabs.activeView(); if (v) v.webContents.stop(); },
+      home: () => tabs.navigate(tabs.active, NEWTAB),
+      'focus-address': () => this.focusAddress(),
+      'focus-page': () => this.focusPage(),
+      find: () => { this.ui.webContents.focus(); this.send('cmd', { name: 'find' }); },
+      'find-next': () => this.send('cmd', { name: 'find-next' }),
+      'find-prev': () => this.send('cmd', { name: 'find-prev' }),
+      'find-query': (a) => {
+        const v = tabs.activeView();
+        if (!v || !a || !a.text) return;
+        v.webContents.findInPage(String(a.text).slice(0, 500), { forward: a.forward !== false, findNext: !!a.newSession });
+      },
+      'find-stop': () => { const v = tabs.activeView(); if (v) v.webContents.stopFindInPage('clearSelection'); },
+      'zoom-in': () => tabs.zoom(tabs.active, 1),
+      'zoom-out': () => tabs.zoom(tabs.active, -1),
+      'zoom-reset': () => tabs.zoom(tabs.active, 0),
+      palette: () => { if (S().commandPalette) this.send('cmd', { name: 'palette' }); },
+      downloads: () => this.send('cmd', { name: 'downloads' }),
+      download: (a) => a && this.profile.downloads.action(a.id, a.action),
+      'downloads-clear': () => this.profile.downloads.clearFinished(),
+      settings: () => this.openInternal('trim://settings/'),
+      devtools: () => {
+        const v = tabs.activeView();
+        if (!v) return;
+        if (v.webContents.isDevToolsOpened()) v.webContents.closeDevTools();
+        else v.webContents.openDevTools({ mode: 'detach' });
+      },
+      print: () => { const v = tabs.activeView(); if (v) v.webContents.print(); },
+      fullscreen: () => this.win.setFullScreen(!this.win.isFullScreen()),
+      overlay: (open) => this.setOverlay(open),
+      insets: (v) => this.setInsets(v),
+      'close-window': () => this.win.close(),
+    };
+  }
+
+  run(name, arg) {
+    if (!this.win || this.win.isDestroyed()) return;
+    this._cmds = this._cmds || this._commands();
+    const fn = this._cmds[name];
+    try {
+      if (fn) fn(arg);
+      else this.core.runApp(name, arg, this);
+    } catch (err) {
+      console.error('[cmd]', name, err);
+    }
+  }
+
+  onInput(e, input) {
+    const m = matchShortcut(input);
+    if (!m) return;
+    if (m[0] === 'palette' && !this.S.commandPalette) return; // let sites use Ctrl+K
+    e.preventDefault();
+    this.run(m[0], m[1]);
+  }
+
+  ownsWebContents(wc) {
+    return wc === this.ui.webContents || this.tabs.tabs.some((t) => t.view && t.view.webContents === wc);
+  }
+
+  tabOf(wc) {
+    return this.tabs.tabs.find((t) => t.view && t.view.webContents === wc) || null;
+  }
+}
+
+module.exports = { Window };

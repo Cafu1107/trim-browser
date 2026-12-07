@@ -37,6 +37,8 @@
     minus: '<path d="M5 12h14"/>',
     layout: '<rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><path d="M3.5 9h17"/>',
     find: '<circle cx="10.5" cy="10.5" r="5.5"/><path d="m19.5 19.5-5-5"/><path d="M8 10.5h5"/>',
+    incognito: '<path d="M3 11.5h18"/><path d="m5.6 11.5 1.7-5.6a1 1 0 0 1 1.3-.65L12 6.4l3.4-1.15a1 1 0 0 1 1.3.65l1.7 5.6"/><circle cx="7.5" cy="16.2" r="2.6"/><circle cx="16.5" cy="16.2" r="2.6"/><path d="M10.1 16.2h3.8"/>',
+    window: '<rect x="3" y="4.5" width="18" height="15" rx="2.5"/><path d="M3 9h18"/>',
     logo: '<path d="M11 4.5A7.5 7.5 0 1 0 18.5 12H11V4.5z"/><path d="M14 2.2a7.5 7.5 0 0 1 7.5 7.5H14V2.2z" opacity=".55"/>',
   };
   window.icon = (name, cls = '') =>

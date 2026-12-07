@@ -7,7 +7,7 @@ function truncate(s, n) {
 }
 
 // Native right-click menu for web pages.
-function showContextMenu({ win, wc, params, openTab, search }) {
+function showContextMenu({ win, wc, params, t, openTab, openPrivate, search }) {
   const p = params;
   const items = [];
   const sep = () => { if (items.length && items[items.length - 1].type !== 'separator') items.push({ type: 'separator' }); };
@@ -16,48 +16,47 @@ function showContextMenu({ win, wc, params, openTab, search }) {
     for (const s of p.dictionarySuggestions.slice(0, 4)) {
       items.push({ label: s, click: () => wc.replaceMisspelling(s) });
     }
-    if (!p.dictionarySuggestions.length) items.push({ label: 'Öneri yok', enabled: false });
-    items.push({ label: 'Sözlüğe ekle', click: () => wc.session.addWordToSpellCheckerDictionary(p.misspelledWord) });
+    if (!p.dictionarySuggestions.length) items.push({ label: t('ctx.noSuggestions'), enabled: false });
+    items.push({ label: t('ctx.addToDictionary'), click: () => wc.session.addWordToSpellCheckerDictionary(p.misspelledWord) });
     sep();
   }
 
   if (p.linkURL) {
-    items.push(
-      { label: 'Bağlantıyı yeni sekmede aç', click: () => openTab(p.linkURL, false) },
-      { label: 'Bağlantı adresini kopyala', click: () => clipboard.writeText(p.linkURL) },
-    );
+    items.push({ label: t('ctx.openLinkNewTab'), click: () => openTab(p.linkURL, false) });
+    if (openPrivate && /^https?:/i.test(p.linkURL)) items.push({ label: t('ctx.openLinkPrivate'), click: () => openPrivate(p.linkURL) });
+    items.push({ label: t('ctx.copyLink'), click: () => clipboard.writeText(p.linkURL) });
     sep();
   }
 
   if (p.mediaType === 'image' && p.srcURL) {
     items.push(
-      { label: 'Resmi yeni sekmede aç', click: () => openTab(p.srcURL, false) },
-      { label: 'Resmi kopyala', click: () => wc.copyImageAt(p.x, p.y) },
-      { label: 'Resim adresini kopyala', click: () => clipboard.writeText(p.srcURL) },
-      { label: 'Resmi farklı kaydet…', click: () => wc.downloadURL(p.srcURL) },
+      { label: t('ctx.openImageNewTab'), click: () => openTab(p.srcURL, false) },
+      { label: t('ctx.copyImage'), click: () => wc.copyImageAt(p.x, p.y) },
+      { label: t('ctx.copyImageAddress'), click: () => clipboard.writeText(p.srcURL) },
+      { label: t('ctx.saveImage'), click: () => wc.downloadURL(p.srcURL) },
     );
     sep();
   } else if ((p.mediaType === 'video' || p.mediaType === 'audio') && p.srcURL && !p.srcURL.startsWith('blob:')) {
-    items.push({ label: 'Medyayı farklı kaydet…', click: () => wc.downloadURL(p.srcURL) });
+    items.push({ label: t('ctx.saveMedia'), click: () => wc.downloadURL(p.srcURL) });
     sep();
   }
 
   if (p.isEditable) {
     const f = p.editFlags;
     items.push(
-      { label: 'Geri al', accelerator: 'CmdOrCtrl+Z', enabled: f.canUndo, click: () => wc.undo() },
-      { label: 'Yinele', accelerator: 'CmdOrCtrl+Y', enabled: f.canRedo, click: () => wc.redo() },
+      { label: t('ctx.undo'), accelerator: 'CmdOrCtrl+Z', enabled: f.canUndo, click: () => wc.undo() },
+      { label: t('ctx.redo'), accelerator: 'CmdOrCtrl+Y', enabled: f.canRedo, click: () => wc.redo() },
       { type: 'separator' },
-      { label: 'Kes', accelerator: 'CmdOrCtrl+X', enabled: f.canCut, click: () => wc.cut() },
-      { label: 'Kopyala', accelerator: 'CmdOrCtrl+C', enabled: f.canCopy, click: () => wc.copy() },
-      { label: 'Yapıştır', accelerator: 'CmdOrCtrl+V', enabled: f.canPaste, click: () => wc.paste() },
-      { label: 'Tümünü seç', accelerator: 'CmdOrCtrl+A', enabled: f.canSelectAll, click: () => wc.selectAll() },
+      { label: t('ctx.cut'), accelerator: 'CmdOrCtrl+X', enabled: f.canCut, click: () => wc.cut() },
+      { label: t('ctx.copy'), accelerator: 'CmdOrCtrl+C', enabled: f.canCopy, click: () => wc.copy() },
+      { label: t('ctx.paste'), accelerator: 'CmdOrCtrl+V', enabled: f.canPaste, click: () => wc.paste() },
+      { label: t('ctx.selectAll'), accelerator: 'CmdOrCtrl+A', enabled: f.canSelectAll, click: () => wc.selectAll() },
     );
     sep();
   } else if (p.selectionText && p.selectionText.trim()) {
     items.push(
-      { label: 'Kopyala', accelerator: 'CmdOrCtrl+C', click: () => wc.copy() },
-      { label: `"${truncate(p.selectionText, 28)}" için ara`, click: () => search(p.selectionText) },
+      { label: t('ctx.copy'), accelerator: 'CmdOrCtrl+C', click: () => wc.copy() },
+      { label: t('ctx.searchFor', { text: truncate(p.selectionText, 28) }), click: () => search(p.selectionText) },
     );
     sep();
   }
@@ -65,16 +64,16 @@ function showContextMenu({ win, wc, params, openTab, search }) {
   if (!p.linkURL && !p.isEditable && !p.selectionText && p.mediaType === 'none') {
     const h = wc.navigationHistory;
     items.push(
-      { label: 'Geri', accelerator: 'Alt+Left', enabled: h.canGoBack(), click: () => h.goBack() },
-      { label: 'İleri', accelerator: 'Alt+Right', enabled: h.canGoForward(), click: () => h.goForward() },
-      { label: 'Yeniden yükle', accelerator: 'CmdOrCtrl+R', click: () => wc.reload() },
+      { label: t('ctx.back'), accelerator: 'Alt+Left', enabled: h.canGoBack(), click: () => h.goBack() },
+      { label: t('ctx.forward'), accelerator: 'Alt+Right', enabled: h.canGoForward(), click: () => h.goForward() },
+      { label: t('ctx.reload'), accelerator: 'CmdOrCtrl+R', click: () => wc.reload() },
       { type: 'separator' },
-      { label: 'Yazdır…', accelerator: 'CmdOrCtrl+P', click: () => wc.print() },
+      { label: t('ctx.print'), accelerator: 'CmdOrCtrl+P', click: () => wc.print() },
     );
     sep();
   }
 
-  items.push({ label: 'Öğeyi incele', accelerator: 'CmdOrCtrl+Shift+I', click: () => {
+  items.push({ label: t('ctx.inspect'), accelerator: 'CmdOrCtrl+Shift+I', click: () => {
     if (!wc.isDevToolsOpened()) wc.openDevTools({ mode: 'detach' });
     wc.inspectElement(p.x, p.y);
   } });

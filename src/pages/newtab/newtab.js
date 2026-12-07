@@ -52,8 +52,13 @@
 
   if (!api) return;
   let engines = null;
-  api.invoke('settings').then(({ settings, info, stats }) => {
+  api.invoke('settings').then(({ settings, info, stats, private: priv }) => {
     engines = info.engines;
+    if (priv) {
+      document.body.classList.add('private');
+      $('#private-note').hidden = false;
+      document.title = 'Gizli sekme';
+    }
     applySettings(settings, engines);
     renderStats(stats, settings);
   });

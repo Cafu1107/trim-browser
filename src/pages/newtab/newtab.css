@@ -46,3 +46,16 @@ body.rich .ambient { display: block; }
 
 @media (max-width: 520px) { .sites { grid-template-columns: repeat(2, 1fr); } }
 @media (max-height: 560px) { .clock { display: none !important; } .sites { margin-top: 18px; } }
+
+/* private window */
+body.private { --bg: #100c18; --raise-1: #1a1524; --raise-2: #231c30; --accent: #b9a5ff; }
+body.private .sites, body.private .stats { display: none; }
+.private-note {
+  margin-top: 28px; width: 100%; display: flex; gap: 14px; align-items: flex-start;
+  padding: 18px 20px; border-radius: 16px; background: var(--raise-1); border: 1px solid rgba(166, 140, 255, 0.18);
+}
+.private-note[hidden] { display: none; }
+.private-note svg.i { width: 26px; height: 26px; color: #c9b8ff; margin-top: 2px; }
+.private-note h2 { margin: 0 0 6px; font: 600 15px/1.3 var(--font-display); }
+.private-note p { margin: 0 0 6px; color: var(--text-2); font-size: 13px; line-height: 1.5; }
+.private-note p.muted { color: var(--text-3); margin: 0; }
