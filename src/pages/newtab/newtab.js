@@ -1,0 +1,67 @@
+'use strict';
+(() => {
+  const api = window.trim;
+  const $ = (s) => document.querySelector(s);
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+  function greet() {
+    const h = new Date().getHours();
+    const g = h < 5 ? 'İyi geceler' : h < 12 ? 'Günaydın' : h < 18 ? 'İyi günler' : h < 22 ? 'İyi akşamlar' : 'İyi geceler';
+    const date = new Date().toLocaleDateString('tr-TR', { weekday: 'long', day: 'numeric', month: 'long' });
+    $('#greet').textContent = `${g} · ${date}`;
+    $('#clock').textContent = new Date().toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' });
+  }
+  greet();
+  setInterval(greet, 15_000);
+
+  function applySettings(s, engines) {
+    document.body.classList.toggle('rich', s.newtabStyle === 'rich');
+    document.body.classList.toggle('reduced', s.animations === 'reduced');
+    if (engines) $('#q').placeholder = `${engines[s.searchEngine] || 'Google'} ile ara veya adres yaz`;
+  }
+
+  function host(url) {
+    try { return new URL(url).host.replace(/^www\./, ''); } catch { return url; }
+  }
+
+  function renderSites(list) {
+    $('#sites').innerHTML = list.slice(0, 8).map((s) => {
+      const name = s.title && s.title.length < 28 ? s.title : host(s.url);
+      const letter = host(s.url).charAt(0).toUpperCase();
+      const ico = s.favicon ? `<img src="${esc(s.favicon)}" alt="" data-letter="${esc(letter)}">` : esc(letter);
+      return `<a class="site" href="${esc(s.url)}" title="${esc(s.url)}"><span class="site-ico">${ico}</span><span>${esc(name)}</span></a>`;
+    }).join('');
+  }
+  $('#sites').addEventListener('error', (e) => {
+    if (e.target.tagName === 'IMG') e.target.replaceWith(document.createTextNode(e.target.dataset.letter || '•'));
+  }, true);
+
+  function renderStats(st, s) {
+    if (s.newtabStyle !== 'rich' || !st) { $('#stats').textContent = ''; return; }
+    const parts = [];
+    if (s.blockTrackers) parts.push(`<b>${st.blockedTotal.toLocaleString('tr-TR')}</b> izleyici engellendi`);
+    if (st.sleptTotal) parts.push(`<b>${st.sleptTotal.toLocaleString('tr-TR')}</b> sekme uyutuldu`);
+    $('#stats').innerHTML = parts.join(' · ');
+  }
+
+  $('#search').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const v = $('#q').value.trim();
+    if (v) api.invoke('navigate', v);
+  });
+
+  if (!api) return;
+  let engines = null;
+  api.invoke('settings').then(({ settings, info, stats }) => {
+    engines = info.engines;
+    applySettings(settings, engines);
+    renderStats(stats, settings);
+  });
+  api.invoke('topsites').then(renderSites);
+  api.on((name, data) => {
+    if (name === 'settings') {
+      applySettings(data, engines);
+      api.invoke('stats').then((st) => renderStats(st, data));
+    }
+  });
+})();

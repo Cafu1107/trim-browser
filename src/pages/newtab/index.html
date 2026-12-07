@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src * data:; style-src 'self' 'unsafe-inline'; script-src 'self'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Yeni sekme</title>
+<link rel="stylesheet" href="/_shared/base.css">
+<link rel="stylesheet" href="newtab.css">
+</head>
+<body>
+<div class="ambient" aria-hidden="true"><i class="a1"></i><i class="a2"></i></div>
+<main class="wrap">
+  <p id="greet" class="greet"></p>
+  <p id="clock" class="clock"></p>
+  <form id="search" class="search" role="search" autocomplete="off">
+    <svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.4-4.4"/></svg>
+    <input id="q" type="text" spellcheck="false" placeholder="Ara veya adres yaz" aria-label="Ara veya adres yaz">
+  </form>
+  <nav id="sites" class="sites" aria-label="Sık ziyaret edilenler"></nav>
+  <p id="stats" class="stats"></p>
+</main>
+<script src="newtab.js"></script>
+</body>
+</html>

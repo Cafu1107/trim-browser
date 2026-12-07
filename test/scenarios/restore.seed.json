@@ -1,0 +1,8 @@
+{
+  "settings": { "onboarded": true },
+  "session": { "tabs": [
+    { "url": "https://example.com/", "title": "Example Domain" },
+    { "url": "trim://newtab/", "title": "" },
+    { "url": "https://example.org/", "title": "Example org" }
+  ], "active": 1 }
+}

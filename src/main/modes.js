@@ -1,0 +1,73 @@
+'use strict';
+// Experience modes are just presets of individual settings. Any setting can be changed later;
+// when the settings stop matching a preset the mode becomes "custom".
+const os = require('os');
+
+const PRESETS = {
+  optimize: {
+    tabSleepMinutes: 10,
+    animations: 'reduced',
+    tabLayout: 'horizontal',
+    commandPalette: false,
+    floating: false,
+    newtabStyle: 'minimal',
+  },
+  advanced: {
+    tabSleepMinutes: 45,
+    animations: 'full',
+    tabLayout: 'vertical',
+    commandPalette: true,
+    floating: true,
+    newtabStyle: 'rich',
+  },
+};
+
+const PRESET_KEYS = Object.keys(PRESETS.optimize);
+
+const DEFAULT_SETTINGS = {
+  onboarded: false,
+  mode: 'optimize',
+  ...PRESETS.optimize,
+  blockTrackers: true,
+  searchEngine: 'google',
+  restoreSession: true,
+  sidebarCollapsed: false,
+  windowBounds: null,
+};
+
+const bool = (v) => typeof v === 'boolean';
+const oneOf = (...xs) => (v) => xs.includes(v);
+
+// Settings the UI and settings page may change, with validators.
+const SCHEMA = {
+  tabSleepMinutes: oneOf(0, 5, 10, 15, 30, 45, 60, 120),
+  animations: oneOf('full', 'reduced'),
+  tabLayout: oneOf('horizontal', 'vertical'),
+  commandPalette: bool,
+  floating: bool,
+  newtabStyle: oneOf('minimal', 'rich'),
+  blockTrackers: bool,
+  searchEngine: (v) => typeof v === 'string' && v.length < 32,
+  restoreSession: bool,
+  sidebarCollapsed: bool,
+};
+
+function detectMode(settings) {
+  for (const [name, preset] of Object.entries(PRESETS)) {
+    if (PRESET_KEYS.every((k) => settings[k] === preset[k])) return name;
+  }
+  return 'custom';
+}
+
+function recommend() {
+  const gb = os.totalmem() / 1024 ** 3;
+  const cores = os.cpus().length;
+  const ram = Math.round(gb);
+  const mode = gb < 12 || cores < 6 ? 'optimize' : 'advanced';
+  const reason = mode === 'optimize'
+    ? `Bu bilgisayarda ${ram} GB bellek var. Optimize modu daha akıcı çalışır.`
+    : `Bu bilgisayarda ${ram} GB bellek ve ${cores} çekirdek var. Her şeyi açabilirsin.`;
+  return { mode, ram, cores, reason };
+}
+
+module.exports = { PRESETS, PRESET_KEYS, DEFAULT_SETTINGS, SCHEMA, detectMode, recommend };

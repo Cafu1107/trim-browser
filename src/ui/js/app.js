@@ -1,0 +1,854 @@
+'use strict';
+// Browser chrome: tabs, toolbar, omnibox, overlays (menu, suggestions, palette, popovers), find bar.
+(() => {
+  const $ = (s) => document.querySelector(s);
+  const body = document.body;
+  const els = {
+    tabs: $('#tabs'), sideTabs: $('#side-tabs'),
+    address: $('#address'), omnibox: $('#omnibox'), omniIcon: $('#omni-icon'),
+    back: $('#btn-back'), forward: $('#btn-forward'), reload: $('#btn-reload'),
+    zoom: $('#zoom-chip'), shield: $('#btn-shield'), shieldIco: $('.shield-ico'), shieldCount: $('#shield-count'),
+    dl: $('#btn-downloads'), dlRing: $('#btn-downloads .ring circle'), menuBtn: $('#btn-menu'),
+    layer: $('#layer'), scrim: $('#scrim'), hole: $('#hole'), holeInner: $('#hole-inner'),
+    suggest: $('#suggest'), menu: $('#menu'), shieldPop: $('#shield-pop'), dlPop: $('#downloads-pop'),
+    palette: $('#palette'), palInput: $('#pal-input'), palList: $('#pal-list'),
+    findbar: $('#findbar'), findInput: $('#find-input'), findCount: $('#find-count'),
+  };
+
+  let S = null;
+  let INFO = null;
+  const active = () => (S ? S.tabs.find((t) => t.id === S.activeId) : null);
+
+  // ------------------------------------------------------------ helpers
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const decodeSafe = (s) => { try { return decodeURI(s); } catch { return s; } };
+  const fmt = (n) => Number(n || 0).toLocaleString('tr-TR');
+  const size = (b) => (b >= 1048576
+    ? `${(b / 1048576).toLocaleString('tr-TR', { maximumFractionDigits: 1 })} MB`
+    : `${Math.max(1, Math.round(b / 1024)).toLocaleString('tr-TR')} KB`);
+  const norm = (s) => String(s || '').toLocaleLowerCase('tr').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/ı/g, 'i');
+  const matches = (q, text) => { const t = norm(text); return norm(q).split(/\s+/).filter(Boolean).every((w) => t.includes(w)); };
+  const looksUrl = (q) => !/\s/.test(q) && (/^[a-z][a-z0-9+.-]*:/i.test(q) || /^[^/\s]+\.[a-z¡-￿]{2,}(:\d+)?([/?#].*)?$/i.test(q) || /^localhost/i.test(q));
+  const isNewtab = (url) => !url || url.startsWith('trim://newtab');
+
+  function display(url) {
+    if (isNewtab(url)) return '';
+    if (url.startsWith('trim://')) return url.replace(/\/$/, '');
+    try {
+      const u = new URL(url);
+      if (u.protocol === 'https:' || u.protocol === 'http:') {
+        const rest = (u.pathname === '/' ? '' : u.pathname) + u.search + u.hash;
+        return decodeSafe(u.host.replace(/^www\./, '') + rest);
+      }
+    } catch { /* fall through */ }
+    return url;
+  }
+  const editValue = (url) => (isNewtab(url) ? '' : decodeSafe(url));
+
+  function tabTitle(t) {
+    if (t.title && !(t.error && t.title.startsWith('trim://'))) return t.title;
+    if (isNewtab(t.url)) return 'Yeni sekme';
+    if (t.url.startsWith('trim://settings')) return 'Ayarlar';
+    return display(t.url) || 'Yeni sekme';
+  }
+
+  for (const el of document.querySelectorAll('[data-icon]')) el.insertAdjacentHTML('afterbegin', icon(el.dataset.icon));
+  // Chrome-style: toolbar/tab-strip buttons stay out of the Tab order (all have shortcuts), so the
+  // window's initial focus lands in the address bar instead of ringing the first button.
+  for (const el of document.querySelectorAll('#tabstrip button, #toolbar button, #sidebar button')) el.tabIndex = -1;
+
+  // ------------------------------------------------------------ overlay manager
+  // While an overlay is open the main process puts this UI layer above the page.
+  const Overlay = {
+    name: null,
+    el: null,
+    onClose: null,
+    open(name, { el = null, dim = false, passthrough = false, layer = true, onClose = null } = {}) {
+      if (this.name && this.name !== name) this.close();
+      this.name = name;
+      this.el = el;
+      this.onClose = onClose;
+      els.layer.hidden = !layer;
+      els.layer.classList.toggle('dim', dim);
+      els.layer.style.pointerEvents = passthrough ? 'none' : '';
+      if (el) {
+        el.hidden = false;
+        el.style.pointerEvents = 'auto';
+        if (el.classList.contains('pop-anim')) {
+          el.classList.remove('open');
+          void el.offsetWidth;
+          el.classList.add('open');
+        }
+      }
+      gz.cmd('overlay', true);
+    },
+    close(name) {
+      if (!this.name || (name && name !== this.name)) return;
+      const { el, onClose } = this;
+      this.name = null;
+      this.el = null;
+      this.onClose = null;
+      if (el) { el.hidden = true; el.classList.remove('open'); }
+      els.layer.hidden = true;
+      els.layer.classList.remove('dim');
+      gz.cmd('overlay', false);
+      if (onClose) onClose();
+    },
+  };
+
+  els.scrim.addEventListener('mousedown', (e) => {
+    e.preventDefault();
+    Overlay.close();
+  });
+  // With the suggestions open the layer lets clicks through; a click on the page area lands here.
+  els.hole.addEventListener('mousedown', () => {
+    if (!Overlay.name) return;
+    Overlay.close();
+    els.address.blur();
+    gz.cmd('focus-page');
+  });
+
+  // ------------------------------------------------------------ layout -> page bounds
+  let lastInsets = '';
+  function sendInsets() {
+    const r = els.holeInner.getBoundingClientRect();
+    const v = {
+      top: Math.round(r.top),
+      left: Math.round(r.left),
+      right: Math.round(window.innerWidth - r.right),
+      bottom: Math.round(window.innerHeight - r.bottom),
+    };
+    const key = JSON.stringify(v);
+    if (key === lastInsets) return;
+    lastInsets = key;
+    gz.cmd('insets', v);
+  }
+  new ResizeObserver(sendInsets).observe(els.holeInner);
+  window.addEventListener('resize', sendInsets);
+
+  let lastLayout = null;
+  function applySettings(st) {
+    const vertical = st.tabLayout === 'vertical';
+    body.classList.toggle('layout-vertical', vertical);
+    body.classList.toggle('layout-horizontal', !vertical);
+    body.classList.toggle('reduced', st.animations === 'reduced');
+    body.classList.toggle('floating', !!st.floating);
+    body.classList.toggle('sidebar-collapsed', !!st.sidebarCollapsed);
+    body.dataset.mode = st.mode;
+    if (lastLayout !== st.tabLayout) {
+      lastLayout = st.tabLayout;
+      tabEls.clear();
+      els.tabs.textContent = '';
+      els.sideTabs.textContent = '';
+    }
+    $('#btn-sidebar').title = st.sidebarCollapsed ? 'Yan paneli genişlet' : 'Yan paneli daralt';
+    requestAnimationFrame(sendInsets);
+  }
+
+  // ------------------------------------------------------------ tabs
+  const tabEls = new Map();
+  const tabBox = () => (S.settings.tabLayout === 'vertical' ? els.sideTabs : els.tabs);
+
+  function favKey(t) {
+    if (t.loading && !t.sleeping) return 'L';
+    if (t.crashed || t.error) return 'E';
+    if (t.url.startsWith('trim://settings')) return 'S';
+    if (t.url.startsWith('trim://')) return 'N';
+    return t.favicon || 'G';
+  }
+  function favHtml(k) {
+    if (k === 'L') return '<span class="spinner"></span>';
+    if (k === 'E') return icon('warn');
+    if (k === 'S') return icon('sliders');
+    if (k === 'N') return icon('logo');
+    if (k === 'G') return icon('globe');
+    return `<img src="${esc(k)}" alt="" draggable="false">`;
+  }
+
+  function makeTab(id) {
+    const el = document.createElement('div');
+    el.className = 'tab';
+    el.dataset.id = id;
+    el.setAttribute('role', 'tab');
+    el.innerHTML = `<span class="tab-fav"></span><span class="tab-title"></span><button class="tab-audio" hidden tabindex="-1"></button><button class="tab-x" tabindex="-1" aria-label="Sekmeyi kapat" title="Kapat (Ctrl+W)">${icon('x')}</button>`;
+    return el;
+  }
+
+  function updateTab(el, t) {
+    const isActive = t.id === S.activeId;
+    el.classList.toggle('active', isActive);
+    el.classList.toggle('sleeping', t.sleeping);
+    el.classList.toggle('crashed', t.crashed);
+    el.setAttribute('aria-selected', String(isActive));
+    const title = tabTitle(t);
+    const titleEl = el.children[1];
+    if (titleEl.textContent !== title) titleEl.textContent = title;
+    const tip = t.sleeping ? `${title}\nUyuyor: bellek boşaltıldı, tıklayınca yeniden yüklenir` : title;
+    if (el.title !== tip) el.title = tip;
+    const k = favKey(t);
+    if (el._fav !== k) { el._fav = k; el.children[0].innerHTML = favHtml(k); }
+    const audio = el.children[2];
+    const showAudio = t.audible || t.muted;
+    audio.hidden = !showAudio;
+    const ak = t.muted ? 'mute' : 'volume';
+    if (showAudio && audio._k !== ak) {
+      audio._k = ak;
+      audio.innerHTML = icon(ak);
+      audio.title = t.muted ? 'Sesi aç' : 'Sesi kapat';
+    }
+  }
+
+  function renderTabs(activeChanged) {
+    const box = tabBox();
+    const seen = new Set();
+    let prev = null;
+    const dragging = drag && drag.moved;
+    for (const t of S.tabs) {
+      let el = tabEls.get(t.id);
+      if (!el) { el = makeTab(t.id); tabEls.set(t.id, el); }
+      seen.add(t.id);
+      if (!dragging) {
+        const want = prev ? prev.nextSibling : box.firstChild;
+        if (el !== want) box.insertBefore(el, want);
+      }
+      prev = el;
+      updateTab(el, t);
+    }
+    for (const [id, el] of tabEls) if (!seen.has(id)) { el.remove(); tabEls.delete(id); }
+    if (box === els.tabs) {
+      for (const el of tabEls.values()) el.classList.toggle('narrow', el.getBoundingClientRect().width < 76);
+    }
+    const a = tabEls.get(S.activeId);
+    if (a && activeChanged) a.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }
+
+  const tabIdOf = (node) => Number(node.closest('.tab').dataset.id);
+
+  let drag = null;
+  function onTabPointerDown(e) {
+    if (e.button !== 0 || e.target.closest('.tab-x, .tab-audio')) return;
+    const el = e.target.closest('.tab');
+    if (!el) return;
+    const id = Number(el.dataset.id);
+    if (id !== S.activeId) gz.cmd('activate-tab', id);
+    const vertical = el.parentElement === els.sideTabs;
+    drag = { id, el, box: el.parentElement, vertical, start: vertical ? e.clientY : e.clientX, pointerId: e.pointerId, moved: false, index: null };
+    el.setPointerCapture(e.pointerId);
+  }
+
+  document.addEventListener('pointermove', (e) => {
+    if (!drag || e.pointerId !== drag.pointerId) return;
+    const pos = drag.vertical ? e.clientY : e.clientX;
+    const d = pos - drag.start;
+    if (!drag.moved && Math.abs(d) < 6) return;
+    drag.moved = true;
+    drag.el.classList.add('dragging');
+    drag.el.style.transform = drag.vertical ? `translateY(${d}px)` : `translateX(${d}px)`;
+    const others = [...drag.box.children].filter((x) => x !== drag.el);
+    let idx = 0;
+    for (const o of others) {
+      const r = o.getBoundingClientRect();
+      if (pos > (drag.vertical ? r.top + r.height / 2 : r.left + r.width / 2)) idx++;
+    }
+    drag.index = idx;
+    others.forEach((o, i) => {
+      o.classList.toggle('drop-before', i === idx);
+      o.classList.toggle('drop-after', idx === others.length && i === others.length - 1);
+    });
+  });
+
+  function endDrag(e) {
+    if (!drag || e.pointerId !== drag.pointerId) return;
+    const d = drag;
+    drag = null;
+    d.el.classList.remove('dragging');
+    d.el.style.transform = '';
+    for (const x of d.box.querySelectorAll('.drop-before, .drop-after')) x.classList.remove('drop-before', 'drop-after');
+    if (d.moved && d.index != null) {
+      const from = S.tabs.findIndex((t) => t.id === d.id);
+      if (d.index !== from) gz.cmd('move-tab', { id: d.id, index: d.index });
+      else renderTabs(false);
+    }
+  }
+  document.addEventListener('pointerup', endDrag);
+  document.addEventListener('pointercancel', endDrag);
+
+  for (const box of [els.tabs, els.sideTabs]) {
+    box.addEventListener('pointerdown', onTabPointerDown);
+    box.addEventListener('click', (e) => {
+      if (e.target.closest('.tab-x')) gz.cmd('close-tab', tabIdOf(e.target));
+      else if (e.target.closest('.tab-audio')) gz.cmd('mute-tab', tabIdOf(e.target));
+    });
+    box.addEventListener('mousedown', (e) => { if (e.button === 1) e.preventDefault(); });
+    box.addEventListener('auxclick', (e) => {
+      if (e.button !== 1 || !e.target.closest('.tab')) return;
+      e.preventDefault();
+      gz.cmd('close-tab', tabIdOf(e.target));
+    });
+    box.addEventListener('contextmenu', (e) => {
+      if (!e.target.closest('.tab')) return;
+      e.preventDefault();
+      gz.cmd('tab-menu', tabIdOf(e.target));
+    });
+    box.addEventListener('error', (e) => {
+      if (e.target.tagName === 'IMG') e.target.parentElement.innerHTML = icon('globe');
+    }, true);
+  }
+  els.tabs.addEventListener('wheel', (e) => {
+    if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) els.tabs.scrollLeft += e.deltaY;
+  }, { passive: true });
+  els.tabs.addEventListener('dblclick', (e) => { if (e.target === els.tabs) gz.cmd('new-tab'); });
+
+  $('#btn-newtab').addEventListener('click', () => gz.cmd('new-tab'));
+  $('#side-newtab').addEventListener('click', () => gz.cmd('new-tab'));
+  $('#side-settings').addEventListener('click', () => gz.cmd('settings'));
+  $('#btn-sidebar').addEventListener('click', () => gz.cmd('toggle-sidebar'));
+
+  // ------------------------------------------------------------ toolbar
+  let omniFocused = false;
+  let omniTyped = false;
+
+  function renderToolbar() {
+    const t = active();
+    if (!t) return;
+    els.back.disabled = !t.canGoBack;
+    els.forward.disabled = !t.canGoForward;
+    const loading = t.loading && !t.sleeping;
+    const rk = loading ? 'x' : 'reload';
+    if (els.reload._k !== rk) {
+      els.reload._k = rk;
+      els.reload.innerHTML = icon(rk);
+      els.reload.title = loading ? 'Durdur' : 'Yeniden yükle (Ctrl+R)';
+    }
+    if (!omniFocused) els.address.value = display(t.url);
+
+    let ic = 'search';
+    let cls = '';
+    let tip = '';
+    if (!omniFocused) {
+      if (t.error) { ic = 'warn'; cls = 'insecure'; tip = 'Sayfa açılamadı'; }
+      else if (t.url.startsWith('trim://')) { if (!isNewtab(t.url)) { ic = 'logo'; cls = 'internal'; tip = 'Trim sayfası'; } }
+      else if (t.url.startsWith('https:')) { ic = 'lock'; cls = 'secure'; tip = 'Bağlantı güvenli'; }
+      else if (t.url.startsWith('http:')) { ic = 'warn'; cls = 'insecure'; tip = 'Bağlantı güvenli değil'; }
+      else if (t.url) ic = 'globe';
+    }
+    const k = ic + cls;
+    if (els.omniIcon._k !== k) {
+      els.omniIcon._k = k;
+      els.omniIcon.innerHTML = icon(ic);
+      els.omniIcon.className = cls;
+      els.omniIcon.title = tip;
+    }
+
+    els.zoom.hidden = t.zoom === 100;
+    els.zoom.textContent = `${t.zoom}%`;
+
+    const on = S.settings.blockTrackers;
+    els.shield.hidden = t.url.startsWith('trim://');
+    els.shield.classList.toggle('off', !on);
+    els.shield.classList.toggle('active', on && t.blocked > 0);
+    els.shieldCount.textContent = on && t.blocked ? (t.blocked > 99 ? '99+' : String(t.blocked)) : '';
+    const sk = on ? 'shield' : 'shieldOff';
+    if (els.shieldIco._k !== sk) { els.shieldIco._k = sk; els.shieldIco.innerHTML = icon(sk); }
+    els.shield.title = on ? `İzleyici engelleme açık${t.blocked ? `: bu sayfada ${t.blocked} engellendi` : ''}` : 'İzleyici engelleme kapalı';
+  }
+
+  els.back.addEventListener('click', () => gz.cmd('back'));
+  els.forward.addEventListener('click', () => gz.cmd('forward'));
+  els.reload.addEventListener('click', (e) => {
+    const t = active();
+    if (t && t.loading && !t.sleeping) gz.cmd('stop');
+    else gz.cmd(e.shiftKey ? 'hard-reload' : 'reload');
+  });
+  els.zoom.addEventListener('click', () => gz.cmd('zoom-reset'));
+  els.shield.addEventListener('click', () => openShield());
+  els.menuBtn.addEventListener('click', () => openMenu());
+  els.dl.addEventListener('click', () => openDownloads());
+
+  // ------------------------------------------------------------ omnibox + suggestions
+  let sugSeq = 0;
+  let sugItems = [];
+  let sugSel = -1;
+
+  els.address.addEventListener('mousedown', (e) => {
+    if (document.activeElement !== els.address) {
+      e.preventDefault();
+      els.address.focus();
+    }
+  });
+  els.address.addEventListener('focus', () => {
+    omniFocused = true;
+    els.omnibox.classList.add('focused');
+    const t = active();
+    if (!omniTyped) els.address.value = t ? editValue(t.url) : '';
+    els.address.select();
+    renderToolbar();
+  });
+  els.address.addEventListener('blur', () => {
+    omniFocused = false;
+    omniTyped = false;
+    els.omnibox.classList.remove('focused');
+    closeSuggest();
+    renderToolbar();
+  });
+  els.address.addEventListener('input', () => {
+    omniTyped = true;
+    querySuggest(els.address.value);
+  });
+  els.address.addEventListener('keydown', (e) => {
+    if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && Overlay.name === 'suggest' && sugItems.length) {
+      e.preventDefault();
+      sugSel = (sugSel + (e.key === 'ArrowDown' ? 1 : -1) + sugItems.length) % sugItems.length;
+      drawSuggest();
+    } else if (e.key === 'Enter') {
+      e.preventDefault();
+      go(Overlay.name === 'suggest' ? sugItems[sugSel] : null, e.altKey);
+    } else if (e.key === 'Escape') {
+      e.preventDefault();
+      if (Overlay.name === 'suggest') { closeSuggest(); return; }
+      omniTyped = false;
+      const t = active();
+      els.address.value = t ? editValue(t.url) : '';
+      els.address.select();
+      if (t && !isNewtab(t.url)) gz.cmd('focus-page');
+    }
+  });
+
+  function go(item, newTab) {
+    const text = els.address.value.trim();
+    // Suggestions may lag one keystroke behind; typed text wins for url/search rows.
+    if (item && (item.kind === 'url' || item.kind === 'search') && item.title !== text) item = null;
+    closeSuggest();
+    if (item && item.kind === 'tab') gz.cmd('activate-tab', item.tabId);
+    else {
+      const input = item ? item.url : text;
+      if (!input) return;
+      gz.cmd(newTab ? 'new-tab' : 'navigate', newTab ? { url: input } : { input });
+    }
+    omniTyped = false;
+    els.address.blur();
+  }
+
+  async function querySuggest(text) {
+    const seq = ++sugSeq;
+    if (!text.trim()) { closeSuggest(); return; }
+    const items = await gz.query('suggest', text);
+    if (seq !== sugSeq || document.activeElement !== els.address) return;
+    sugItems = items || [];
+    sugSel = 0;
+    drawSuggest();
+  }
+
+  function sgIcon(it) {
+    if (it.kind === 'search') return `<span class="sg-ico">${icon('search')}</span>`;
+    if (it.kind === 'tab') return `<span class="sg-ico">${icon('tab')}</span>`;
+    if (it.favicon) return `<span class="sg-ico"><img src="${esc(it.favicon)}" alt=""></span>`;
+    return `<span class="sg-ico">${icon(it.kind === 'history' ? 'clock' : 'globe')}</span>`;
+  }
+
+  function drawSuggest() {
+    if (!sugItems.length) { closeSuggest(); return; }
+    const r = els.omnibox.getBoundingClientRect();
+    Object.assign(els.suggest.style, { left: `${r.left}px`, top: `${r.bottom + 6}px`, width: `${r.width}px` });
+    els.suggest.innerHTML = sugItems.map((it, i) => {
+      const title = it.kind === 'history' ? (it.title || display(it.url)) : it.title || display(it.url);
+      const url = it.kind === 'history' || it.kind === 'tab' ? `<span class="sg-url">${esc(display(it.url))}</span>` : '';
+      const tag = it.kind === 'search' ? `${esc(it.engine)} ile ara` : it.kind === 'tab' ? 'Sekmeye geç' : it.kind === 'url' ? 'Git' : '';
+      return `<div class="sg${i === sugSel ? ' sel' : ''}" data-i="${i}" role="option">${sgIcon(it)}<span class="sg-title">${esc(title)}</span>${url}${tag ? `<span class="sg-tag">${tag}</span>` : ''}</div>`;
+    }).join('');
+    if (Overlay.name !== 'suggest') Overlay.open('suggest', { el: els.suggest, passthrough: true });
+  }
+
+  function closeSuggest() {
+    sugSeq++;
+    sugItems = [];
+    Overlay.close('suggest');
+  }
+
+  els.suggest.addEventListener('mousedown', (e) => e.preventDefault());
+  els.suggest.addEventListener('click', (e) => {
+    const row = e.target.closest('.sg');
+    if (row) go(sugItems[Number(row.dataset.i)], e.ctrlKey);
+  });
+  els.suggest.addEventListener('mousemove', (e) => {
+    const row = e.target.closest('.sg');
+    if (!row || Number(row.dataset.i) === sugSel) return;
+    sugSel = Number(row.dataset.i);
+    for (const r of els.suggest.children) r.classList.toggle('sel', Number(r.dataset.i) === sugSel);
+  });
+  els.suggest.addEventListener('error', (e) => {
+    if (e.target.tagName === 'IMG') e.target.parentElement.innerHTML = icon('globe');
+  }, true);
+
+  // ------------------------------------------------------------ find bar (opened from the keyboard: no animation)
+  let findOpen = false;
+  function openFind() {
+    if (!findOpen) {
+      findOpen = true;
+      els.findbar.hidden = false;
+      requestAnimationFrame(sendInsets);
+    }
+    els.findInput.focus();
+    els.findInput.select();
+    if (els.findInput.value) gz.cmd('find-query', { text: els.findInput.value, newSession: true });
+  }
+  function closeFind(focusPage = true) {
+    if (!findOpen) return;
+    findOpen = false;
+    els.findbar.hidden = true;
+    els.findCount.textContent = '';
+    els.findInput.classList.remove('nomatch');
+    gz.cmd('find-stop');
+    requestAnimationFrame(sendInsets);
+    if (focusPage) gz.cmd('focus-page');
+  }
+  function findStep(forward) {
+    if (!findOpen) { openFind(); return; }
+    const v = els.findInput.value;
+    if (v) gz.cmd('find-query', { text: v, forward, newSession: false });
+  }
+  els.findInput.addEventListener('input', () => {
+    const v = els.findInput.value;
+    if (!v) {
+      gz.cmd('find-stop');
+      els.findCount.textContent = '';
+      els.findInput.classList.remove('nomatch');
+      return;
+    }
+    gz.cmd('find-query', { text: v, newSession: true });
+  });
+  els.findInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') { e.preventDefault(); findStep(!e.shiftKey); }
+    else if (e.key === 'Escape') { e.preventDefault(); closeFind(); }
+  });
+  $('#find-next').addEventListener('click', () => findStep(true));
+  $('#find-prev').addEventListener('click', () => findStep(false));
+  $('#find-close').addEventListener('click', () => closeFind());
+  gz.on('find', (r) => {
+    if (!findOpen) return;
+    els.findCount.textContent = r.matches ? `${r.active}/${r.matches}` : 'Sonuç yok';
+    els.findInput.classList.toggle('nomatch', r.matches === 0);
+  });
+
+  // ------------------------------------------------------------ popovers anchored to toolbar buttons
+  function anchorBelow(pop, btn, width) {
+    const r = btn.getBoundingClientRect();
+    const right = Math.max(8, window.innerWidth - r.right);
+    const left = Math.min(window.innerWidth - width - 8, Math.max(8, window.innerWidth - right - width));
+    pop.style.top = `${r.bottom + 6}px`;
+    pop.style.left = `${left}px`;
+    pop.style.setProperty('--origin', `${r.left + r.width / 2 - left}px top`);
+  }
+
+  // menu
+  const mi = (act, ic, label, kbd = '', disabled = false, arg = '') =>
+    `<button class="mi" role="menuitem" data-act="${act}"${arg ? ` data-arg="${arg}"` : ''}${disabled ? ' disabled' : ''}>${icon(ic)}<span>${label}</span>${kbd ? `<span class="hint">${kbd}</span>` : ''}</button>`;
+
+  function menuHtml() {
+    const t = active();
+    const st = S.settings;
+    const seg = (mode, ic, label) => `<button data-act="apply-mode" data-mode="${mode}" class="${st.mode === mode ? 'on' : ''}">${icon(ic)}${label}</button>`;
+    return `
+      ${mi('new-tab', 'plus', 'Yeni sekme', 'Ctrl+T')}
+      ${mi('reopen-tab', 'reload', 'Kapatılan sekmeyi aç', 'Ctrl+Shift+T', !S.canReopen)}
+      <div class="msep"></div>
+      ${mi('downloads', 'download', 'İndirmeler', 'Ctrl+J')}
+      ${mi('find', 'find', 'Sayfada bul', 'Ctrl+F')}
+      <div class="mrow">${icon('search')}<span class="label">Yakınlaştır</span>
+        <button class="icon-btn" data-act="zoom-out" data-keep="1" title="Uzaklaştır (Ctrl+-)">${icon('minus')}</button>
+        <span class="zoom-val">${t ? t.zoom : 100}%</span>
+        <button class="icon-btn" data-act="zoom-in" data-keep="1" title="Yakınlaştır (Ctrl++)">${icon('plus')}</button>
+        <button class="icon-btn" data-act="fullscreen" title="Tam ekran (F11)">${icon('expand')}</button>
+      </div>
+      ${mi('print', 'print', 'Yazdır…', 'Ctrl+P')}
+      <div class="msep"></div>
+      <div class="seg" role="radiogroup" aria-label="Deneyim modu">${seg('optimize', 'zap', 'Optimize')}${seg('advanced', 'layers', 'Gelişmiş')}</div>
+      ${st.mode === 'custom' ? '<div class="seg-note">Şu an özel ayarlar kullanılıyor</div>' : ''}
+      ${mi('toggle-layout', 'layout', st.tabLayout === 'vertical' ? 'Sekmeleri üste al' : 'Sekmeleri yana al', 'Ctrl+Shift+B')}
+      ${st.commandPalette ? mi('palette', 'command', 'Komut paleti', 'Ctrl+K') : ''}
+      ${mi('settings', 'sliders', 'Ayarlar', 'Ctrl+,')}
+      <div class="msep"></div>
+      ${mi('devtools', 'code', 'Geliştirici araçları', 'F12')}
+      ${mi('quit', 'power', 'Çıkış')}`;
+  }
+
+  function openMenu() {
+    if (Overlay.name === 'menu') { Overlay.close(); return; }
+    els.menu.innerHTML = menuHtml();
+    anchorBelow(els.menu, els.menuBtn, 300);
+    Overlay.open('menu', { el: els.menu });
+  }
+
+  els.menu.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-act]');
+    if (!b || b.disabled) return;
+    const act = b.dataset.act;
+    if (b.dataset.keep) { gz.cmd(act); return; }
+    Overlay.close();
+    if (act === 'apply-mode') gz.cmd('apply-mode', b.dataset.mode);
+    else if (act === 'downloads') openDownloads();
+    else if (act === 'palette') openPalette();
+    else gz.cmd(act);
+  });
+
+  // shield
+  function shieldHtml() {
+    const t = active();
+    const on = S.settings.blockTrackers;
+    let host = '';
+    try { host = new URL(t.url).host.replace(/^www\./, ''); } catch { /* none */ }
+    return `
+      <div class="sp-head ${on ? '' : 'off'}">${icon(on ? 'shield' : 'shieldOff')}<span class="sp-title">İzleyici engelleme</span>
+        <button class="switch ${on ? 'on' : ''}" data-act="toggle-blocking" role="switch" aria-checked="${on}" aria-label="İzleyici engelleme"></button></div>
+      ${on
+        ? `<div class="sp-big">${fmt(t.blocked)}</div><div class="sp-sub">${host ? `${esc(host)} üzerinde ` : 'Bu sayfada '}engellenen izleyici</div>`
+        : '<div class="sp-sub" style="margin-top:12px">Kapalı. Reklam ve analiz betikleri yüklenebilir.</div>'}
+      <div class="sp-foot">Şimdiye kadar toplam ${fmt(S.blockedTotal)} izleyici engellendi.</div>`;
+  }
+  function openShield() {
+    if (Overlay.name === 'shield') { Overlay.close(); return; }
+    els.shieldPop.innerHTML = shieldHtml();
+    anchorBelow(els.shieldPop, els.shield, 290);
+    Overlay.open('shield', { el: els.shieldPop });
+  }
+  els.shieldPop.addEventListener('click', (e) => {
+    if (e.target.closest('[data-act="toggle-blocking"]')) gz.cmd('toggle-blocking');
+  });
+
+  // downloads
+  function dlRow(d) {
+    const pct = d.total ? Math.min(1, d.received / d.total) : 0;
+    const meta = {
+      progressing: `${size(d.received)} / ${d.total ? size(d.total) : '?'}`,
+      paused: 'Duraklatıldı',
+      completed: `${size(d.total || d.received)} · Tamamlandı`,
+      cancelled: 'İptal edildi',
+      interrupted: 'Yarıda kaldı',
+    }[d.state] || '';
+    const acts = d.state === 'completed'
+      ? `<button class="icon-btn" data-dl="open" title="Aç">${icon('external')}</button><button class="icon-btn" data-dl="show" title="Klasörde göster">${icon('folder')}</button>`
+      : d.state === 'progressing' || d.state === 'paused'
+        ? `<button class="icon-btn" data-dl="cancel" title="İptal et">${icon('x')}</button>`
+        : `<button class="icon-btn" data-dl="remove" title="Listeden kaldır">${icon('x')}</button>`;
+    const bar = d.state === 'progressing' || d.state === 'paused' ? `<div class="dl-bar"><i style="transform:scaleX(${pct.toFixed(3)})"></i></div>` : '';
+    return `<div class="dl" data-id="${d.id}"><div class="dl-ico">${icon('download')}</div><div class="dl-body"><div class="dl-name" title="${esc(d.name)}">${esc(d.name)}</div><div class="dl-meta">${meta}</div>${bar}</div><div class="dl-acts">${acts}</div></div>`;
+  }
+  function downloadsHtml() {
+    const list = S.downloads;
+    const done = list.some((d) => d.state !== 'progressing' && d.state !== 'paused');
+    return `<div class="dp-head"><b>İndirmeler</b>${done ? '<button data-act="downloads-clear">Temizle</button>' : ''}</div>${
+      list.length ? list.map(dlRow).join('') : '<div class="dp-empty">Henüz indirme yok</div>'}`;
+  }
+  function openDownloads() {
+    if (Overlay.name === 'downloads') { Overlay.close(); return; }
+    els.dlPop.innerHTML = downloadsHtml();
+    anchorBelow(els.dlPop, els.dl.hidden ? els.menuBtn : els.dl, 340);
+    Overlay.open('downloads', { el: els.dlPop });
+  }
+  els.dlPop.addEventListener('click', (e) => {
+    if (e.target.closest('[data-act="downloads-clear"]')) { gz.cmd('downloads-clear'); return; }
+    const row = e.target.closest('.dl');
+    if (!row) return;
+    const btn = e.target.closest('[data-dl]');
+    const id = Number(row.dataset.id);
+    const d = S.downloads.find((x) => x.id === id);
+    if (btn) gz.cmd('download', { id, action: btn.dataset.dl });
+    else if (d && d.state === 'completed') gz.cmd('download', { id, action: 'open' });
+  });
+
+  function renderDownloadsButton() {
+    const list = S.downloads;
+    els.dl.hidden = list.length === 0;
+    const running = list.filter((d) => d.state === 'progressing');
+    els.dl.classList.toggle('busy', running.length > 0);
+    if (running.length) {
+      const total = running.reduce((a, d) => a + (d.total || 0), 0);
+      const got = running.reduce((a, d) => a + d.received, 0);
+      const pct = total ? got / total : 0.08;
+      els.dlRing.style.strokeDashoffset = String(94.25 * (1 - pct));
+    }
+  }
+  gz.on('download-started', () => {
+    els.dl.classList.remove('pulse');
+    void els.dl.offsetWidth;
+    els.dl.classList.add('pulse');
+  });
+
+  // ------------------------------------------------------------ command palette (keyboard: no animation)
+  const COMMANDS = [
+    { id: 'new-tab', label: 'Yeni sekme', icon: 'plus', kbd: 'Ctrl+T' },
+    { id: 'close-tab', label: 'Sekmeyi kapat', icon: 'x', kbd: 'Ctrl+W' },
+    { id: 'reopen-tab', label: 'Kapatılan sekmeyi yeniden aç', icon: 'reload', kbd: 'Ctrl+Shift+T' },
+    { id: 'reload', label: 'Sayfayı yeniden yükle', icon: 'reload', kbd: 'Ctrl+R' },
+    { id: 'find', label: 'Sayfada bul', icon: 'find', kbd: 'Ctrl+F' },
+    { id: 'settings', label: 'Ayarlar', icon: 'sliders', kbd: 'Ctrl+,' },
+    { id: 'apply-mode', arg: 'optimize', label: 'Optimize moduna geç', icon: 'zap' },
+    { id: 'apply-mode', arg: 'advanced', label: 'Gelişmiş moduna geç', icon: 'layers' },
+    { id: 'toggle-layout', label: 'Sekme düzenini değiştir (yatay / dikey)', icon: 'layout', kbd: 'Ctrl+Shift+B' },
+    { id: 'toggle-sidebar', label: 'Yan paneli daralt / genişlet', icon: 'sidebar' },
+    { id: 'toggle-blocking', label: 'İzleyici engellemeyi aç / kapat', icon: 'shield' },
+    { id: 'downloads', label: 'İndirmeler', icon: 'download', kbd: 'Ctrl+J' },
+    { id: 'zoom-in', label: 'Yakınlaştır', icon: 'plus', kbd: 'Ctrl++' },
+    { id: 'zoom-out', label: 'Uzaklaştır', icon: 'minus', kbd: 'Ctrl+-' },
+    { id: 'zoom-reset', label: 'Yakınlaştırmayı sıfırla', icon: 'search', kbd: 'Ctrl+0' },
+    { id: 'print', label: 'Yazdır', icon: 'print', kbd: 'Ctrl+P' },
+    { id: 'fullscreen', label: 'Tam ekran', icon: 'expand', kbd: 'F11' },
+    { id: 'devtools', label: 'Geliştirici araçları', icon: 'code', kbd: 'F12' },
+  ];
+  const pal = { items: [], sel: 0, seq: 0, tabs: [] };
+
+  async function openPalette() {
+    if (Overlay.name === 'palette') { Overlay.close(); return; }
+    els.palInput.value = '';
+    pal.sel = 0;
+    pal.tabs = [];
+    Overlay.open('palette', { el: els.palette, dim: true });
+    els.palInput.focus();
+    renderPalette();
+    pal.tabs = (await gz.query('tabs')) || [];
+    if (Overlay.name === 'palette') renderPalette();
+  }
+
+  function palIcon(it) {
+    if (it.favicon) return `<span class="sg-ico"><img src="${esc(it.favicon)}" alt=""></span>`;
+    return `<span class="sg-ico">${icon(it.icon || 'globe')}</span>`;
+  }
+
+  async function renderPalette() {
+    const q = els.palInput.value.trim();
+    const seq = ++pal.seq;
+    const items = [];
+    if (q) items.push({ group: '', kind: 'go', label: looksUrl(q) ? `Git: ${q}` : `Ara: ${q}`, icon: looksUrl(q) ? 'globe' : 'search', input: q });
+    pal.tabs.filter((t) => !q || matches(q, `${t.title} ${t.url}`)).slice(0, q ? 6 : 8)
+      .forEach((t) => items.push({ group: 'Sekmeler', kind: 'tab', id: t.id, label: t.title || display(t.url) || 'Yeni sekme', sub: display(t.url), favicon: t.favicon, icon: 'tab', active: t.active }));
+    COMMANDS.filter((c) => !q || matches(q, c.label)).forEach((c) => items.push({ group: 'Komutlar', kind: 'cmd', ...c }));
+    drawPalette(items);
+    if (!q) return;
+    const hist = (await gz.query('history', q)) || [];
+    if (seq !== pal.seq || Overlay.name !== 'palette') return;
+    const open = new Set(pal.tabs.map((t) => t.url));
+    hist.filter((h) => !open.has(h.url)).slice(0, 5)
+      .forEach((h) => items.push({ group: 'Geçmiş', kind: 'history', label: h.title || display(h.url), sub: display(h.url), favicon: h.favicon, icon: 'clock', url: h.url }));
+    drawPalette(items);
+  }
+
+  function drawPalette(items) {
+    pal.items = items;
+    pal.sel = Math.max(0, Math.min(pal.sel, items.length - 1));
+    let html = '';
+    let group = null;
+    items.forEach((it, i) => {
+      if (it.group && it.group !== group) { group = it.group; html += `<div class="pal-group">${group}</div>`; }
+      const tag = it.kbd ? `<span class="sg-tag"><kbd>${it.kbd}</kbd></span>` : it.active ? '<span class="sg-tag">Şu anki sekme</span>' : '';
+      html += `<div class="sg${i === pal.sel ? ' sel' : ''}" data-i="${i}" role="option">${palIcon(it)}<span class="sg-title">${esc(it.label)}</span>${it.sub ? `<span class="sg-url">${esc(it.sub)}</span>` : ''}${tag}</div>`;
+    });
+    els.palList.innerHTML = html || '<div class="dp-empty">Sonuç yok</div>';
+  }
+
+  function movePalette(step) {
+    if (!pal.items.length) return;
+    pal.sel = (pal.sel + step + pal.items.length) % pal.items.length;
+    for (const r of els.palList.querySelectorAll('.sg')) r.classList.toggle('sel', Number(r.dataset.i) === pal.sel);
+    const cur = els.palList.querySelector('.sg.sel');
+    if (cur) cur.scrollIntoView({ block: 'nearest' });
+  }
+
+  function runPalette(it, alt) {
+    if (!it) return;
+    Overlay.close();
+    if (it.kind === 'go') gz.cmd(alt ? 'new-tab' : 'navigate', alt ? { url: it.input } : { input: it.input });
+    else if (it.kind === 'history') gz.cmd('navigate', { input: it.url });
+    else if (it.kind === 'tab') gz.cmd('activate-tab', it.id);
+    else if (it.id === 'downloads') openDownloads();
+    else { gz.cmd(it.id, it.arg); if (it.id !== 'find' && it.id !== 'new-tab') gz.cmd('focus-page'); }
+  }
+
+  els.palInput.addEventListener('input', () => { pal.sel = 0; renderPalette(); });
+  els.palInput.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowDown') { e.preventDefault(); movePalette(1); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); movePalette(-1); }
+    else if (e.key === 'Enter') { e.preventDefault(); runPalette(pal.items[pal.sel], e.altKey); }
+  });
+  els.palList.addEventListener('mousedown', (e) => e.preventDefault());
+  els.palList.addEventListener('click', (e) => {
+    const row = e.target.closest('.sg');
+    if (row) runPalette(pal.items[Number(row.dataset.i)], e.altKey);
+  });
+  els.palList.addEventListener('error', (e) => {
+    if (e.target.tagName === 'IMG') e.target.parentElement.innerHTML = icon('globe');
+  }, true);
+
+  // Escape closes whatever overlay is open (suggestions and onboarding handle their own keys).
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape' || !Overlay.name || Overlay.name === 'suggest' || Overlay.name === 'onboarding') return;
+    e.preventDefault();
+    const was = Overlay.name;
+    Overlay.close();
+    if (was === 'palette') gz.cmd('focus-page');
+  });
+
+  // ------------------------------------------------------------ main-process events
+  gz.on('cmd', ({ name }) => {
+    if (name === 'focus-address') {
+      if (Overlay.name && Overlay.name !== 'onboarding' && Overlay.name !== 'suggest') Overlay.close();
+      els.address.focus();
+      els.address.select();
+    } else if (name === 'find') openFind();
+    else if (name === 'find-next') findStep(true);
+    else if (name === 'find-prev') findStep(false);
+    else if (name === 'palette') openPalette();
+    else if (name === 'downloads') openDownloads();
+    else if (name === 'onboarding') startOnboarding();
+  });
+
+  function render(s) {
+    const prevActive = S && S.activeId;
+    const prevUrl = S && active() && active().url;
+    S = s;
+    const activeChanged = prevActive !== s.activeId;
+    applySettings(s.settings);
+    body.classList.toggle('html-fullscreen', !!s.fullscreen);
+    renderTabs(activeChanged);
+    const t = active();
+    if (omniFocused && !omniTyped && t && (activeChanged || t.url !== prevUrl)) {
+      els.address.value = editValue(t.url);
+      els.address.select();
+    }
+    if (activeChanged && findOpen) closeFind(false);
+    renderToolbar();
+    renderDownloadsButton();
+    if (Overlay.name === 'shield') els.shieldPop.innerHTML = shieldHtml();
+    if (Overlay.name === 'downloads') els.dlPop.innerHTML = downloadsHtml();
+    if (Overlay.name === 'menu') {
+      const z = els.menu.querySelector('.zoom-val');
+      if (z && t) z.textContent = `${t.zoom}%`;
+    }
+  }
+
+  function startOnboarding() {
+    Overlay.open('onboarding', { layer: false });
+    window.GZOnboarding.show(INFO, {
+      choose: (mode) => gz.cmd('onboarding-done', mode),
+      hidden: () => {
+        Overlay.close('onboarding');
+        gz.cmd('focus-address');
+      },
+    });
+  }
+
+  gz.on('state', render);
+
+  (async () => {
+    const r = await gz.ready();
+    INFO = r.info;
+    render(r.state);
+    body.classList.remove('booting');
+    if (!r.state.settings.onboarded) startOnboarding();
+    requestAnimationFrame(() => {
+      sendInsets();
+      gz.cmd('show');
+    });
+  })();
+
+  window.__gz = { Overlay, render: () => S, openMenu, openPalette, openShield, openDownloads };
+})();

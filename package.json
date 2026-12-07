@@ -1,0 +1,22 @@
+{
+  "name": "trim-browser",
+  "productName": "Trim",
+  "version": "0.1.0",
+  "description": "A lean, customizable desktop browser: Optimize or Advanced mode, low RAM/CPU.",
+  "main": "src/main/main.js",
+  "private": true,
+  "author": "Cafu1107",
+  "scripts": {
+    "start": "electron .",
+    "test": "node test/run.js onboarding && node test/run.js smoke && node test/run.js restore && node test/run.js security && node test/run.js hittest && node test/run.js extras",
+    "test:one": "node test/run.js"
+  },
+  "devDependencies": {
+    "electron": "^45.6.1"
+  },
+  "license": "GPL-3.0-only",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Cafu1107/trim-browser.git"
+  }
+}

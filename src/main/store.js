@@ -1,0 +1,133 @@
+'use strict';
+// Small JSON file stores under userData. Writes are debounced and atomic (tmp + rename).
+const fs = require('fs');
+const path = require('path');
+const { app } = require('electron');
+
+class JsonStore {
+  constructor(name, defaults) {
+    this.file = path.join(app.getPath('userData'), `${name}.json`);
+    this.data = structuredClone(defaults);
+    try {
+      const raw = JSON.parse(fs.readFileSync(this.file, 'utf8'));
+      if (raw && typeof raw === 'object' && !Array.isArray(raw)) Object.assign(this.data, raw);
+    } catch { /* first run or unreadable: keep defaults */ }
+    this._timer = null;
+    this._dirty = false;
+  }
+
+  save(delay = 500) {
+    this._dirty = true;
+    clearTimeout(this._timer);
+    this._timer = setTimeout(() => this.flush(), delay);
+  }
+
+  flush() {
+    clearTimeout(this._timer);
+    if (!this._dirty) return;
+    this._dirty = false;
+    try {
+      fs.mkdirSync(path.dirname(this.file), { recursive: true });
+      const tmp = `${this.file}.tmp`;
+      fs.writeFileSync(tmp, JSON.stringify(this.data));
+      fs.renameSync(tmp, this.file);
+    } catch (err) {
+      console.error('[store] write failed', this.file, err.message);
+    }
+  }
+}
+
+class History {
+  constructor(store, max = 5000) {
+    this.store = store;
+    this.max = max;
+    this.map = new Map();
+    for (const e of store.data.entries || []) if (e && e.url) this.map.set(e.url, e);
+  }
+
+  visit(url, title, favicon) {
+    if (!/^https?:/i.test(url)) return;
+    const e = this.map.get(url) || { url, title: '', favicon: null, visits: 0, last: 0 };
+    e.visits += 1;
+    e.last = Date.now();
+    if (title) e.title = title;
+    if (favicon) e.favicon = favicon;
+    this.map.delete(url);
+    this.map.set(url, e);
+    if (this.map.size > this.max) this.map.delete(this.map.keys().next().value);
+    this._persist();
+  }
+
+  update(url, patch) {
+    const e = this.map.get(url);
+    if (!e) return;
+    if (patch.title) e.title = patch.title;
+    if (patch.favicon) e.favicon = patch.favicon;
+    this._persist();
+  }
+
+  query(text, limit = 6) {
+    const q = text.trim().toLowerCase();
+    if (!q) return [];
+    const out = [];
+    for (const e of this.map.values()) {
+      const u = e.url.toLowerCase().replace(/^https?:\/\/(www\.)?/, '');
+      const t = (e.title || '').toLowerCase();
+      let score = 0;
+      if (u.startsWith(q)) score = 4;
+      else if (u.includes(q)) score = 2;
+      else if (t.includes(q)) score = 1.5;
+      if (!score) continue;
+      score += Math.log2(1 + e.visits) * 0.6 + (e.last / 1e13);
+      out.push({ e, score });
+    }
+    out.sort((a, b) => b.score - a.score);
+    return out.slice(0, limit).map(({ e }) => ({ url: e.url, title: e.title, favicon: e.favicon }));
+  }
+
+  topSites(limit = 8) {
+    const byOrigin = new Map();
+    for (const e of this.map.values()) {
+      let origin;
+      try { origin = new URL(e.url).origin; } catch { continue; }
+      const cur = byOrigin.get(origin) || { url: origin + '/', title: '', favicon: null, visits: 0, last: 0 };
+      cur.visits += e.visits;
+      if (e.last >= cur.last) {
+        cur.last = e.last;
+        if (e.favicon) cur.favicon = e.favicon;
+        if (e.title && new URL(e.url).pathname === '/') cur.title = e.title;
+      }
+      if (!cur.title && e.title) cur.title = e.title;
+      byOrigin.set(origin, cur);
+    }
+    return [...byOrigin.values()].sort((a, b) => b.visits - a.visits || b.last - a.last).slice(0, limit);
+  }
+
+  clear() {
+    this.map.clear();
+    this._persist();
+  }
+
+  get size() { return this.map.size; }
+
+  _persist() {
+    this.store.data.entries = [...this.map.values()];
+    this.store.save(1500);
+  }
+}
+
+function createStores(defaultSettings) {
+  const stores = {
+    settings: new JsonStore('settings', defaultSettings),
+    session: new JsonStore('session', { tabs: [], active: 0 }),
+    history: new JsonStore('history', { entries: [] }),
+    stats: new JsonStore('stats', { blockedTotal: 0, sleptTotal: 0 }),
+  };
+  stores.historyIndex = new History(stores.history);
+  stores.flushAll = () => {
+    for (const k of ['settings', 'session', 'history', 'stats']) stores[k].flush();
+  };
+  return stores;
+}
+
+module.exports = { createStores, JsonStore };

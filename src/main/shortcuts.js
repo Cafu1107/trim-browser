@@ -1,0 +1,58 @@
+'use strict';
+// Maps a keyDown from before-input-event to a browser command. Works the same whether
+// focus is in the UI layer or inside a web page.
+
+function matchShortcut(input) {
+  if (input.type !== 'keyDown') return null;
+  const ctrl = input.control || input.meta;
+  const { shift, alt, code } = input;
+
+  if (ctrl && !alt) {
+    switch (code) {
+      case 'KeyT': return shift ? ['reopen-tab'] : ['new-tab'];
+      case 'KeyW': case 'F4': return ['close-tab'];
+      case 'Tab': return shift ? ['prev-tab'] : ['next-tab'];
+      case 'PageDown': return ['next-tab'];
+      case 'PageUp': return ['prev-tab'];
+      case 'KeyL': return ['focus-address'];
+      case 'KeyR': return shift ? ['hard-reload'] : ['reload'];
+      case 'F5': return ['hard-reload'];
+      case 'KeyF': return ['find'];
+      case 'KeyG': return shift ? ['find-prev'] : ['find-next'];
+      case 'Equal': case 'NumpadAdd': return ['zoom-in'];
+      case 'Minus': case 'NumpadSubtract': return ['zoom-out'];
+      case 'Digit0': case 'Numpad0': return ['zoom-reset'];
+      case 'KeyK': return ['palette'];
+      case 'KeyP': return ['print'];
+      case 'KeyJ': return ['downloads'];
+      case 'Comma': return ['settings'];
+      case 'KeyI': return shift ? ['devtools'] : null;
+      case 'KeyB': return shift ? ['toggle-layout'] : null;
+      default: {
+        const m = /^Digit([1-9])$/.exec(code);
+        if (m && !shift) return ['select-tab', Number(m[1])];
+      }
+    }
+    return null;
+  }
+
+  if (alt && !ctrl && !shift) {
+    if (code === 'ArrowLeft') return ['back'];
+    if (code === 'ArrowRight') return ['forward'];
+    if (code === 'KeyD') return ['focus-address'];
+    if (code === 'Home') return ['home'];
+    return null;
+  }
+
+  if (!ctrl && !alt) {
+    if (code === 'F5') return ['reload'];
+    if (code === 'F6') return ['focus-address'];
+    if (code === 'F11') return ['fullscreen'];
+    if (code === 'F12') return ['devtools'];
+    if (code === 'BrowserBack') return ['back'];
+    if (code === 'BrowserForward') return ['forward'];
+  }
+  return null;
+}
+
+module.exports = { matchShortcut };
