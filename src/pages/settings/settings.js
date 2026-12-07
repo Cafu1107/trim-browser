@@ -10,9 +10,7 @@
     const s = settings;
     document.body.classList.toggle('reduced', s.animations === 'reduced');
     for (const b of $$('.mode')) b.setAttribute('aria-checked', String(s.mode === b.dataset.mode));
-    $('#mode-note').textContent = s.mode === 'custom'
-      ? 'Özel: ayarları kendine göre değiştirdin. Bir moda tıklarsan o modun ayarları geri gelir.'
-      : 'Aşağıdaki ayarları değiştirirsen mod "Özel" olur.';
+    $('#mode-note').textContent = T(s.mode === 'custom' ? 'set.modeCustom' : 'set.modeNote');
     for (const el of $$('[data-key]')) {
       const v = s[el.dataset.key];
       if (el.classList.contains('switch')) el.setAttribute('aria-checked', String(!!v));
@@ -32,17 +30,17 @@
   let armed = false;
   $('#clear-btn').addEventListener('click', async () => {
     const what = { history: $('#c-history').checked, cache: $('#c-cache').checked, cookies: $('#c-cookies').checked };
-    if (!what.history && !what.cache && !what.cookies) { $('#clear-msg').textContent = 'Önce neyi temizleyeceğini seç.'; return; }
+    if (!what.history && !what.cache && !what.cookies) { $('#clear-msg').textContent = T('set.clearPick'); return; }
     if (!armed) {
       armed = true;
-      $('#clear-btn').textContent = 'Emin misin? Tekrar tıkla';
-      setTimeout(() => { armed = false; $('#clear-btn').textContent = 'Temizle'; }, 4000);
+      $('#clear-btn').textContent = T('set.clearConfirm');
+      setTimeout(() => { armed = false; $('#clear-btn').textContent = T('set.clearBtn'); }, 4000);
       return;
     }
     armed = false;
-    $('#clear-btn').textContent = 'Temizle';
+    $('#clear-btn').textContent = T('set.clearBtn');
     await api.invoke('clear-data', what);
-    $('#clear-msg').textContent = 'Temizlendi.';
+    $('#clear-msg').textContent = T('set.cleared');
     setTimeout(() => { $('#clear-msg').textContent = ''; }, 3000);
   });
 
@@ -50,14 +48,18 @@
 
   async function memory() {
     const m = await api.invoke('metrics');
-    $('#mem').innerHTML = `Trim şu an <b>${m.mb.toLocaleString('tr-TR')} MB</b> bellek kullanıyor · ${m.tabs} sekmeden ${m.sleeping} tanesi uyuyor`;
-    $('#blocked-note').textContent = `Reklam ağları ve analiz betikleri sitelerin dışından yüklenemez. Şimdiye kadar ${m.blockedTotal.toLocaleString('tr-TR')} istek engellendi.`;
+    $('#mem').innerHTML = T.html('set.memory', { mb: `<b>${m.mb.toLocaleString(T.lang)} MB</b>`, tabs: m.tabs, sleeping: m.sleeping });
+    $('#blocked-note').textContent = T('set.blockingCount', { n: m.blockedTotal.toLocaleString(T.lang) });
   }
 
   api.invoke('settings').then(({ settings: s, info }) => {
     settings = s;
-    $('#engine').innerHTML = Object.entries(info.engines).map(([k, v]) => `<option value="${k}">${v}</option>`).join('');
-    $('#about-ver').textContent = `Sürüm ${info.versions.app} · Electron ${info.versions.electron} · Chromium ${info.versions.chrome}`;
+    const opt = (v, label) => `<option value="${v}">${String(label).replace(/[<>&"]/g, '')}</option>`;
+    $('#engine').innerHTML = Object.entries(info.engines).map(([k, v]) => opt(k, v)).join('');
+    $('#language').innerHTML = opt('auto', T('set.languageAuto')) + Object.entries(info.languages).map(([k, v]) => opt(k, v)).join('');
+    $('#sleep').innerHTML = [0, 5, 10, 15, 30, 45, 60, 120]
+      .map((n) => opt(n, n === 0 ? T('set.off') : n < 60 ? T('set.minutes', { n }) : T('set.hours', { n: n / 60 }))).join('');
+    $('#about-ver').textContent = `${T('set.version', { v: info.versions.app })} · Electron ${info.versions.electron} · Chromium ${info.versions.chrome}`;
     render();
     memory();
     setInterval(() => { if (!document.hidden) memory(); }, 2500);

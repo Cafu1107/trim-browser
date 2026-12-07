@@ -1,105 +1,106 @@
 <!doctype html>
-<html lang="tr">
+<html lang="{{lang}}">
 <head>
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src * data:; style-src 'self' 'unsafe-inline'; script-src 'self'">
-<title>Ayarlar</title>
+<title>{{set.title}}</title>
 <link rel="stylesheet" href="/_shared/base.css">
 <link rel="stylesheet" href="settings.css">
+<script src="/_shared/i18n.js"></script>
 </head>
 <body>
 <main class="wrap">
   <header class="top">
-    <h1>Ayarlar</h1>
+    <h1>{{set.title}}</h1>
     <p class="mem" id="mem" aria-live="polite"></p>
   </header>
 
   <section>
-    <h2>Deneyim modu</h2>
-    <div class="modes" role="radiogroup" aria-label="Deneyim modu">
+    <h2>{{set.mode}}</h2>
+    <div class="modes" role="radiogroup" aria-label="{{set.mode}}">
       <button class="mode" data-mode="optimize" role="radio">
-        <span class="mode-head"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M13 2.5 4.5 13.5H11l-1 8 8.5-11H12l1-8z"/></svg><b>Optimize</b></span>
-        <span class="mode-desc">Hafif ve hızlı. Sekmeler 10 dk sonra uyur, az animasyon, üst sekmeler.</span>
+        <span class="mode-head"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M13 2.5 4.5 13.5H11l-1 8 8.5-11H12l1-8z"/></svg><b>{{mode.optimize}}</b></span>
+        <span class="mode-desc">{{set.optimizeDesc}}</span>
       </button>
       <button class="mode" data-mode="advanced" role="radio">
-        <span class="mode-head"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M12 3 2.5 8 12 13l9.5-5L12 3z"/><path d="m2.5 12.5 9.5 5 9.5-5"/><path d="m2.5 16.8 9.5 5 9.5-5"/></svg><b>Gelişmiş</b></span>
-        <span class="mode-desc">Her şey açık. Dikey sekmeler, komut paleti, yüzen sayfa, tam animasyon.</span>
+        <span class="mode-head"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M12 3 2.5 8 12 13l9.5-5L12 3z"/><path d="m2.5 12.5 9.5 5 9.5-5"/><path d="m2.5 16.8 9.5 5 9.5-5"/></svg><b>{{mode.advanced}}</b></span>
+        <span class="mode-desc">{{set.advancedDesc}}</span>
       </button>
     </div>
     <p class="note" id="mode-note"></p>
   </section>
 
   <section>
-    <h2>Performans</h2>
+    <h2>{{set.performance}}</h2>
     <div class="row">
-      <div><b>Sekme uyutma</b><span>Uzun süre bakmadığın sekmeler kapatılır, bellek boşalır. Tıklayınca yeniden yüklenir. Ses çalan sekmeler uyumaz.</span></div>
-      <select data-key="tabSleepMinutes" data-type="number" aria-label="Sekme uyutma süresi">
-        <option value="0">Kapalı</option><option value="5">5 dakika</option><option value="10">10 dakika</option>
-        <option value="15">15 dakika</option><option value="30">30 dakika</option><option value="45">45 dakika</option>
-        <option value="60">1 saat</option><option value="120">2 saat</option>
-      </select>
+      <div><b>{{set.sleep}}</b><span>{{set.sleepDesc}}</span></div>
+      <select data-key="tabSleepMinutes" data-type="number" id="sleep" aria-label="{{set.sleep}}"></select>
     </div>
     <div class="row">
-      <div><b>Animasyonlar</b><span>Azaltılmış modda arayüz anında tepki verir.</span></div>
-      <div class="seg" data-key="animations" role="radiogroup" aria-label="Animasyonlar"><button data-value="full">Tam</button><button data-value="reduced">Azaltılmış</button></div>
+      <div><b>{{set.animations}}</b><span>{{set.animationsDesc}}</span></div>
+      <div class="seg" data-key="animations" role="radiogroup" aria-label="{{set.animations}}"><button data-value="full">{{set.full}}</button><button data-value="reduced">{{set.reduced}}</button></div>
     </div>
   </section>
 
   <section>
-    <h2>Görünüm</h2>
+    <h2>{{set.appearance}}</h2>
     <div class="row">
-      <div><b>Sekme düzeni</b><span>Kısayol: Ctrl+Shift+B</span></div>
-      <div class="seg" data-key="tabLayout" role="radiogroup" aria-label="Sekme düzeni"><button data-value="horizontal">Üstte</button><button data-value="vertical">Yanda</button></div>
+      <div><b>{{set.language}}</b><span>{{set.languageDesc}}</span></div>
+      <select data-key="language" id="language" aria-label="{{set.language}}"></select>
     </div>
     <div class="row">
-      <div><b>Yüzen sayfa</b><span>Sayfa, yuvarlak köşeli bir kart gibi kenarlardan ayrılır.</span></div>
-      <button class="switch" data-key="floating" role="switch" aria-label="Yüzen sayfa"></button>
+      <div><b>{{set.layout}}</b><span>{{set.layoutDesc}}</span></div>
+      <div class="seg" data-key="tabLayout" role="radiogroup" aria-label="{{set.layout}}"><button data-value="horizontal">{{set.top}}</button><button data-value="vertical">{{set.side}}</button></div>
     </div>
     <div class="row">
-      <div><b>Komut paleti</b><span>Ctrl+K ile sekmeler, komutlar ve geçmişte ara. Kapalıyken Ctrl+K sitelere bırakılır.</span></div>
-      <button class="switch" data-key="commandPalette" role="switch" aria-label="Komut paleti"></button>
+      <div><b>{{set.floating}}</b><span>{{set.floatingDesc}}</span></div>
+      <button class="switch" data-key="floating" role="switch" aria-label="{{set.floating}}"></button>
     </div>
     <div class="row">
-      <div><b>Yeni sekme sayfası</b><span>Zengin: saat, hareketli arka plan ve istatistikler.</span></div>
-      <div class="seg" data-key="newtabStyle" role="radiogroup" aria-label="Yeni sekme sayfası"><button data-value="minimal">Sade</button><button data-value="rich">Zengin</button></div>
+      <div><b>{{set.palette}}</b><span>{{set.paletteDesc}}</span></div>
+      <button class="switch" data-key="commandPalette" role="switch" aria-label="{{set.palette}}"></button>
+    </div>
+    <div class="row">
+      <div><b>{{set.newtab}}</b><span>{{set.newtabDesc}}</span></div>
+      <div class="seg" data-key="newtabStyle" role="radiogroup" aria-label="{{set.newtab}}"><button data-value="minimal">{{set.minimal}}</button><button data-value="rich">{{set.rich}}</button></div>
     </div>
   </section>
 
   <section>
-    <h2>Gizlilik</h2>
+    <h2>{{set.privacy}}</h2>
     <div class="row">
-      <div><b>İzleyici engelleme</b><span id="blocked-note">Reklam ağları ve analiz betikleri sitelerin dışından yüklenemez.</span></div>
-      <button class="switch" data-key="blockTrackers" role="switch" aria-label="İzleyici engelleme"></button>
+      <div><b>{{set.blocking}}</b><span id="blocked-note">{{set.blockingDesc}}</span></div>
+      <button class="switch" data-key="blockTrackers" role="switch" aria-label="{{set.blocking}}"></button>
     </div>
     <div class="row col">
-      <div><b>Tarama verilerini temizle</b><span>Seçtiklerin bu bilgisayardan silinir.</span></div>
+      <div><b>{{set.clear}}</b><span>{{set.clearDesc}}</span></div>
       <div class="clear">
-        <label><input type="checkbox" id="c-history" checked> Geçmiş</label>
-        <label><input type="checkbox" id="c-cache" checked> Önbellek</label>
-        <label><input type="checkbox" id="c-cookies"> Çerezler ve site verileri (oturumların kapanır)</label>
-        <button class="btn danger" id="clear-btn">Temizle</button>
+        <label><input type="checkbox" id="c-history" checked> {{set.clearHistory}}</label>
+        <label><input type="checkbox" id="c-cache" checked> {{set.clearCache}}</label>
+        <label><input type="checkbox" id="c-cookies"> {{set.clearCookies}}</label>
+        <button class="btn danger" id="clear-btn">{{set.clearBtn}}</button>
         <span class="clear-msg" id="clear-msg" aria-live="polite"></span>
       </div>
     </div>
   </section>
 
   <section>
-    <h2>Arama ve başlangıç</h2>
+    <h2>{{set.search}}</h2>
     <div class="row">
-      <div><b>Arama motoru</b><span>Adres çubuğuna yazdığın aramalar burada açılır.</span></div>
-      <select data-key="searchEngine" aria-label="Arama motoru" id="engine"></select>
+      <div><b>{{set.engine}}</b><span>{{set.engineDesc}}</span></div>
+      <select data-key="searchEngine" aria-label="{{set.engine}}" id="engine"></select>
     </div>
     <div class="row">
-      <div><b>Sekmeleri geri yükle</b><span>Açılışta son oturumdaki sekmeler uykuda gelir, tıkladıkça yüklenir.</span></div>
-      <button class="switch" data-key="restoreSession" role="switch" aria-label="Sekmeleri geri yükle"></button>
+      <div><b>{{set.restore}}</b><span>{{set.restoreDesc}}</span></div>
+      <button class="switch" data-key="restoreSession" role="switch" aria-label="{{set.restore}}"></button>
     </div>
   </section>
 
   <section>
-    <h2>Hakkında</h2>
+    <h2>{{set.about}}</h2>
     <div class="row">
       <div><b id="about-name">Trim</b><span id="about-ver"></span></div>
-      <button class="btn" id="replay">Giriş ekranını tekrar göster</button>
+      <button class="btn" id="replay">{{set.replay}}</button>
     </div>
   </section>
 </main>

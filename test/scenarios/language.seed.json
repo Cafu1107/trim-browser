@@ -1,0 +1,4 @@
+{
+  "settings": { "onboarded": true, "language": "en" },
+  "session": { "windows": [ { "tabs": [ { "url": "trim://settings/", "title": "" }, { "url": "trim://newtab/", "title": "" } ], "active": 0 } ] }
+}
