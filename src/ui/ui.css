@@ -13,9 +13,17 @@
   --text-3: #6c6c78;
   --accent: #8f9bff;
   --accent-ink: #0d0f24;
+  --pop: #18181e;
+  --fill-1: rgba(255, 255, 255, 0.045);
+  --fill-2: rgba(255, 255, 255, 0.07);
+  --fill-3: rgba(255, 255, 255, 0.1);
+  --shadow: 0 16px 40px rgba(0, 0, 0, 0.5), 0 2px 8px rgba(0, 0, 0, 0.35);
+  --scrim: rgba(5, 5, 8, 0.45);
   --mint: #4fd1a5;
   --violet: #a68cff;
+  --warn: #f0b25a;
   --danger: #ff7a7a;
+  /* The active theme overrides the colors above with inline variables (see app.js applyTheme). */
 
   --tabstrip-h: 40px;
   --toolbar-h: 44px;
@@ -100,7 +108,7 @@ body.html-fullscreen #app { visibility: hidden; }
 .icon-btn:active:not(:disabled) { transform: scale(0.94); }
 .icon-btn:disabled { opacity: 0.35; }
 @media (hover: hover) and (pointer: fine) {
-  .icon-btn:hover:not(:disabled) { background: rgba(255, 255, 255, 0.07); color: var(--text); }
+  .icon-btn:hover:not(:disabled) { background: var(--fill-2); color: var(--text); }
 }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 
@@ -132,7 +140,7 @@ body.html-fullscreen #app { visibility: hidden; }
 #tabs .tab { flex: 0 1 216px; min-width: 40px; max-width: 216px; }
 .tab.active { background: var(--raise-2); color: var(--text); box-shadow: inset 0 0 0 1px var(--line); }
 @media (hover: hover) and (pointer: fine) {
-  .tab:not(.active):hover { background: rgba(255, 255, 255, 0.045); color: var(--text); }
+  .tab:not(.active):hover { background: var(--fill-1); color: var(--text); }
 }
 .tab-fav { width: 16px; height: 16px; flex: none; display: grid; place-items: center; color: var(--text-2); }
 .tab-fav img { width: 16px; height: 16px; border-radius: 3px; }
@@ -147,7 +155,7 @@ body.html-fullscreen #app { visibility: hidden; }
 .tab.active .tab-x { opacity: 1; }
 @media (hover: hover) and (pointer: fine) {
   .tab:hover .tab-x { opacity: 1; }
-  .tab-x:hover, .tab-audio:hover { background: rgba(255, 255, 255, 0.1); color: var(--text); }
+  .tab-x:hover, .tab-audio:hover { background: var(--fill-3); color: var(--text); }
 }
 .tab.sleeping .tab-fav { opacity: 0.45; filter: grayscale(1); }
 .tab.sleeping .tab-title { color: var(--text-3); }
@@ -170,7 +178,7 @@ body.html-fullscreen #app { visibility: hidden; }
 
 .spinner {
   width: 14px; height: 14px; border-radius: 50%;
-  border: 2px solid rgba(143, 155, 255, 0.25);
+  border: 2px solid color-mix(in srgb, var(--accent) 25%, transparent);
   border-top-color: var(--accent);
   animation: spin 0.8s linear infinite;
 }
@@ -202,10 +210,10 @@ body.layout-vertical #omnibox { max-width: 820px; margin: 0 auto; }
 @media (hover: hover) and (pointer: fine) {
   #omnibox:hover { background: var(--raise-2); }
 }
-#omnibox.focused { background: var(--raise-2); box-shadow: inset 0 0 0 1px rgba(143, 155, 255, 0.55), 0 0 0 3px rgba(143, 155, 255, 0.14); }
+#omnibox.focused { background: var(--raise-2); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 55%, transparent), 0 0 0 3px color-mix(in srgb, var(--accent) 14%, transparent); }
 #omni-icon { width: 18px; display: grid; place-items: center; color: var(--text-3); margin-right: 6px; }
 #omni-icon.secure { color: var(--text-2); }
-#omni-icon.insecure { color: #f0b25a; }
+#omni-icon.insecure { color: var(--warn); }
 #omni-icon.internal { color: var(--accent); }
 #address {
   flex: 1; min-width: 0; height: 100%;
@@ -214,7 +222,7 @@ body.layout-vertical #omnibox { max-width: 820px; margin: 0 auto; }
   user-select: text;
 }
 #address::placeholder { color: var(--text-3); }
-#address::selection { background: rgba(143, 155, 255, 0.4); }
+#address::selection { background: color-mix(in srgb, var(--accent) 40%, transparent); }
 
 .chip {
   height: 24px; display: flex; align-items: center; gap: 4px;
@@ -223,7 +231,7 @@ body.layout-vertical #omnibox { max-width: 820px; margin: 0 auto; }
   transition: background-color var(--t-hover) ease, color var(--t-hover) ease;
 }
 @media (hover: hover) and (pointer: fine) {
-  .chip:hover { background: rgba(255, 255, 255, 0.08); color: var(--text); }
+  .chip:hover { background: var(--fill-2); color: var(--text); }
 }
 .shield .shield-ico svg { width: 15px; height: 15px; }
 .shield.active { color: var(--mint); }
@@ -262,7 +270,7 @@ body:not(.floating) #sidebar { box-shadow: inset -1px 0 0 var(--line); }
   transition: background-color var(--t-hover) ease, color var(--t-hover) ease;
 }
 @media (hover: hover) and (pointer: fine) {
-  .side-row:hover { background: rgba(255, 255, 255, 0.05); color: var(--text); }
+  .side-row:hover { background: var(--fill-1); color: var(--text); }
 }
 .side-ico { width: 16px; display: grid; place-items: center; }
 .side-new { margin-bottom: 2px; }
@@ -286,21 +294,21 @@ body.sidebar-collapsed .side-row, body.sidebar-collapsed #side-tabs .tab { justi
   background: var(--bg); border: 1px solid var(--line-2); outline: 0;
   user-select: text;
 }
-#find-input:focus { border-color: rgba(143, 155, 255, 0.6); }
-#find-input.nomatch { border-color: rgba(255, 122, 122, 0.6); }
+#find-input:focus { border-color: color-mix(in srgb, var(--accent) 60%, transparent); }
+#find-input.nomatch { border-color: color-mix(in srgb, var(--danger) 60%, transparent); }
 #find-count { min-width: 64px; color: var(--text-2); font-variant-numeric: tabular-nums; padding: 0 6px; }
 
 /* ------------------------------------------------------------------ overlay layer */
 #layer { position: fixed; inset: 0; z-index: 50; }
 #scrim { position: absolute; inset: 0; }
-#layer.dim #scrim { background: rgba(5, 5, 8, 0.45); }
+#layer.dim #scrim { background: var(--scrim); }
 
 .pop {
   position: absolute;
-  background: #18181e;
+  background: var(--pop);
   border: 1px solid var(--line-2);
   border-radius: 12px;
-  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.5), 0 2px 8px rgba(0, 0, 0, 0.35);
+  box-shadow: var(--shadow);
   color: var(--text);
 }
 /* Click-opened popovers grow from their trigger. Keyboard-opened surfaces (palette, suggestions) appear instantly. */
@@ -380,6 +388,7 @@ body.sidebar-collapsed .side-row, body.sidebar-collapsed #side-tabs .tab { justi
   transition: transform 160ms var(--ease-out);
 }
 .switch.on { background: var(--mint); }
+[data-scheme="light"] .switch:not(.on) { background: var(--fill-3); }
 .switch.on::after { transform: translateX(16px); }
 
 /* downloads popover */
@@ -429,15 +438,17 @@ body.reduced #btn-downloads.pulse { animation: none; }
   .icon-btn:active:not(:disabled) { transform: none; }
 }
 
-/* ---------------------------------------------------------------- private window */
-body.private {
-  --bg: #100c18;
-  --raise-1: #1a1524;
-  --raise-2: #231c30;
-  --raise-3: #2c243b;
-  --accent: #b9a5ff;
-  --accent-ink: #1a1030;
-}
+/* ---------------------------------------------------------------- density */
+body.compact { --tabstrip-h: 34px; --toolbar-h: 38px; }
+body.compact .tab { height: 26px; }
+body.compact #omnibox { height: 28px; border-radius: 8px; }
+body.compact #toolbar .icon-btn { width: 28px; height: 28px; }
+body.compact #btn-newtab { width: 26px; height: 26px; }
+body.compact #side-tabs .tab, body.compact .side-row { height: 30px; }
+body.compact #btn-downloads .ring { inset: 0; }
+
+/* ---------------------------------------------------------------- private window
+   (its violet palette comes from the theme variables; this is just the badge) */
 .private-chip { display: none; }
 body.private .private-chip {
   display: inline-flex; align-items: center; gap: 6px; flex: none;

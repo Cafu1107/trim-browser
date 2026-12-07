@@ -1,11 +1,12 @@
 <!doctype html>
-<html lang="{{lang}}">
+<html lang="{{lang}}" data-scheme="{{scheme}}">
 <head>
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src * data:; style-src 'self' 'unsafe-inline'; script-src 'self'">
 <title>{{set.title}}</title>
 <link rel="stylesheet" href="/_shared/base.css">
 <link rel="stylesheet" href="settings.css">
+{{themeStyle}}
 <script src="/_shared/i18n.js"></script>
 </head>
 <body>
@@ -44,6 +45,18 @@
 
   <section>
     <h2>{{set.appearance}}</h2>
+    <div class="row col">
+      <div><b>{{set.theme}}</b><span>{{set.themeDesc}}</span></div>
+      <div class="themes" id="themes" role="radiogroup" aria-label="{{set.theme}}"></div>
+    </div>
+    <div class="row col">
+      <div><b>{{set.accent}}</b><span>{{set.accentDesc}}</span></div>
+      <div class="swatches" id="accents" role="radiogroup" aria-label="{{set.accent}}"></div>
+    </div>
+    <div class="row">
+      <div><b>{{set.density}}</b><span>{{set.densityDesc}}</span></div>
+      <div class="seg" data-key="density" role="radiogroup" aria-label="{{set.density}}"><button data-value="comfortable">{{set.comfortable}}</button><button data-value="compact">{{set.compact}}</button></div>
+    </div>
     <div class="row">
       <div><b>{{set.language}}</b><span>{{set.languageDesc}}</span></div>
       <select data-key="language" id="language" aria-label="{{set.language}}"></select>
@@ -60,9 +73,39 @@
       <div><b>{{set.palette}}</b><span>{{set.paletteDesc}}</span></div>
       <button class="switch" data-key="commandPalette" role="switch" aria-label="{{set.palette}}"></button>
     </div>
+  </section>
+
+  <section>
+    <h2>{{set.newtab}}</h2>
     <div class="row">
-      <div><b>{{set.newtab}}</b><span>{{set.newtabDesc}}</span></div>
-      <div class="seg" data-key="newtabStyle" role="radiogroup" aria-label="{{set.newtab}}"><button data-value="minimal">{{set.minimal}}</button><button data-value="rich">{{set.rich}}</button></div>
+      <div><b>{{set.newtabStyle}}</b><span>{{set.newtabDesc}}</span></div>
+      <div class="seg" data-key="newtabStyle" role="radiogroup" aria-label="{{set.newtabStyle}}"><button data-value="minimal">{{set.minimal}}</button><button data-value="rich">{{set.rich}}</button></div>
+    </div>
+    <div class="row col">
+      <div><b>{{set.newtabBg}}</b><span>{{set.newtabBgDesc}}</span></div>
+      <div class="bgs" id="bgs" role="radiogroup" aria-label="{{set.newtabBg}}"></div>
+      <div class="bg-acts">
+        <button class="btn" id="bg-pick">{{set.bgPick}}</button>
+        <button class="btn" id="bg-remove" hidden>{{set.bgRemove}}</button>
+        <input type="file" id="bg-file" accept="image/png,image/jpeg,image/webp,image/gif" hidden>
+        <span class="clear-msg" id="bg-msg" aria-live="polite"></span>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2>{{set.toolbar}}</h2>
+    <div class="row">
+      <div><b>{{set.showHome}}</b><span>{{set.showHomeDesc}}</span></div>
+      <button class="switch" data-key="showHome" role="switch" aria-label="{{set.showHome}}"></button>
+    </div>
+    <div class="row">
+      <div><b>{{set.showShield}}</b><span>{{set.showShieldDesc}}</span></div>
+      <button class="switch" data-key="showShield" role="switch" aria-label="{{set.showShield}}"></button>
+    </div>
+    <div class="row">
+      <div><b>{{set.alwaysShowDownloads}}</b><span>{{set.alwaysShowDownloadsDesc}}</span></div>
+      <button class="switch" data-key="alwaysShowDownloads" role="switch" aria-label="{{set.alwaysShowDownloads}}"></button>
     </div>
   </section>
 

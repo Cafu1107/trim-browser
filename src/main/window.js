@@ -40,7 +40,12 @@ class Window {
   get S() { return this.core.settings(); }
 
   // ------------------------------------------------------------ native window
-  _wcoHeight() { return this.S.tabLayout === 'vertical' ? 44 : 40; }
+  // Must match --tabstrip-h / --toolbar-h in ui.css: the title bar buttons sit in that row.
+  _wcoHeight() {
+    const compact = this.S.density === 'compact';
+    if (this.S.tabLayout === 'vertical') return compact ? 38 : 44;
+    return compact ? 34 : 40;
+  }
   _radius() { return this.S.floating && !this.htmlFullscreen ? 10 : 0; }
 
   _createNative(bounds) {
@@ -217,6 +222,7 @@ class Window {
       canReopen: this.tabs.closed.length > 0,
       blockedTotal: this.core.stores.stats.data.blockedTotal,
       private: this.private,
+      theme: this.core.theme(this),
     };
   }
 

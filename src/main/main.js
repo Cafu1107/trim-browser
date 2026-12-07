@@ -3,7 +3,7 @@
 // and trim:// pages. Everything about a single window lives in window.js.
 const path = require('path');
 const fs = require('fs');
-const { app, BaseWindow, session, protocol, ipcMain, Menu } = require('electron');
+const { app, BaseWindow, session, protocol, ipcMain, Menu, nativeTheme } = require('electron');
 
 if (process.env.TRIM_PROFILE) app.setPath('userData', path.resolve(process.env.TRIM_PROFILE));
 // Tests take window screenshots while other windows may cover them; keep painting occluded windows.
@@ -16,11 +16,10 @@ const { Downloads } = require('./downloads');
 const permissions = require('./permissions');
 const i18n = require('./i18n');
 const { Window } = require('./window');
+const themes = require('./themes');
 const { ENGINES, resolveInput, searchUrl, looksLikeUrl, isInternal } = require('./url');
 
 const PAGES = path.join(__dirname, '..', 'pages');
-const COLORS = { bg: '#0c0c0f', symbol: '#c8c8d2' };
-const PRIVATE_COLORS = { bg: '#100c18', symbol: '#d4cbe8' };
 
 protocol.registerSchemesAsPrivileged([
   { scheme: 'trim', privileges: { standard: true, secure: true, supportFetchAPI: true } },
@@ -50,7 +49,7 @@ const byFocus = (a, b) => b.lastFocus - a.lastFocus;
 function createProfile(isPrivate) {
   const partition = isPrivate ? `trim-private-${++privateSeq}` : 'persist:trim';
   const ses = session.fromPartition(partition);
-  ses.protocol.handle('trim', serveInternal);
+  ses.protocol.handle('trim', (req) => serveInternal(req, isPrivate));
   setSpellcheck(ses);
 
   const profile = { private: isPrivate, partition, session: ses };
@@ -172,8 +171,32 @@ function argvUrls(argv) {
 
 // ---------------------------------------------------------------- settings & modes
 
+function resolvedTheme(isPrivate) {
+  return themes.resolve(S(), nativeTheme.shouldUseDarkColors, isPrivate);
+}
+
 function colors(w) {
-  return w && w.private ? PRIVATE_COLORS : COLORS;
+  const t = resolvedTheme(!!(w && w.private));
+  return { bg: t.bg, symbol: t.text2 };
+}
+
+function theme(w) {
+  const t = resolvedTheme(!!(w && w.private));
+  return { id: t.id, scheme: t.scheme, vars: themes.cssVars(t) };
+}
+
+// Websites see the theme's light/dark through prefers-color-scheme, like in Chrome.
+function applyNativeTheme() {
+  const id = S().theme;
+  nativeTheme.themeSource = id === 'system' ? 'system' : themes.resolve(S(), true).scheme;
+}
+
+function broadcastTheme() {
+  for (const w of windows) {
+    w.applyColors();
+    const th = theme(w);
+    w.tabs.forEachInternal((wc) => wc.send('page:event', 'theme', th));
+  }
 }
 
 function publicSettings() {
@@ -193,7 +216,8 @@ function applySideEffects(key) {
   if (key === 'blockTrackers') {
     for (const p of [normalProfile, privateProfile]) if (p) p.blocker.setEnabled(S().blockTrackers);
   }
-  if (key === 'tabLayout') windows.forEach((w) => w.applyColors());
+  if (key === 'tabLayout' || key === 'density') windows.forEach((w) => w.applyColors());
+  if (key === 'theme' || key === 'accent') { applyNativeTheme(); broadcastTheme(); }
   if (key === 'floating') windows.forEach((w) => w.applyRadius());
   if (key === 'language') {
     i18n.setLanguage(S().language);
@@ -206,6 +230,7 @@ function setSetting(key, value) {
   const valid = modes.SCHEMA[key];
   if (!valid || !valid(value)) return false;
   if (key === 'searchEngine' && !ENGINES[value]) return false;
+  if (key === 'newtabBg' && value === 'image' && !S().newtabImage) return false;
   S()[key] = value;
   S().mode = modes.detectMode(S());
   stores.settings.save();
@@ -232,6 +257,7 @@ function info() {
     presets: modes.PRESETS,
     engines: Object.fromEntries(Object.entries(ENGINES).map(([k, v]) => [k, v.name])),
     languages: i18n.LANGUAGES,
+    looks: themes.catalog(),
     versions: { app: app.getVersion(), electron: process.versions.electron, chrome: process.versions.chrome },
   };
 }
@@ -264,6 +290,61 @@ function countSleep(n) {
   if (!n) return;
   stores.stats.data.sleptTotal += Number(n);
   stores.stats.save(5000);
+}
+
+// ---------------------------------------------------------------- new tab background image
+
+const newtabImagePath = () => path.join(app.getPath('userData'), 'newtab-bg');
+const IMAGE_MAGIC = [
+  ['image/png', [0x89, 0x50, 0x4e, 0x47]],
+  ['image/jpeg', [0xff, 0xd8, 0xff]],
+  ['image/gif', [0x47, 0x49, 0x46, 0x38]],
+  ['image/webp', [0x52, 0x49, 0x46, 0x46]], // RIFF....WEBP
+];
+
+// The type is taken from the file's bytes, never from what the page claims.
+function sniffImage(buf) {
+  for (const [type, sig] of IMAGE_MAGIC) {
+    if (!sig.every((b, i) => buf[i] === b)) continue;
+    if (type === 'image/webp' && buf.subarray(8, 12).toString('latin1') !== 'WEBP') continue;
+    return type;
+  }
+  return null;
+}
+
+async function setNewtabImage(arg) {
+  const data = arg && arg.data;
+  if (!data || !data.length) return { ok: false, error: 'type' };
+  if (data.length > 12 * 1024 * 1024) return { ok: false, error: 'size' };
+  const buf = Buffer.from(data);
+  const type = sniffImage(buf);
+  if (!type) return { ok: false, error: 'type' };
+  await fs.promises.writeFile(newtabImagePath(), buf);
+  S().newtabImage = { type, ver: Date.now() };
+  S().newtabBg = 'image';
+  stores.settings.save();
+  broadcastSettings();
+  return { ok: true, settings: publicSettings() };
+}
+
+async function removeNewtabImage() {
+  await fs.promises.rm(newtabImagePath(), { force: true });
+  S().newtabImage = null;
+  if (S().newtabBg === 'image') S().newtabBg = 'none';
+  stores.settings.save();
+  broadcastSettings();
+  return publicSettings();
+}
+
+async function serveNewtabImage() {
+  const img = S().newtabImage;
+  try {
+    if (!img) throw new Error('none');
+    const data = await fs.promises.readFile(newtabImagePath());
+    return new Response(data, { headers: { 'content-type': img.type, 'x-content-type-options': 'nosniff', 'cache-control': 'no-cache' } });
+  } catch {
+    return new Response('', { status: 404 });
+  }
 }
 
 async function clearData(what = {}) {
@@ -373,6 +454,8 @@ function pageInvoke({ w, tab }, cmd, arg) {
       return !!url;
     }
     case 'clear-data': return clearData(arg || {});
+    case 'newtab-image': return setNewtabImage(arg);
+    case 'newtab-image-remove': return removeNewtabImage();
     case 'replay-onboarding':
       S().onboarded = false;
       stores.settings.save();
@@ -423,20 +506,21 @@ const MIME = {
 
 // trim://<page>/<file> -> src/pages/<page>/<file>; trim://<page>/_shared/<file> -> src/pages/shared/<file>
 // (shared files are served under each page's own origin so 'self' CSP keeps working).
-async function serveInternal(req) {
+async function serveInternal(req, isPrivate) {
   const notFound = () => new Response('Not found', { status: 404, headers: { 'content-type': 'text/plain; charset=utf-8' } });
   let u;
   try { u = new URL(req.url); } catch { return notFound(); }
   let rel = decodeURIComponent(u.pathname || '/');
   if (rel === '/' || rel === '') rel = '/index.html';
   if (rel === '/_shared/i18n.js') return i18nScript();
+  if (u.hostname === 'newtab' && rel === '/_bg') return serveNewtabImage();
   const dir = rel.startsWith('/_shared/') ? 'shared' : u.hostname;
   if (rel.startsWith('/_shared/')) rel = rel.slice('/_shared'.length);
   const file = path.normalize(path.join(PAGES, dir, rel));
   if (!dir || !file.startsWith(PAGES + path.sep)) return notFound();
   try {
     let data = await fs.promises.readFile(file);
-    if (file.endsWith('.html')) data = translateHtml(data.toString('utf8'));
+    if (file.endsWith('.html')) data = translateHtml(data.toString('utf8'), isPrivate);
     return new Response(data, {
       headers: {
         'content-type': MIME[path.extname(file).toLowerCase()] || 'application/octet-stream',
@@ -452,8 +536,13 @@ async function serveInternal(req) {
 // Pages are translated before they are sent, so they never flash the wrong language:
 // {{key}} -> escaped text, {{lang}} -> language code. Their scripts get T() from /_shared/i18n.js.
 const escHtml = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-function translateHtml(html) {
-  return html.replace(/\{\{([\w.]+)\}\}/g, (_m, key) => (key === 'lang' ? i18n.language : escHtml(i18n.t(key))));
+function translateHtml(html, isPrivate) {
+  return html.replace(/\{\{([\w.]+)\}\}/g, (_m, key) => {
+    if (key === 'lang') return i18n.language;
+    if (key === 'scheme') return resolvedTheme(isPrivate).scheme;
+    if (key === 'themeStyle') return `<style id="trim-theme">:root{${themes.cssText(resolvedTheme(isPrivate))}}</style>`;
+    return escHtml(i18n.t(key));
+  });
 }
 
 const I18N_RUNTIME = path.join(__dirname, '..', 'ui', 'js', 'i18n.js');
@@ -488,6 +577,7 @@ const core = {
   get history() { return stores.historyIndex; },
   t: (key, vars) => i18n.t(key, vars),
   colors,
+  theme,
   publicSettings,
   openWindow,
   countSleep,
@@ -502,6 +592,8 @@ async function start() {
   stores = createStores(modes.DEFAULT_SETTINGS);
   S().mode = modes.detectMode(S());
   i18n.setLanguage(S().language);
+  applyNativeTheme();
+  nativeTheme.on('updated', () => { if (stores && S().theme === 'system') broadcastTheme(); });
   app.on('web-contents-created', hardenWebContents);
   setupIpc();
   normalProfile = createProfile(false);

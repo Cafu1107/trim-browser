@@ -5,9 +5,42 @@
   const $ = (s) => document.querySelector(s);
   const $$ = (s) => [...document.querySelectorAll(s)];
   let settings = null;
+  let looks = null;
+  const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const THEME_NAMES = { system: 'theme.system', dark: 'theme.dark', light: 'theme.light', ocean: 'theme.ocean', forest: 'theme.forest', ember: 'theme.ember', sand: 'theme.sand' };
+  const ACCENT_NAMES = { theme: 'theme.accentTheme', indigo: 'theme.indigo', sky: 'theme.sky', mint: 'theme.mint', violet: 'theme.violet', rose: 'theme.rose', amber: 'theme.amber' };
+  const BG_NAMES = { none: 'set.bgNone', aurora: 'set.bgAurora', dusk: 'set.bgDusk', mesh: 'set.bgMesh', image: 'set.bgImage' };
+  const isHex = (v) => /^#[0-9a-f]{6}$/i.test(v || '');
+
+  // Theme cards, accent swatches and background tiles are drawn from the main process catalog.
+  function renderLooks() {
+    const s = settings;
+    const th = looks.themes;
+    const tile = (t) => `<i style="--b:${t.bg};--r:${t.r3};--a:${t.accent}"></i>`;
+    $('#themes').innerHTML = Object.keys(THEME_NAMES).map((id) => {
+      const prev = id === 'system' ? tile(th.light) + tile(th.dark) : tile(th[id]);
+      return `<button class="theme-card" data-theme="${id}" role="radio" aria-checked="${s.theme === id}"><span class="tp">${prev}</span><span class="tn">${esc(T(THEME_NAMES[id]))}</span></button>`;
+    }).join('');
+
+    const custom = isHex(s.accent);
+    $('#accents').innerHTML = Object.keys(ACCENT_NAMES).map((id) => {
+      const name = esc(T(ACCENT_NAMES[id]));
+      const style = looks.accents[id] ? ` style="--c:${looks.accents[id]}"` : '';
+      return `<button class="sw${id === 'theme' ? ' sw-theme' : ''}" data-accent="${id}" role="radio" aria-checked="${s.accent === id}" title="${name}" aria-label="${name}"${style}>${id === 'theme' ? 'A' : ''}</button>`;
+    }).join('') + `<label class="sw sw-custom${custom ? ' on' : ''}" role="radio" aria-checked="${custom}" title="${esc(T('theme.custom'))}"${custom ? ` style="--c:${s.accent}"` : ''}>`
+      + `<input type="color" value="${custom ? s.accent : '#8f9bff'}" aria-label="${esc(T('theme.custom'))}"></label>`;
+
+    const hasImage = !!s.newtabImage;
+    $('#bgs').innerHTML = Object.keys(BG_NAMES).filter((id) => id !== 'image' || hasImage).map((id) => {
+      const style = id === 'image' ? ` style="--bg-image:url('trim://newtab/_bg?v=${Number(s.newtabImage.ver) || 0}')"` : '';
+      return `<button class="bg-card" data-bg="${id}" role="radio" aria-checked="${s.newtabBg === id}"><span class="bp${id === 'none' ? '' : ` fx-${id}`}"${style}></span><span class="tn">${esc(T(BG_NAMES[id]))}</span></button>`;
+    }).join('');
+    $('#bg-remove').hidden = !hasImage;
+  }
 
   function render() {
     const s = settings;
+    if (looks) renderLooks();
     document.body.classList.toggle('reduced', s.animations === 'reduced');
     for (const b of $$('.mode')) b.setAttribute('aria-checked', String(s.mode === b.dataset.mode));
     $('#mode-note').textContent = T(s.mode === 'custom' ? 'set.modeCustom' : 'set.modeNote');
@@ -46,6 +79,30 @@
 
   $('#replay').addEventListener('click', () => api.invoke('replay-onboarding'));
 
+  $('#themes').addEventListener('click', (e) => { const b = e.target.closest('[data-theme]'); if (b) set('theme', b.dataset.theme); });
+  $('#accents').addEventListener('click', (e) => { const b = e.target.closest('button[data-accent]'); if (b) set('accent', b.dataset.accent); });
+  $('#accents').addEventListener('change', (e) => { if (e.target.type === 'color') set('accent', e.target.value.toLowerCase()); });
+  $('#bgs').addEventListener('click', (e) => { const b = e.target.closest('[data-bg]'); if (b) set('newtabBg', b.dataset.bg); });
+
+  const bgMsg = (key) => { $('#bg-msg').textContent = key ? T(key) : ''; };
+  $('#bg-pick').addEventListener('click', () => $('#bg-file').click());
+  $('#bg-file').addEventListener('change', async (e) => {
+    const file = e.target.files && e.target.files[0];
+    e.target.value = '';
+    if (!file) return;
+    if (file.size > 12 * 1024 * 1024) { bgMsg('set.bgTooBig'); return; }
+    const data = new Uint8Array(await file.arrayBuffer());
+    const r = await api.invoke('newtab-image', { data });
+    if (!r || !r.ok) { bgMsg(r && r.error === 'size' ? 'set.bgTooBig' : 'set.bgBadType'); return; }
+    bgMsg('');
+    settings = r.settings;
+    render();
+  });
+  $('#bg-remove').addEventListener('click', async () => {
+    const s = await api.invoke('newtab-image-remove');
+    if (s) { settings = s; render(); }
+  });
+
   async function memory() {
     const m = await api.invoke('metrics');
     $('#mem').innerHTML = T.html('set.memory', { mb: `<b>${m.mb.toLocaleString(T.lang)} MB</b>`, tabs: m.tabs, sleeping: m.sleeping });
@@ -54,6 +111,7 @@
 
   api.invoke('settings').then(({ settings: s, info }) => {
     settings = s;
+    looks = info.looks;
     const opt = (v, label) => `<option value="${v}">${String(label).replace(/[<>&"]/g, '')}</option>`;
     $('#engine').innerHTML = Object.entries(info.engines).map(([k, v]) => opt(k, v)).join('');
     $('#language').innerHTML = opt('auto', T('set.languageAuto')) + Object.entries(info.languages).map(([k, v]) => opt(k, v)).join('');

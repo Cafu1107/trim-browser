@@ -6,7 +6,7 @@
   const els = {
     tabs: $('#tabs'), sideTabs: $('#side-tabs'),
     address: $('#address'), omnibox: $('#omnibox'), omniIcon: $('#omni-icon'),
-    back: $('#btn-back'), forward: $('#btn-forward'), reload: $('#btn-reload'),
+    back: $('#btn-back'), forward: $('#btn-forward'), reload: $('#btn-reload'), home: $('#btn-home'),
     zoom: $('#zoom-chip'), shield: $('#btn-shield'), shieldIco: $('.shield-ico'), shieldCount: $('#shield-count'),
     dl: $('#btn-downloads'), dlRing: $('#btn-downloads .ring circle'), menuBtn: $('#btn-menu'), privateChip: $('#private-chip'),
     layer: $('#layer'), scrim: $('#scrim'), hole: $('#hole'), holeInner: $('#hole-inner'),
@@ -134,6 +134,7 @@
     body.classList.toggle('reduced', st.animations === 'reduced');
     body.classList.toggle('floating', !!st.floating);
     body.classList.toggle('sidebar-collapsed', !!st.sidebarCollapsed);
+    body.classList.toggle('compact', st.density === 'compact');
     body.dataset.mode = st.mode;
     if (lastLayout !== st.tabLayout) {
       lastLayout = st.tabLayout;
@@ -143,6 +144,19 @@
     }
     $('#btn-sidebar').title = st.sidebarCollapsed ? T('ui.sidebarExpand') : T('ui.sidebarCollapse');
     requestAnimationFrame(sendInsets);
+  }
+
+  // Theme colors come from the main process as CSS variables.
+  let themeKey = '';
+  function applyTheme(th) {
+    if (!th) return;
+    const key = JSON.stringify(th);
+    if (key === themeKey) return;
+    themeKey = key;
+    const st = document.documentElement.style;
+    for (const [k, v] of Object.entries(th.vars)) st.setProperty(k, v);
+    st.colorScheme = th.scheme;
+    document.documentElement.dataset.scheme = th.scheme;
   }
 
   // ------------------------------------------------------------ tabs
@@ -343,8 +357,9 @@
     els.zoom.hidden = t.zoom === 100;
     els.zoom.textContent = `${t.zoom}%`;
 
+    els.home.hidden = !S.settings.showHome;
     const on = S.settings.blockTrackers;
-    els.shield.hidden = t.url.startsWith('trim://');
+    els.shield.hidden = t.url.startsWith('trim://') || !S.settings.showShield;
     els.shield.classList.toggle('off', !on);
     els.shield.classList.toggle('active', on && t.blocked > 0);
     els.shieldCount.textContent = on && t.blocked ? (t.blocked > 99 ? '99+' : String(t.blocked)) : '';
@@ -361,6 +376,7 @@
     else gz.cmd(e.shiftKey ? 'hard-reload' : 'reload');
   });
   els.zoom.addEventListener('click', () => gz.cmd('zoom-reset'));
+  els.home.addEventListener('click', () => gz.cmd('home'));
   els.shield.addEventListener('click', () => openShield());
   els.menuBtn.addEventListener('click', () => openMenu());
   els.dl.addEventListener('click', () => openDownloads());
@@ -662,7 +678,7 @@
 
   function renderDownloadsButton() {
     const list = S.downloads;
-    els.dl.hidden = list.length === 0;
+    els.dl.hidden = list.length === 0 && !S.settings.alwaysShowDownloads;
     const running = list.filter((d) => d.state === 'progressing');
     els.dl.classList.toggle('busy', running.length > 0);
     if (running.length) {
@@ -814,6 +830,7 @@
     const prevUrl = S && active() && active().url;
     S = s;
     const activeChanged = prevActive !== s.activeId;
+    applyTheme(s.theme);
     applySettings(s.settings);
     body.classList.toggle('html-fullscreen', !!s.fullscreen);
     body.classList.toggle('private', !!s.private);

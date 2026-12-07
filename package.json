@@ -8,7 +8,7 @@
   "author": "Cafu1107",
   "scripts": {
     "start": "electron .",
-    "test": "node test/i18n.js && node test/run.js onboarding && node test/run.js smoke && node test/run.js restore && node test/run.js security && node test/run.js hittest && node test/run.js extras && node test/run.js windows && node test/run.js language",
+    "test": "node test/i18n.js && node test/run.js onboarding && node test/run.js smoke && node test/run.js restore && node test/run.js security && node test/run.js hittest && node test/run.js extras && node test/run.js windows && node test/run.js language && node test/run.js themes",
     "test:one": "node test/run.js"
   },
   "devDependencies": {

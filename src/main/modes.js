@@ -2,6 +2,7 @@
 // Experience modes are just presets of individual settings. Any setting can be changed later;
 // when the settings stop matching a preset the mode becomes "custom".
 const os = require('os');
+const themes = require('./themes');
 
 const PRESETS = {
   optimize: {
@@ -33,6 +34,14 @@ const DEFAULT_SETTINGS = {
   restoreSession: true,
   sidebarCollapsed: false,
   language: 'auto',
+  theme: 'dark',
+  accent: 'theme',
+  density: 'comfortable',
+  newtabBg: 'none',
+  newtabImage: null, // { type, ver } once the user picks an image; not settable through 'set'
+  showHome: false,
+  showShield: true,
+  alwaysShowDownloads: false,
   windowBounds: null,
 };
 
@@ -52,6 +61,13 @@ const SCHEMA = {
   restoreSession: bool,
   sidebarCollapsed: bool,
   language: oneOf('auto', 'tr', 'en', 'de', 'es'),
+  theme: oneOf(...themes.THEME_IDS),
+  accent: themes.validAccent,
+  density: oneOf('comfortable', 'compact'),
+  newtabBg: oneOf('none', 'aurora', 'dusk', 'mesh', 'image'),
+  showHome: bool,
+  showShield: bool,
+  alwaysShowDownloads: bool,
 };
 
 function detectMode(settings) {

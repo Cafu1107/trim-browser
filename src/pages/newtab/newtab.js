@@ -17,6 +17,9 @@
   function applySettings(s, engines) {
     document.body.classList.toggle('rich', s.newtabStyle === 'rich');
     document.body.classList.toggle('reduced', s.animations === 'reduced');
+    const bg = s.newtabBg === 'image' && !s.newtabImage ? 'none' : s.newtabBg;
+    for (const id of ['aurora', 'dusk', 'mesh', 'image']) document.body.classList.toggle(`fx-${id}`, bg === id);
+    if (bg === 'image') document.body.style.setProperty('--bg-image', `url("/_bg?v=${Number(s.newtabImage.ver) || 0}")`);
     if (engines) $('#q').placeholder = T('nt.searchWith', { engine: engines[s.searchEngine] || 'Google' });
   }
 
