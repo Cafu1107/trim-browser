@@ -320,6 +320,8 @@
   "set.clearPick": "Pick what to clear first.",
   "set.clearConfirm": "Sure? Click again",
   "set.cleared": "Cleared.",
+  "set.clearOnExit": "Clear when closing",
+  "set.clearOnExitDesc": "What you pick is deleted when you close Trim. If the browser shuts down unexpectedly, it's deleted the next time it opens.",
   "set.search": "Search and startup",
   "set.engine": "Search engine",
   "set.engineDesc": "Searches you type in the address bar open here.",

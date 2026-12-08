@@ -47,6 +47,7 @@
     for (const el of $$('[data-key]')) {
       const v = s[el.dataset.key];
       if (el.classList.contains('switch')) el.setAttribute('aria-checked', String(!!v));
+      else if (el.type === 'checkbox') el.checked = !!v;
       else if (el.classList.contains('seg')) for (const b of el.children) b.setAttribute('aria-checked', String(b.dataset.value === v));
       else if (el.tagName === 'SELECT') el.value = String(v);
     }
@@ -57,6 +58,7 @@
   for (const b of $$('.mode')) b.addEventListener('click', () => api.invoke('apply-mode', b.dataset.mode).then((s) => { if (s) { settings = s; render(); } }));
   for (const el of $$('.switch[data-key]')) el.addEventListener('click', () => set(el.dataset.key, el.getAttribute('aria-checked') !== 'true'));
   for (const el of $$('.seg[data-key]')) el.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) set(el.dataset.key, b.dataset.value); });
+  for (const el of $$('input[type=checkbox][data-key]')) el.addEventListener('change', () => set(el.dataset.key, el.checked));
   for (const el of $$('select[data-key]')) el.addEventListener('change', () => set(el.dataset.key, el.dataset.type === 'number' ? Number(el.value) : el.value));
 
   // Two-step confirm instead of a blocking dialog.

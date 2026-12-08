@@ -320,6 +320,8 @@
   "set.clearPick": "Wähle zuerst aus, was gelöscht werden soll.",
   "set.clearConfirm": "Sicher? Nochmal klicken",
   "set.cleared": "Gelöscht.",
+  "set.clearOnExit": "Beim Schließen löschen",
+  "set.clearOnExitDesc": "Was du auswählst, wird beim Schließen von Trim gelöscht. Wird der Browser unerwartet beendet, geschieht das beim nächsten Start.",
   "set.search": "Suche und Start",
   "set.engine": "Suchmaschine",
   "set.engineDesc": "Suchen aus der Adressleiste werden hier geöffnet.",

@@ -247,6 +247,7 @@ function applySideEffects(key) {
     for (const p of [normalProfile, privateProfile]) if (p) p.shield.sync();
   }
   if (key === 'tabLayout' || key === 'density') windows.forEach((w) => w.applyColors());
+  if (key.endsWith('OnExit')) markPendingClear();
   if (key === 'theme' || key === 'accent') { applyNativeTheme(); broadcastTheme(); }
   if (key === 'floating') windows.forEach((w) => w.applyRadius());
   if (key === 'language') {
@@ -427,6 +428,27 @@ async function clearData(what = {}) {
   if (what.cache) await normalProfile.session.clearCache();
   if (what.cookies) await normalProfile.session.clearStorageData();
   windows.forEach((w) => w.changed());
+  return true;
+}
+
+// "Clear on exit" runs while the app quits. If a run ends without getting that far (crash,
+// power cut), pendingClear is still set and the next start clears before opening windows.
+const anyClearOnExit = () => S().clearHistoryOnExit || S().clearCacheOnExit || S().clearCookiesOnExit;
+
+function markPendingClear() {
+  stores.stats.data.pendingClear = anyClearOnExit();
+  stores.stats.save();
+  stores.stats.flush();
+}
+
+async function clearOnExit() {
+  if (!anyClearOnExit()) return false;
+  const what = { history: S().clearHistoryOnExit, cache: S().clearCacheOnExit, cookies: S().clearCookiesOnExit };
+  // Never let a stuck clear keep the app from quitting.
+  await Promise.race([clearData(what), new Promise((r) => setTimeout(r, 5000))]).catch(() => {});
+  stores.stats.data.pendingClear = false;
+  stores.stats.save();
+  stores.flushAll();
   return true;
 }
 
@@ -739,6 +761,8 @@ async function start() {
   app.on('web-contents-created', hardenWebContents);
   setupIpc();
   normalProfile = createProfile(false);
+  if (stores.stats.data.pendingClear) await clearOnExit();
+  markPendingClear();
   restoreSession(argvUrls(process.argv));
   // Filter lists: cached engine now, fresh lists in the background when a week old.
   adblock.onChange((st) => { for (const w of windows) w.tabs.forEachInternal((wc) => wc.send('page:event', 'adblock', st)); });
@@ -765,7 +789,8 @@ if (!app.requestSingleInstanceLock()) {
   });
   app.whenReady().then(start);
   app.on('window-all-closed', () => app.quit());
-  app.on('before-quit', () => {
+  let exitClear = 'idle'; // idle | running | done
+  app.on('before-quit', (e) => {
     if (!stores) return;
     if (!quitting) {
       saveSession();
@@ -774,6 +799,13 @@ if (!app.requestSingleInstanceLock()) {
       quitting = true;
     }
     stores.flushAll();
+    // Clearing is async: hold the quit, clear, then quit for real.
+    if (exitClear !== 'done' && anyClearOnExit()) {
+      e.preventDefault();
+      if (exitClear === 'running') return;
+      exitClear = 'running';
+      clearOnExit().finally(() => { exitClear = 'done'; app.quit(); });
+    }
   });
 }
 
@@ -782,6 +814,7 @@ module.exports = {
   run,
   setSetting,
   openWindow,
+  clearOnExit,
   get windows() { return windows; },
   get current() { return current(); },
   get win() { const w = current(); return w && w.win; },

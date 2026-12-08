@@ -1,0 +1,5 @@
+{
+  "settings": { "onboarded": true, "httpsOnly": false, "clearHistoryOnExit": true, "clearCookiesOnExit": true },
+  "stats": { "blockedTotal": 0, "sleptTotal": 0, "pendingClear": true },
+  "history": { "entries": [{ "url": "https://eski.example/", "title": "Eski ziyaret", "favicon": null, "visits": 3, "last": 1700000000000 }] }
+}

@@ -320,6 +320,8 @@
   "set.clearPick": "Primero elige qué quieres borrar.",
   "set.clearConfirm": "¿Seguro? Haz clic otra vez",
   "set.cleared": "Borrado.",
+  "set.clearOnExit": "Borrar al cerrar",
+  "set.clearOnExitDesc": "Lo que elijas se borra al cerrar Trim. Si el navegador se cierra de forma inesperada, se borra la próxima vez que se abra.",
   "set.search": "Búsqueda e inicio",
   "set.engine": "Buscador",
   "set.engineDesc": "Las búsquedas de la barra de direcciones se abren aquí.",

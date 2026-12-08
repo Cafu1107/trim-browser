@@ -320,6 +320,8 @@
   "set.clearPick": "Önce neyi temizleyeceğini seç.",
   "set.clearConfirm": "Emin misin? Tekrar tıkla",
   "set.cleared": "Temizlendi.",
+  "set.clearOnExit": "Kapanırken temizle",
+  "set.clearOnExitDesc": "Trim'i kapattığında seçtiklerin silinir. Tarayıcı beklenmedik biçimde kapanırsa bir sonraki açılışta silinir.",
   "set.search": "Arama ve başlangıç",
   "set.engine": "Arama motoru",
   "set.engineDesc": "Adres çubuğuna yazdığın aramalar burada açılır.",

@@ -141,6 +141,14 @@
         <span class="clear-msg" id="clear-msg" aria-live="polite"></span>
       </div>
     </div>
+    <div class="row col" id="clear-exit">
+      <div><b>{{set.clearOnExit}}</b><span>{{set.clearOnExitDesc}}</span></div>
+      <div class="clear">
+        <label><input type="checkbox" data-key="clearHistoryOnExit"> {{set.clearHistory}}</label>
+        <label><input type="checkbox" data-key="clearCacheOnExit"> {{set.clearCache}}</label>
+        <label><input type="checkbox" data-key="clearCookiesOnExit"> {{set.clearCookies}}</label>
+      </div>
+    </div>
   </section>
 
   <section>
