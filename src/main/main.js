@@ -66,6 +66,7 @@ function createProfile(isPrivate) {
   profile.sites.onChange(() => windowsOf(profile).forEach((w) => w.changed()));
   profile.shield = new Shield(ses, {
     enabled: () => S().blockTrackers,
+    httpsOnly: () => S().httpsOnly,
     sites: profile.sites,
     onBlocked: (wcId) => {
       for (const w of windowsOf(profile)) {
@@ -521,6 +522,12 @@ function pageInvoke({ w, tab }, cmd, arg) {
       return !!url;
     }
     case 'clear-data': return clearData(arg || {});
+    case 'https-continue': {
+      // Only the HTTPS warning page (trim://error) may let a site through over HTTP.
+      if (!tab.url.startsWith('trim://error') || !w.profile.shield.allowHttp(String(arg || ''))) return false;
+      w.tabs.navigate(tab, String(arg));
+      return true;
+    }
     case 'history-list': {
       const a = arg || {};
       return { ...stores.historyIndex.list({ q: String(a.q || '').slice(0, 200), before: Number.isFinite(a.before) ? a.before : Infinity, limit: 150 }), private: w.private };

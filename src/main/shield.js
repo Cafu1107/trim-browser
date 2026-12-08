@@ -1,7 +1,7 @@
 'use strict';
 // One request pipeline per profile session. Electron keeps a single listener per webRequest
-// event, so everything that looks at requests (ad blocking now, HTTPS-only next) runs here
-// instead of registering listeners of its own.
+// event, so everything that looks at requests (ad blocking, HTTPS-only) runs here instead of
+// registering listeners of its own.
 const { ipcMain } = require('electron');
 const { Request } = require('@ghostery/adblocker');
 const adblock = require('./adblock');
@@ -16,16 +16,28 @@ const bySession = new Map(); // session -> Shield
 
 const get = (fn) => { try { return fn() || ''; } catch { return ''; } }; // frames may be gone
 
+// HTTPS-only skips addresses that can't have a public certificate: single-label intranet
+// names, localhost, local-network suffixes and IP literals.
+const LOCAL_SUFFIX = /\.(localhost|local|lan|internal|intranet|home\.arpa)$/;
+function httpsExempt(host) {
+  return !host.includes('.') || LOCAL_SUFFIX.test(host) || host.startsWith('[') || /^\d+\.\d+\.\d+\.\d+$/.test(host);
+}
+const UPGRADE_TTL = 30_000; // how long a failure can still be tied to our upgrade
+
 class Shield {
-  // enabled: () => boolean (the global setting); sites: Sites; onBlocked(webContentsId)
-  constructor(session, { enabled, sites, onBlocked }) {
+  // enabled / httpsOnly: () => boolean (the settings); sites: Sites; onBlocked(webContentsId)
+  constructor(session, { enabled, httpsOnly, sites, onBlocked }) {
     this.session = session;
     this.enabled = enabled;
+    this.httpsOnly = httpsOnly;
     this.sites = sites;
     this.onBlocked = onBlocked;
     this.preloadId = null;
+    this.httpAllowed = new Set(); // hosts the user chose to open over HTTP (until the app quits)
+    this.upgrades = new Map(); // webContentsId -> { host, http, at, back } for the last upgrade
     bySession.set(session, this);
     session.webRequest.onBeforeRequest({ urls: WEB_URLS }, (d, cb) => cb(this._request(d)));
+    session.webRequest.onBeforeRedirect({ urls: WEB_URLS, types: ['mainFrame'] }, (d) => this._redirect(d));
     session.webRequest.onHeadersReceived({ urls: WEB_URLS, types: ['mainFrame', 'subFrame'] }, (d, cb) => cb(this._headers(d)));
     setupIpc();
     this.sync();
@@ -44,6 +56,7 @@ class Shield {
 
   dispose() {
     this.session.webRequest.onBeforeRequest(null);
+    this.session.webRequest.onBeforeRedirect(null);
     this.session.webRequest.onHeadersReceived(null);
     if (this.preloadId) { try { this.session.unregisterPreloadScript(this.preloadId); } catch { /* gone */ } }
     this.preloadId = null;
@@ -65,7 +78,7 @@ class Shield {
   }
 
   _request(d) {
-    if (d.resourceType === 'mainFrame') return {};
+    if (d.resourceType === 'mainFrame') return this._upgrade(d);
     const { top, source } = this._context(d);
     if (!this.activeFor(top)) return {};
     const engine = adblock.engine;
@@ -84,9 +97,56 @@ class Shield {
     return {};
   }
 
+  // ---------------------------------------------------------------- HTTPS-only
+
+  // http:// page loads go to https:// first. If the HTTPS version sends the tab straight back
+  // to HTTP, the site has no working HTTPS: cancel, and the tab shows the warning page.
+  _upgrade(d) {
+    if (!this.httpsOnly() || !d.webContentsId || !/^http:/i.test(d.url)) return {};
+    let u;
+    try { u = new URL(d.url); } catch { return {}; }
+    const host = u.hostname;
+    if (httpsExempt(host) || this.httpAllowed.has(host)) return {};
+    const last = this.upgrades.get(d.webContentsId);
+    if (last && last.back && last.host === host && Date.now() - last.at < UPGRADE_TTL) {
+      last.failed = true;
+      return { cancel: true };
+    }
+    u.protocol = 'https:';
+    this.upgrades.set(d.webContentsId, { host, http: d.url, at: Date.now(), back: false });
+    return { redirectURL: u.toString() };
+  }
+
+  _redirect(d) {
+    const last = this.upgrades.get(d.webContentsId);
+    if (!last || !/^http:/i.test(d.redirectURL || '')) return;
+    if (hostOf(d.url) === last.host && hostOf(d.redirectURL) === last.host) last.back = true;
+  }
+
+  // The tab's page failed to load: was it our upgrade? -> the http:// address to offer.
+  // Name-resolution and offline errors are not about HTTPS, so they keep the normal error page.
+  failedUpgrade(webContentsId, url, code) {
+    const last = this.upgrades.get(webContentsId);
+    if (!last || Date.now() - last.at > UPGRADE_TTL || hostOf(url) !== last.host) return null;
+    if (!last.failed && [-105, -137, -106, -21].includes(code)) return null;
+    this.upgrades.delete(webContentsId);
+    return last.http;
+  }
+
+  // "Continue to the site" on the warning page.
+  allowHttp(url) {
+    let u;
+    try { u = new URL(url); } catch { return false; }
+    if (u.protocol !== 'http:') return false;
+    this.httpAllowed.add(u.hostname);
+    return true;
+  }
+
   // $csp filters: add a second policy. The site's own policy stays as it was, and browsers
   // enforce both, so this can only make a page stricter.
   _headers(d) {
+    // A real (non-redirect) HTTPS answer: the upgrade worked, later errors are ordinary ones.
+    if (d.resourceType === 'mainFrame' && (d.statusCode < 300 || d.statusCode >= 400)) this.upgrades.delete(d.webContentsId);
     const engine = adblock.engine;
     if (!engine) return {};
     const { top, source } = this._context(d);
@@ -154,4 +214,4 @@ function setupIpc() {
 // The engine changed (loaded, updated): every session follows.
 adblock.onChange(() => { for (const s of bySession.values()) s.sync(); });
 
-module.exports = { Shield };
+module.exports = { Shield, httpsExempt };

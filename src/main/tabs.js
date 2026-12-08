@@ -182,7 +182,9 @@ class TabManager {
     wc.on('did-fail-load', (_e, code, desc, url, isMainFrame) => {
       // -3 = aborted (user navigated away, download started). Never loop on our own pages.
       if (!isMainFrame || code === -3 || isInternal(url)) return;
-      wc.loadURL(errorPageUrl(url, code, desc)).catch(() => {});
+      // HTTPS-only upgraded this load and it failed: offer the http:// address instead.
+      const insecure = host.httpsFailed(wc.id, url, code);
+      wc.loadURL(insecure ? errorPageUrl(insecure, 'https', desc) : errorPageUrl(url, code, desc)).catch(() => {});
     });
 
     wc.on('render-process-gone', (_e, details) => {

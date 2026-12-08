@@ -1,1 +1,1 @@
-{ "settings": { "onboarded": true } }
+{ "settings": { "onboarded": true, "httpsOnly": false } }

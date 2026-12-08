@@ -41,14 +41,18 @@ module.exports = async (api) => {
   const ctx = { api, wait, waitFor, ui, page, shot, log, key, run: api.run };
 
   const name = process.env.TRIM_SCENARIO || 'smoke';
+  let result = 'FAIL';
   try {
     await waitFor(() => api.win && api.win.isVisible(), 'window visible');
     await wait(400);
     await require(path.join(__dirname, 'scenarios', `${name}.js`))(ctx);
     log('PASS', name);
+    result = 'PASS';
   } catch (err) {
     console.error('[test] FAIL', name, err && err.stack || err);
     process.exitCode = 1;
   }
+  // Electron exits with 0 after app.quit() whatever happened, so run.js reads this file.
+  fs.writeFileSync(path.join(process.env.TRIM_PROFILE, 'test-result.txt'), result);
   setTimeout(() => app.quit(), 200);
 };

@@ -22,7 +22,9 @@ const child = spawn(electron, [root], {
   env: { ...process.env, TRIM_TEST: '1', TRIM_PROFILE: profile, TRIM_SCENARIO: scenario, TRIM_SHOTS: shots, TRIM_ADBLOCK_CACHE: adblockCache },
 });
 child.on('exit', (code) => {
+  let result = '';
+  try { result = fs.readFileSync(path.join(profile, 'test-result.txt'), 'utf8'); } catch { /* crashed before the end */ }
   if (!process.argv.includes('--keep')) fs.rmSync(profile, { recursive: true, force: true });
   else console.log('profile kept at', profile);
-  process.exit(code ?? 1);
+  process.exit(code === 0 && result === 'PASS' ? 0 : 1);
 });

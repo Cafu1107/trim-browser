@@ -35,7 +35,13 @@
   let text = 'err.couldNotOpen';
   let tips = [];
   const n = Number(code);
-  if (code === 'crash') {
+  const https = code === 'https' && /^http:/i.test(url);
+  if (https) {
+    title = 'err.httpsTitle';
+    text = 'err.httpsText';
+    tips = ['err.httpsTip1', 'err.httpsTip2'];
+    document.title = T('err.httpsDoc');
+  } else if (code === 'crash') {
     title = 'err.crashTitle';
     text = 'err.crashText';
     tips = ['err.crashTip1', 'err.crashTip2'];
@@ -51,7 +57,19 @@
   $('#title').textContent = T(title);
   $('#desc').innerHTML = T.html(text, { host: H });
   $('#tips').innerHTML = tips.map((k) => `<li>${T.html(k)}</li>`).join('');
-  $('#code').textContent = code === 'crash' ? T('err.crashReason', { reason: desc }) : `${desc || T('err.error')} (${code})`;
+  $('#code').textContent = code === 'crash' ? T('err.crashReason', { reason: desc }) : https ? (desc || T('err.error')) : `${desc || T('err.error')} (${code})`;
+  if (https) {
+    // The safe choice is the main button; going on over HTTP is the second one.
+    $('#retry').textContent = T('err.httpsBack');
+    if (history.length > 1) $('#retry').addEventListener('click', () => history.back());
+    else $('#retry').hidden = true;
+    $('#continue').hidden = false;
+    $('#continue').addEventListener('click', () => window.trim.invoke('https-continue', url));
+    $('.ico').classList.add('warn');
+    // open padlock
+    $('.ico').innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="4.5" y="10.5" width="15" height="10" rx="2.2"/><path d="M8 10.5V7.4a4 4 0 0 1 7.6-1.7"/><path d="M12 14.2v2.6"/></svg>';
+    return;
+  }
   $('#retry').textContent = T(code === 'crash' ? 'err.reload' : 'err.retry');
   if (/^(https?|file):/i.test(url)) $('#retry').addEventListener('click', () => location.replace(url));
   else $('#retry').hidden = true;
