@@ -63,7 +63,12 @@ function createProfile(isPrivate) {
 
   const profile = { private: isPrivate, partition, session: ses };
   profile.sites = isPrivate ? new Sites(null, normalProfile.sites) : new Sites(stores.sites);
-  profile.sites.onChange(() => windowsOf(profile).forEach((w) => w.changed()));
+  profile.sites.onChange(() => {
+    for (const w of windowsOf(profile)) {
+      w.changed();
+      w.tabs.forEachInternal((wc) => wc.send('page:event', 'sites', null));
+    }
+  });
   profile.shield = new Shield(ses, {
     enabled: () => S().blockTrackers,
     httpsOnly: () => S().httpsOnly,
@@ -81,7 +86,11 @@ function createProfile(isPrivate) {
     changed: () => windowsOf(profile).forEach((w) => w.changed()),
     started: (d) => { const w = focusedOf(profile); if (w) w.send('download-started', d); },
   });
-  profile.permissions = permissions.install(ses, () => { const w = focusedOf(profile); return w && w.win; }, i18n.t);
+  profile.permissions = permissions.install(ses, {
+    getWindow: () => { const w = focusedOf(profile); return w && w.win; },
+    t: i18n.t,
+    sites: profile.sites,
+  });
   return profile;
 }
 
@@ -522,6 +531,15 @@ function pageInvoke({ w, tab }, cmd, arg) {
       return !!url;
     }
     case 'clear-data': return clearData(arg || {});
+    case 'sites': return w.profile.sites.list();
+    case 'site-set': {
+      const a = arg || {};
+      const site = String(a.site || '');
+      if (a.name === 'shield') w.profile.sites.setShield(site, a.value === 'on');
+      else w.profile.sites.setPermission(site, String(a.name || ''), a.value === 'allow' || a.value === 'block' ? a.value : null);
+      return w.profile.sites.list();
+    }
+    case 'site-reset': w.profile.sites.reset(String(arg || '')); return w.profile.sites.list();
     case 'https-continue': {
       // Only the HTTPS warning page (trim://error) may let a site through over HTTP.
       if (!tab.url.startsWith('trim://error') || !w.profile.shield.allowHttp(String(arg || ''))) return false;

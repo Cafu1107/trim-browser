@@ -1,7 +1,12 @@
 'use strict';
-// Per-site choices (ad blocking turned off for a site, ...). The normal profile keeps them in
-// sites.json. A private profile starts from the normal profile's choices and keeps its own
-// changes in memory, so a private window never writes the sites it visited to disk.
+// Per-site choices: ad blocking turned off for a site, and remembered permission decisions
+// (camera, location, ...). The normal profile keeps them in sites.json. A private profile starts
+// from the normal profile's ad-block choices only and keeps everything else in memory, so a
+// private window never writes the sites it visited to disk.
+
+// Permission names as stored and shown in settings.
+const PERM_NAMES = ['camera', 'microphone', 'geolocation', 'notifications', 'clipboard', 'midi', 'idle', 'windows', 'storage', 'external'];
+const DECISIONS = ['allow', 'block'];
 
 // "https://www.Example.com:8080/x" -> "example.com"; non-web URLs -> ''.
 function siteOf(url) {
@@ -12,11 +17,22 @@ function siteOf(url) {
   } catch { return ''; }
 }
 
+const validSite = (s) => typeof s === 'string' && s.length > 0 && s.length <= 253 && /^[a-z0-9.\-[\]:_]+$/.test(s);
+
 class Sites {
   constructor(store, base = null) {
     this.store = store; // JsonStore, or null for an in-memory (private) profile
     const src = store ? store.data : base ? { shieldOff: [...base.shieldOff] } : {};
-    this.shieldOff = new Set(Array.isArray(src.shieldOff) ? src.shieldOff.filter((h) => typeof h === 'string') : []);
+    this.shieldOff = new Set(Array.isArray(src.shieldOff) ? src.shieldOff.filter(validSite) : []);
+    this.perms = new Map(); // site -> { camera: 'allow', ... }
+    if (src.perms && typeof src.perms === 'object') {
+      for (const [site, p] of Object.entries(src.perms)) {
+        if (!validSite(site) || !p || typeof p !== 'object') continue;
+        const clean = {};
+        for (const n of PERM_NAMES) if (DECISIONS.includes(p[n])) clean[n] = p[n];
+        if (Object.keys(clean).length) this.perms.set(site, clean);
+      }
+    }
     this.listeners = new Set();
   }
 
@@ -25,20 +41,57 @@ class Sites {
   _changed() {
     if (this.store) {
       this.store.data.shieldOff = [...this.shieldOff];
+      this.store.data.perms = Object.fromEntries(this.perms);
       this.store.save();
     }
     for (const fn of this.listeners) fn();
   }
 
+  // ---------------------------------------------------------------- ad blocking
+
   shieldOn(site) { return !site || !this.shieldOff.has(site); }
 
   setShield(site, on) {
-    if (!site || this.shieldOn(site) === !!on) return false;
+    if (!validSite(site) || this.shieldOn(site) === !!on) return false;
     if (on) this.shieldOff.delete(site);
     else this.shieldOff.add(site);
     this._changed();
     return true;
   }
+
+  // ---------------------------------------------------------------- permissions
+
+  // -> 'allow' | 'block' | undefined (ask)
+  permission(site, name) {
+    const p = site && this.perms.get(site);
+    return p ? p[name] : undefined;
+  }
+
+  // value 'allow' | 'block' | null (ask again)
+  setPermission(site, name, value) {
+    if (!validSite(site) || !PERM_NAMES.includes(name)) return false;
+    if (value !== null && !DECISIONS.includes(value)) return false;
+    const p = { ...(this.perms.get(site) || {}) };
+    if (value === null) delete p[name];
+    else p[name] = value;
+    if (Object.keys(p).length) this.perms.set(site, p);
+    else this.perms.delete(site);
+    this._changed();
+    return true;
+  }
+
+  // Forget everything about a site (permissions and the ad-block choice).
+  reset(site) {
+    const had = this.perms.delete(site) | this.shieldOff.delete(site);
+    if (had) this._changed();
+    return !!had;
+  }
+
+  // For the settings page: every site with a choice, alphabetical.
+  list() {
+    const sites = new Set([...this.perms.keys(), ...this.shieldOff]);
+    return [...sites].sort().map((site) => ({ site, perms: { ...(this.perms.get(site) || {}) }, shield: this.shieldOn(site) }));
+  }
 }
 
-module.exports = { Sites, siteOf };
+module.exports = { Sites, siteOf, PERM_NAMES };

@@ -1,0 +1,10 @@
+{
+  "settings": { "onboarded": true },
+  "sites": {
+    "shieldOff": ["ads.trim.test"],
+    "perms": {
+      "cam.trim.test": { "camera": "allow", "microphone": "block" },
+      "geo.trim.test": { "geolocation": "block" }
+    }
+  }
+}

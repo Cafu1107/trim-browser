@@ -46,6 +46,15 @@ section > .row:only-of-type { border-radius: 12px; }
 .clear .btn { margin-left: auto; }
 .clear-msg { width: 100%; text-align: right; color: var(--mint); font-size: 12.5px; min-height: 1em; }
 
+.sites { display: grid; gap: 8px; }
+.sites-empty { margin: 0; color: var(--text-3); font-size: 13px; }
+.site { padding: 10px 12px; border-radius: 10px; background: var(--raise-1); box-shadow: inset 0 0 0 1px var(--line); }
+.site-head { display: flex; align-items: center; gap: 10px; }
+.site-head b { flex: 1; min-width: 0; overflow-wrap: anywhere; font-weight: 600; }
+.site-perms { display: flex; flex-wrap: wrap; gap: 8px 18px; margin-top: 8px; }
+.site-perms label { display: flex; align-items: center; gap: 8px; color: var(--text-2); font-size: 13px; }
+.site-perms select { height: 30px; font-size: 13px; }
+
 @media (max-width: 620px) { .modes { grid-template-columns: 1fr; } .row { flex-wrap: wrap; } }
 
 /* theme cards, accent swatches, new tab backgrounds */

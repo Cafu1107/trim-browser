@@ -1,59 +1,85 @@
 'use strict';
+// Permission prompts (camera, location, notifications, ...). A decision with "remember" ticked
+// is saved per site in Sites (sites.json; memory only in private windows) and can be changed
+// in Settings → Privacy → Site permissions. Camera and microphone are remembered separately.
 const { dialog } = require('electron');
+const { siteOf } = require('./sites');
 
 const AUTO_ALLOW = new Set(['fullscreen', 'clipboard-sanitized-write', 'pointerLock', 'keyboardLock', 'speaker-selection']);
 
-// permission -> i18n key of the prompt sentence ("{host} wants to ...").
-const PROMPTS = {
-  geolocation: 'perm.geolocation',
-  notifications: 'perm.notifications',
-  'clipboard-read': 'perm.clipboardRead',
-  midi: 'perm.midi',
-  midiSysex: 'perm.midi',
-  'idle-detection': 'perm.idle',
-  'window-management': 'perm.windowManagement',
-  'storage-access': 'perm.storageAccess',
-  'top-level-storage-access': 'perm.storageAccess',
+// Electron permission -> [stored name, i18n key of the prompt sentence ("{host} wants to ...")]
+const KINDS = {
+  geolocation: ['geolocation', 'perm.geolocation'],
+  notifications: ['notifications', 'perm.notifications'],
+  'clipboard-read': ['clipboard', 'perm.clipboardRead'],
+  midi: ['midi', 'perm.midi'],
+  midiSysex: ['midi', 'perm.midi'],
+  'idle-detection': ['idle', 'perm.idle'],
+  'window-management': ['windows', 'perm.windowManagement'],
+  'storage-access': ['storage', 'perm.storageAccess'],
+  'top-level-storage-access': ['storage', 'perm.storageAccess'],
 };
 
-function mediaPrompt(details) {
-  const types = details.mediaTypes || [];
-  if (types.includes('video') && types.includes('audio')) return 'perm.camMic';
-  if (types.includes('video')) return 'perm.camera';
-  return 'perm.microphone';
+// Apps a page may ask to open (mailto:, Zoom, Spotify, ...). Anything else is refused silently.
+const EXTERNAL = /^(mailto|tel|sms|zoommtg|msteams|spotify|steam|discord|slack|tg|whatsapp|ms-[a-z-]+):/i;
+
+function mediaPrompt(names) {
+  if (names.length === 2) return 'perm.camMic';
+  return names[0] === 'camera' ? 'perm.camera' : 'perm.microphone';
 }
 
 function originOf(url) {
   try { return new URL(url).origin; } catch { return url || ''; }
 }
 
-function install(session, getWindow, t) {
-  const decisions = new Map(); // `${origin}|${permission}` -> boolean (for this run)
+// What a request needs: stored names + prompt key, or null to refuse.
+function describe(permission, details) {
+  if (permission === 'media') {
+    const types = details.mediaTypes || [];
+    const names = [types.includes('video') && 'camera', types.includes('audio') && 'microphone'].filter(Boolean);
+    return names.length ? { names, prompt: mediaPrompt(names) } : null;
+  }
+  if (permission === 'openExternal') {
+    const target = details.externalURL || '';
+    return EXTERNAL.test(target) ? { names: ['external'], prompt: 'perm.external', target } : null;
+  }
+  const k = KINDS[permission];
+  return k ? { names: [k[0]], prompt: k[1] } : null;
+}
+
+function install(session, { getWindow, t, sites }) {
+  // Non-web origins (file:, ...) have no site to save under; their remembered decisions last
+  // until the app quits.
+  const temp = new Map();
+  const keyOf = (url) => siteOf(url) || originOf(url);
+  const decided = (url, name) => {
+    const site = siteOf(url);
+    const saved = site ? sites.permission(site, name) : undefined;
+    if (saved) return saved === 'allow';
+    return temp.get(`${keyOf(url)}|${name}`); // undefined -> ask
+  };
+  const remember = (url, name, allow) => {
+    const site = siteOf(url);
+    if (site) sites.setPermission(site, name, allow ? 'allow' : 'block');
+    else temp.set(`${keyOf(url)}|${name}`, allow);
+  };
 
   session.setPermissionRequestHandler(async (wc, permission, callback, details) => {
     if (AUTO_ALLOW.has(permission)) return callback(true);
+    const need = describe(permission, details);
+    if (!need) return callback(false);
+    const url = details.requestingUrl || wc.getURL();
 
-    const origin = originOf(details.requestingUrl || wc.getURL());
-    let prompt = PROMPTS[permission];
-    let target = '';
-    if (permission === 'media') prompt = mediaPrompt(details);
-    if (permission === 'openExternal') {
-      target = details.externalURL || '';
-      if (!/^(mailto|tel|sms|zoommtg|msteams|spotify|steam|discord|slack|tg|whatsapp|ms-[a-z-]+):/i.test(target)) return callback(false);
-      prompt = 'perm.external';
-    }
-    if (!prompt) return callback(false);
+    const states = need.names.map((n) => decided(url, n));
+    if (states.includes(false)) return callback(false);
+    if (states.every((s) => s === true)) return callback(true);
 
-    const key = `${origin}|${permission}`;
-    if (decisions.has(key)) return callback(decisions.get(key));
-
-    const win = getWindow();
-    let host = origin;
-    try { host = new URL(origin).host || origin; } catch { /* keep */ }
-    const { response, checkboxChecked } = await dialog.showMessageBox(win, {
+    let host = keyOf(url);
+    try { host = new URL(url).host || host; } catch { /* keep */ }
+    const { response, checkboxChecked } = await dialog.showMessageBox(getWindow(), {
       type: 'question',
       title: t('perm.title'),
-      message: t(prompt, { host, target: target.slice(0, 80) }),
+      message: t(need.prompt, { host, target: (need.target || '').slice(0, 80) }),
       buttons: [t('perm.allow'), t('perm.block')],
       defaultId: 1,
       cancelId: 1,
@@ -62,13 +88,19 @@ function install(session, getWindow, t) {
       noLink: true,
     });
     const allow = response === 0;
-    if (checkboxChecked) decisions.set(key, allow);
+    if (checkboxChecked) for (const n of need.names) remember(url, n, allow);
     callback(allow);
   });
 
-  session.setPermissionCheckHandler((_wc, permission, requestingOrigin) => {
+  session.setPermissionCheckHandler((_wc, permission, requestingOrigin, details) => {
     if (AUTO_ALLOW.has(permission)) return true;
-    return decisions.get(`${originOf(requestingOrigin)}|${permission}`) === true;
+    if (permission === 'media') {
+      const type = details && details.mediaType;
+      const names = type === 'video' ? ['camera'] : type === 'audio' ? ['microphone'] : ['camera', 'microphone'];
+      return names.some((n) => decided(requestingOrigin, n) === true);
+    }
+    const k = KINDS[permission];
+    return !!k && decided(requestingOrigin, k[0]) === true;
   });
 
   // Device pickers (WebHID / WebSerial / WebUSB / Bluetooth) are not supported yet.
@@ -76,7 +108,7 @@ function install(session, getWindow, t) {
   session.on('select-serial-port', (e, _p, _wc, cb) => { e.preventDefault(); cb(''); });
   session.on('select-usb-device', (e, _d, cb) => { e.preventDefault(); cb(); });
 
-  return { reset: () => decisions.clear() };
+  return { reset: () => temp.clear(), describe, decided };
 }
 
-module.exports = { install };
+module.exports = { install, describe };

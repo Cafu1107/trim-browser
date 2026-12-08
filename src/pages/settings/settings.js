@@ -126,9 +126,42 @@
     api.invoke('adblock-update').then(lists);
   });
 
+  // Site permissions: every site with a remembered decision or ad blocking turned off.
+  const PERM_LABEL = {
+    camera: 'perm.nCamera', microphone: 'perm.nMicrophone', geolocation: 'perm.nGeolocation', notifications: 'perm.nNotifications',
+    clipboard: 'perm.nClipboard', midi: 'perm.nMidi', idle: 'perm.nIdle', windows: 'perm.nWindows', storage: 'perm.nStorage', external: 'perm.nExternal',
+  };
+  const option = (value, key, current) => `<option value="${value}"${value === current ? ' selected' : ''}>${esc(T(key))}</option>`;
+  function renderSites(list) {
+    if (!Array.isArray(list)) return;
+    if (!list.length) { $('#sites').innerHTML = `<p class="sites-empty">${esc(T('set.sitesEmpty'))}</p>`; return; }
+    $('#sites').innerHTML = list.map((s) => {
+      const perms = Object.entries(s.perms).filter(([n]) => PERM_LABEL[n]).map(([n, v]) => `
+        <label>${esc(T(PERM_LABEL[n]))}<select data-perm="${n}">${option('allow', 'set.siteAllow', v)}${option('block', 'set.siteBlock', v)}${option('ask', 'set.siteAsk', v)}</select></label>`).join('');
+      const shield = s.shield ? '' : `
+        <label>${esc(T('set.siteShield'))}<select data-perm="shield">${option('on', 'set.siteShieldOn', 'off')}${option('off', 'set.siteShieldOff', 'off')}</select></label>`;
+      return `<div class="site" data-site="${esc(s.site)}">
+        <div class="site-head"><b>${esc(s.site)}</b><button class="btn sm" data-reset>${esc(T('set.siteReset'))}</button></div>
+        <div class="site-perms">${perms}${shield}</div></div>`;
+    }).join('');
+  }
+  const loadSites = () => api.invoke('sites').then(renderSites);
+  $('#sites').addEventListener('change', (e) => {
+    const sel = e.target.closest('select[data-perm]');
+    const site = sel && sel.closest('[data-site]').dataset.site;
+    if (!site) return;
+    const value = sel.value === 'ask' ? null : sel.value;
+    api.invoke('site-set', { site, name: sel.dataset.perm, value }).then(renderSites);
+  });
+  $('#sites').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-reset]');
+    if (b) api.invoke('site-reset', b.closest('[data-site]').dataset.site).then(renderSites);
+  });
+
   api.invoke('settings').then(({ settings: s, info, adblock }) => {
     settings = s;
     lists(adblock);
+    loadSites();
     looks = info.looks;
     const opt = (v, label) => `<option value="${v}">${String(label).replace(/[<>&"]/g, '')}</option>`;
     $('#engine').innerHTML = Object.entries(info.engines).map(([k, v]) => opt(k, v)).join('');
@@ -156,5 +189,6 @@
   api.on((name, data) => {
     if (name === 'settings') { settings = data; render(); }
     if (name === 'adblock') lists(data);
+    if (name === 'sites') loadSites();
   });
 })();
