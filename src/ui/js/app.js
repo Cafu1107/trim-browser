@@ -458,7 +458,7 @@
     els.star.title = T(starred ? 'ui.starEdit' : 'ui.starAdd');
 
     els.home.hidden = !S.settings.showHome;
-    const on = S.settings.blockTrackers;
+    const on = S.settings.blockTrackers && (!S.siteShield || S.siteShield.on);
     els.shield.hidden = t.url.startsWith('trim://') || t.reader || !S.settings.showShield;
     els.reader.hidden = !(t.readerable || t.reader);
     els.reader.classList.toggle('on', !!t.reader);
@@ -469,7 +469,8 @@
     els.shieldCount.textContent = on && t.blocked ? (t.blocked > 99 ? '99+' : String(t.blocked)) : '';
     const sk = on ? 'shield' : 'shieldOff';
     if (els.shieldIco._k !== sk) { els.shieldIco._k = sk; els.shieldIco.innerHTML = icon(sk); }
-    els.shield.title = on ? (t.blocked ? T('ui.shieldOnCountTip', { n: fmt(t.blocked) }) : T('ui.shieldOnTip')) : T('ui.shieldOffTip');
+    els.shield.title = on ? (t.blocked ? T('ui.shieldOnCountTip', { n: fmt(t.blocked) }) : T('ui.shieldOnTip'))
+      : T(S.settings.blockTrackers ? 'ui.shieldSiteOffTip' : 'ui.shieldOffTip');
   }
 
   els.back.addEventListener('click', () => gz.cmd('back'));
@@ -732,14 +733,20 @@
   function shieldHtml() {
     const t = active();
     const on = S.settings.blockTrackers;
-    let host = '';
-    try { host = new URL(t.url).host.replace(/^www\./, ''); } catch { /* none */ }
+    const site = (S.siteShield && S.siteShield.site) || '';
+    const siteOn = !S.siteShield || S.siteShield.on;
+    let body;
+    if (!on) body = `<div class="sp-sub" style="margin-top:12px">${T.html('ui.shieldOff')}</div>`;
+    else if (!siteOn) body = `<div class="sp-sub" style="margin-top:12px">${T.html('ui.shieldSiteOff', { host: esc(site) })}</div>`;
+    else body = `<div class="sp-big">${fmt(t.blocked)}</div><div class="sp-sub">${site ? T.html('ui.shieldBlockedOn', { host: esc(site) }) : T.html('ui.shieldBlockedHere')}</div>`;
+    const siteRow = on && site
+      ? `<div class="sp-site"><span>${T.html('ui.shieldSite', { host: `<b>${esc(site)}</b>` })}</span>
+          <button class="switch ${siteOn ? 'on' : ''}" data-act="toggle-site-shield" role="switch" aria-checked="${siteOn}" aria-label="${esc(T('ui.shieldSite', { host: site }))}"></button></div>`
+      : '';
     return `
-      <div class="sp-head ${on ? '' : 'off'}">${icon(on ? 'shield' : 'shieldOff')}<span class="sp-title">${esc(T('ui.shield'))}</span>
+      <div class="sp-head ${on && siteOn ? '' : 'off'}">${icon(on && siteOn ? 'shield' : 'shieldOff')}<span class="sp-title">${esc(T('ui.shield'))}</span>
         <button class="switch ${on ? 'on' : ''}" data-act="toggle-blocking" role="switch" aria-checked="${on}" aria-label="${esc(T('ui.shield'))}"></button></div>
-      ${on
-        ? `<div class="sp-big">${fmt(t.blocked)}</div><div class="sp-sub">${host ? T.html('ui.shieldBlockedOn', { host: esc(host) }) : T.html('ui.shieldBlockedHere')}</div>`
-        : `<div class="sp-sub" style="margin-top:12px">${T.html('ui.shieldOff')}</div>`}
+      ${body}${siteRow}
       <div class="sp-foot">${T.html('ui.shieldTotal', { n: fmt(S.blockedTotal) })}</div>`;
   }
   function openShield() {
@@ -750,6 +757,7 @@
   }
   els.shieldPop.addEventListener('click', (e) => {
     if (e.target.closest('[data-act="toggle-blocking"]')) gz.cmd('toggle-blocking');
+    else if (e.target.closest('[data-act="toggle-site-shield"]')) gz.cmd('toggle-site-shield');
   });
 
   // downloads

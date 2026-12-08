@@ -14,10 +14,12 @@ if (fs.existsSync(seedFile)) {
   const seed = JSON.parse(fs.readFileSync(seedFile, 'utf8'));
   for (const [name, data] of Object.entries(seed)) fs.writeFileSync(path.join(profile, `${name}.json`), JSON.stringify(data));
 }
+// Filter lists are downloaded once and shared by all test runs (each run has a fresh profile).
+const adblockCache = process.env.TRIM_ADBLOCK_CACHE || path.join(os.tmpdir(), 'trim-test-adblock');
 const shots = process.env.TRIM_SHOTS || path.join(__dirname, 'shots');
 const child = spawn(electron, [root], {
   stdio: 'inherit',
-  env: { ...process.env, TRIM_TEST: '1', TRIM_PROFILE: profile, TRIM_SCENARIO: scenario, TRIM_SHOTS: shots },
+  env: { ...process.env, TRIM_TEST: '1', TRIM_PROFILE: profile, TRIM_SCENARIO: scenario, TRIM_SHOTS: shots, TRIM_ADBLOCK_CACHE: adblockCache },
 });
 child.on('exit', (code) => {
   if (!process.argv.includes('--keep')) fs.rmSync(profile, { recursive: true, force: true });

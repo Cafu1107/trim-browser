@@ -149,10 +149,11 @@ function createStores(defaultSettings) {
     history: new JsonStore('history', { entries: [] }),
     stats: new JsonStore('stats', { blockedTotal: 0, sleptTotal: 0 }),
     bookmarks: new JsonStore('bookmarks', { nextId: 1, bar: [], other: [] }),
+    sites: new JsonStore('sites', { shieldOff: [] }),
   };
   stores.historyIndex = new History(stores.history);
   stores.flushAll = () => {
-    for (const k of ['settings', 'session', 'history', 'stats', 'bookmarks']) stores[k].flush();
+    for (const k of ['settings', 'session', 'history', 'stats', 'bookmarks', 'sites']) stores[k].flush();
   };
   return stores;
 }

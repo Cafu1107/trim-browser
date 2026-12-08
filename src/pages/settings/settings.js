@@ -109,8 +109,26 @@
     $('#blocked-note').textContent = T('set.blockingCount', { n: m.blockedTotal.toLocaleString(T.lang) });
   }
 
-  api.invoke('settings').then(({ settings: s, info }) => {
+  // Filter list status (EasyList etc.): ready with a date, downloading, or failed (basic list in use).
+  function lists(st) {
+    if (!st) return;
+    const busy = st.state === 'updating' || st.state === 'loading';
+    let text;
+    if (st.state === 'updating') text = T('set.listsUpdating');
+    else if (st.state === 'loading') text = T('set.listsLoading');
+    else if (st.ready) text = T('set.listsReady', { date: new Date(st.updated).toLocaleString(T.lang, { dateStyle: 'medium', timeStyle: 'short' }) });
+    else text = T('set.listsFailed');
+    $('#lists-note').textContent = text;
+    $('#lists-update').disabled = busy;
+  }
+  $('#lists-update').addEventListener('click', () => {
+    lists({ state: 'updating' });
+    api.invoke('adblock-update').then(lists);
+  });
+
+  api.invoke('settings').then(({ settings: s, info, adblock }) => {
     settings = s;
+    lists(adblock);
     looks = info.looks;
     const opt = (v, label) => `<option value="${v}">${String(label).replace(/[<>&"]/g, '')}</option>`;
     $('#engine').innerHTML = Object.entries(info.engines).map(([k, v]) => opt(k, v)).join('');
@@ -137,5 +155,6 @@
 
   api.on((name, data) => {
     if (name === 'settings') { settings = data; render(); }
+    if (name === 'adblock') lists(data);
   });
 })();

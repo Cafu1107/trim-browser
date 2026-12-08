@@ -8,10 +8,14 @@ const { app, BaseWindow, session, protocol, ipcMain, Menu, nativeTheme } = requi
 if (process.env.TRIM_PROFILE) app.setPath('userData', path.resolve(process.env.TRIM_PROFILE));
 // Tests take window screenshots while other windows may cover them; keep painting occluded windows.
 if (process.env.TRIM_TEST) app.commandLine.appendSwitch('disable-features', 'CalculateNativeWinOcclusion');
+// Tests serve local "sites" under *.trim.test (filter lists skip localhost and bare IPs).
+if (process.env.TRIM_TEST) app.commandLine.appendSwitch('host-resolver-rules', 'MAP *.trim.test 127.0.0.1');
 
 const modes = require('./modes');
 const { createStores } = require('./store');
-const { Blocker } = require('./blocker');
+const { Shield } = require('./shield');
+const { Sites } = require('./sites');
+const adblock = require('./adblock');
 const { Downloads } = require('./downloads');
 const permissions = require('./permissions');
 const i18n = require('./i18n');
@@ -47,7 +51,8 @@ const byFocus = (a, b) => b.lastFocus - a.lastFocus;
 
 // ---------------------------------------------------------------- profiles
 
-// A profile = one Electron session with its own blocker, downloads and permission prompts.
+// A profile = one Electron session with its own request shield, site choices, downloads and
+// permission prompts.
 // Normal windows share the persistent profile. Private windows share one in-memory profile
 // that is wiped when the last private window closes; the next private window gets a fresh one.
 function createProfile(isPrivate) {
@@ -57,7 +62,11 @@ function createProfile(isPrivate) {
   setSpellcheck(ses);
 
   const profile = { private: isPrivate, partition, session: ses };
-  profile.blocker = new Blocker(ses, {
+  profile.sites = isPrivate ? new Sites(null, normalProfile.sites) : new Sites(stores.sites);
+  profile.sites.onChange(() => windowsOf(profile).forEach((w) => w.changed()));
+  profile.shield = new Shield(ses, {
+    enabled: () => S().blockTrackers,
+    sites: profile.sites,
     onBlocked: (wcId) => {
       for (const w of windowsOf(profile)) {
         const t = w.tabs.byWebContentsId(wcId);
@@ -67,7 +76,6 @@ function createProfile(isPrivate) {
       stores.stats.save(4000);
     },
   });
-  profile.blocker.setEnabled(S().blockTrackers);
   profile.downloads = new Downloads(ses, {
     changed: () => windowsOf(profile).forEach((w) => w.changed()),
     started: (d) => { const w = focusedOf(profile); if (w) w.send('download-started', d); },
@@ -85,7 +93,7 @@ async function dropPrivateProfile() {
   const p = privateProfile;
   privateProfile = null;
   if (!p) return;
-  p.blocker.setEnabled(false);
+  p.shield.dispose();
   p.permissions.reset();
   try {
     await p.session.clearStorageData();
@@ -226,7 +234,7 @@ function broadcastSettings() {
 
 function applySideEffects(key) {
   if (key === 'blockTrackers') {
-    for (const p of [normalProfile, privateProfile]) if (p) p.blocker.setEnabled(S().blockTrackers);
+    for (const p of [normalProfile, privateProfile]) if (p) p.shield.sync();
   }
   if (key === 'tabLayout' || key === 'density') windows.forEach((w) => w.applyColors());
   if (key === 'theme' || key === 'accent') { applyNativeTheme(); broadcastTheme(); }
@@ -500,7 +508,8 @@ function internalSender(e) {
 
 function pageInvoke({ w, tab }, cmd, arg) {
   switch (cmd) {
-    case 'settings': return { settings: publicSettings(), info: info(), stats: stats(), private: w.private };
+    case 'settings': return { settings: publicSettings(), info: info(), stats: stats(), private: w.private, adblock: adblock.status() };
+    case 'adblock-update': return adblock.load(true).then(() => adblock.status());
     case 'set': return setSetting(arg && arg.key, arg && arg.value) && publicSettings();
     case 'apply-mode': return applyMode(arg) && publicSettings();
     case 'topsites': return w.private ? [] : stores.historyIndex.topSites(8);
@@ -706,6 +715,10 @@ async function start() {
   setupIpc();
   normalProfile = createProfile(false);
   restoreSession(argvUrls(process.argv));
+  // Filter lists: cached engine now, fresh lists in the background when a week old.
+  adblock.onChange((st) => { for (const w of windows) w.tabs.forEachInternal((wc) => wc.send('page:event', 'adblock', st)); });
+  adblock.load();
+  setInterval(() => adblock.load(), 6 * 3600 * 1000);
   setInterval(() => {
     for (const w of windows) countSleep(w.tabs.sweep(S().tabSleepMinutes));
   }, 30_000);

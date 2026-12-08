@@ -8,6 +8,7 @@ const { showContextMenu } = require('./contextmenu');
 const { matchShortcut } = require('./shortcuts');
 const reader = require('./reader');
 const { NEWTAB, resolveInput, searchUrl } = require('./url');
+const { siteOf } = require('./sites');
 
 const SRC = path.join(__dirname, '..');
 
@@ -255,7 +256,15 @@ class Window {
       private: this.private,
       theme: this.core.theme(this),
       bookmarks: this.bookmarkState(),
+      siteShield: this.siteShield(),
     };
+  }
+
+  // Ad blocking for the active page's site (it can be turned off per site).
+  siteShield() {
+    const t = this.tabs.active;
+    const site = t ? siteOf(t.displayUrl || t.url) : '';
+    return { site, on: this.profile.sites.shieldOn(site) };
   }
 
   // The bar's top level (folders as closed entries) and whether the active page is bookmarked.
@@ -687,6 +696,12 @@ class Window {
       overlay: (open) => this.setOverlay(open),
       insets: (v) => this.setInsets(v),
       'close-window': () => this.win.close(),
+      'toggle-site-shield': () => {
+        const t = tabs.active;
+        const { site, on } = this.siteShield();
+        // Bypass the cache: scripts loaded while blocking was off would come back from it.
+        if (site && this.profile.sites.setShield(site, !on)) tabs.reload(t, true);
+      },
     };
   }
 

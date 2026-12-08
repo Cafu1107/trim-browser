@@ -1,6 +1,6 @@
 'use strict';
-// Built-in tracker blocker: cancels third-party requests to well-known ad/analytics hosts.
-// Deliberately small and fast. A full EasyList engine is planned for a later version.
+// Built-in fallback list: well-known ad/analytics hosts. Used until the full filter engine
+// (adblock.js) has loaded, and on top of it, so blocking works offline on the first run.
 
 const DOMAINS = [
   // Google ads / analytics
@@ -67,36 +67,14 @@ function hostOf(url) {
   try { return new URL(url).hostname.toLowerCase(); } catch { return ''; }
 }
 
-class Blocker {
-  constructor(session, { onBlocked }) {
-    this.session = session;
-    this.onBlocked = onBlocked;
-    this.enabled = false;
-  }
-
-  setEnabled(on) {
-    if (on === this.enabled) return;
-    this.enabled = on;
-    const filter = { urls: ['http://*/*', 'https://*/*', 'ws://*/*', 'wss://*/*'] };
-    if (!on) {
-      this.session.webRequest.onBeforeRequest(filter, null);
-      return;
-    }
-    this.session.webRequest.onBeforeRequest(filter, (details, cb) => {
-      if (details.resourceType === 'mainFrame') return cb({});
-      const host = hostOf(details.url);
-      const hit = host && matchHost(host);
-      if (!hit) return cb({});
-      // First-party requests are allowed (visiting hotjar.com itself must work).
-      let top = '';
-      try { top = details.webContents ? hostOf(details.webContents.getURL()) : ''; } catch { /* destroyed */ }
-      if (!top && details.referrer) top = hostOf(details.referrer);
-      const root = registrable(hit);
-      if (top && (top === root || top.endsWith(`.${root}`))) return cb({});
-      this.onBlocked(details.webContentsId, host);
-      cb({ cancel: true });
-    });
-  }
+// A third-party request to a listed host -> the matched list entry; first-party (visiting
+// hotjar.com itself) and unlisted hosts -> null.
+function fallbackMatch(host, topHost) {
+  const hit = host && matchHost(host);
+  if (!hit) return null;
+  const root = registrable(hit);
+  if (topHost && (topHost === root || topHost.endsWith(`.${root}`))) return null;
+  return hit;
 }
 
-module.exports = { Blocker, matchHost, DOMAINS };
+module.exports = { fallbackMatch, matchHost, registrable, hostOf, DOMAINS };

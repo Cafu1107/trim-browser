@@ -527,6 +527,9 @@ body.split-dragging, body.split-dragging * { cursor: col-resize !important; }
 .sp-title { font-weight: 600; flex: 1; }
 .sp-big { font-size: 28px; font-weight: 600; margin: 12px 0 2px; font-variant-numeric: tabular-nums; }
 .sp-sub { color: var(--text-2); }
+.sp-site { display: flex; align-items: center; gap: 10px; margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); color: var(--text-2); }
+.sp-site span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.sp-site b { color: var(--text); font-weight: 600; }
 .sp-foot { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); color: var(--text-3); font-size: 12px; }
 
 .switch {
