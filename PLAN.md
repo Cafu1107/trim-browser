@@ -84,7 +84,7 @@ Kullanıcı kaybettirecek **asıl** riskler giriş ekranı değil, aşağıdakil
 ```
 npm install        # ilk sefer
 npm start          # tarayıcıyı aç (profil: %APPDATA%\Trim)
-npm test           # 6 otomatik senaryo, geçici profil, ekran görüntüleri test/shots/ altına
+npm test           # çeviri kontrolü + 18 otomatik senaryo, geçici profil, ekran görüntüleri test/shots/ altına
 npm run test:one -- smoke
 ```
 
@@ -98,4 +98,22 @@ komut paleti, menü, sayfada bul, yakınlaştırma, indirmeler, izleyici engelle
 hata/çökme sayfası, ayarlar sayfası (canlı bellek göstergesi), iç sayfa güvenliği, pencere sürükleme (WM_NCHITTEST ile doğrulandı).
 
 Elle denenmesi gerekenler: izin pencereleri (kamera/mikrofon), sağ tık menüsü, video tam ekran, Google girişi, ses çalan sekme.
-Eksik: uygulama simgesi (şimdilik Electron simgesi), kurulum dosyası, açık tema, TR/EN.
+Eksik: uygulama simgesi (şimdilik Electron simgesi), kurulum dosyası, açık tema, TR/EN. (Simge, tema ve diller v0.2'de geldi, bkz. §9.)
+
+## 9. v0.2 durumu (2026-12-09)
+
+Bitti ve testli (her adım ayrı commit):
+
+1. İsim Gezgin → Trim, açık repo `Cafu1107/trim-browser` (GPL-3.0).
+2. Çoklu pencere + gizli pencere (gizli pencereler tek bir bellek içi oturumu paylaşır, sonuncusu kapanınca silinir).
+3. Diller: TR/EN/DE/ES (`src/i18n/`, eksik anahtar `npm test`'i durdurur).
+4. Temalar: Sistem, Gece, Gündüz, Okyanus, Orman, Kor, Kum; vurgu rengi, sıkı yoğunluk, yeni sekme arka planı (kendi resmin dahil).
+5. Geçmiş ve yer imleri sayfaları (Chrome/Edge/Brave'den içe aktarma), görev yöneticisi, okuma modu + resim içinde resim,
+   sekme grupları, bölünmüş ekran.
+6. Güvenlik: EasyList/EasyPrivacy/uBlock Origin ile tam reklam engelleme (site başına kapatılabilir), yalnızca HTTPS modu,
+   hatırlanan site izinleri, kapanışta temizleme.
+7. Uygulama simgesi (`assets/icon.svg` → `scripts/make-icon.js`), README (İngilizce + Türkçe özet, ekran görüntüleri
+   `test/scenarios/readme.js` ile üretilir).
+
+Sırada: electron-builder ile kurulum dosyası + v0.2.0 sürümü, sonra otomatik güncelleme ve CI (§4 v0.4).
+Elle denenmesi gerekenler: YouTube ve gerçek sitelerde reklam/scriptlet engelleme, "Bu site için hatırla" izin penceresi.

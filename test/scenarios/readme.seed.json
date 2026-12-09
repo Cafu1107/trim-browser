@@ -1,0 +1,17 @@
+{
+  "settings": { "onboarded": true, "language": "en", "mode": "advanced", "tabSleepMinutes": 45, "animations": "full", "tabLayout": "vertical", "commandPalette": true, "floating": true, "newtabStyle": "rich", "windowBounds": { "x": 40, "y": 40, "width": 1440, "height": 900 } },
+  "session": { "windows": [ {
+    "tabs": [
+      { "url": "https://en.wikipedia.org/wiki/Web_browser", "title": "Web browser - Wikipedia", "group": 1, "split": 0.5 },
+      { "url": "https://developer.mozilla.org/en-US/docs/Web/HTML", "title": "HTML | MDN", "group": 1 },
+      { "url": "https://news.ycombinator.com/", "title": "Hacker News" },
+      { "url": "https://github.com/Cafu1107/trim-browser", "title": "Cafu1107/trim-browser", "group": 2 },
+      { "url": "https://www.electronjs.org/docs/latest", "title": "Electron docs", "group": 2 }
+    ],
+    "groups": [
+      { "id": 1, "title": "Research", "color": "blue", "collapsed": false },
+      { "id": 2, "title": "Trim", "color": "purple", "collapsed": false }
+    ],
+    "active": 0
+  } ] }
+}

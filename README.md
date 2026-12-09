@@ -1,17 +1,155 @@
-# Trim
+<p align="center">
+  <img src="assets/icon.png" width="96" alt="Trim icon">
+</p>
 
-A lean desktop browser that adapts to your machine. On first run you pick **Optimize** (sleeps idle tabs, minimal UI, low RAM/CPU) or **Advanced** (vertical tabs, command palette, floating page). Everything stays changeable in Settings.
+<h1 align="center">Trim</h1>
 
-Built on Electron (Chromium). Work in progress.
+<p align="center">
+  A lean desktop browser that adapts to your machine.<br>
+  Ads blocked out of the box, idle tabs put to sleep, and an interface you can shape the way you like.
+</p>
+
+<p align="center">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0-blue" alt="License: GPL-3.0"></a>
+  <img src="https://img.shields.io/badge/Electron-45-47848f?logo=electron&logoColor=white" alt="Electron 45">
+  <img src="https://img.shields.io/badge/platform-Windows-0078d4?logo=windows&logoColor=white" alt="Platform: Windows">
+  <img src="https://img.shields.io/badge/languages-EN%20%C2%B7%20TR%20%C2%B7%20DE%20%C2%B7%20ES-8f9bff" alt="Languages: English, Turkish, German, Spanish">
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/hero.png" alt="Trim in Advanced mode: vertical tabs in two colored groups, and Wikipedia and MDN side by side in split view">
+</p>
+
+## Two ways to start
+
+On first run Trim checks your RAM and CPU and suggests one of two modes. A mode is only a set of starting settings: every one of them can be changed on its own later.
+
+| | **Optimize** | **Advanced** |
+|---|---|---|
+| Idle tabs sleep after | 10 min | 45 min |
+| Tabs | on top | vertical sidebar |
+| Command palette (Ctrl+K) | off | on |
+| Floating page (rounded, framed content) | off | on |
+| Animations | reduced | full |
+| New tab page | simple | clock, ambient light, stats |
+
+Ad and tracker blocking is on in both.
+
+## Features
+
+| | |
+|---|---|
+| ⚡ **Light on resources** | Idle tabs are unloaded to free memory; restored sessions open asleep. A task manager (Shift+Esc) shows the memory and CPU of every process. |
+| 🛡️ **Private by default** | Ad and tracker blocking with the EasyList, EasyPrivacy and uBlock Origin lists, switchable per site. HTTPS-only mode with a warning page. Remembered site permissions. Optional clearing of history, cache and cookies on exit. Private windows. |
+| 🗂️ **Tabs your way** | Vertical or horizontal tabs, named and colored tab groups, split view with a draggable divider, command palette, reopen closed tabs. |
+| 📖 **Reading** | Reader mode (F9) with font, size, width and light, dark or paper themes. Picture-in-picture for videos. |
+| 🎨 **Looks** | System, Night, Day, Ocean, Forest, Ember and Sand themes, accent colors, compact density, new tab backgrounds (including your own image). |
+| 🔖 **History and bookmarks** | Searchable history, bookmarks bar and folders, import from Chrome, Edge and Brave. |
+| 🌍 **Languages** | English, Türkçe, Deutsch, Español. |
+
+## Screenshots
+
+| | |
+|---|---|
+| <img src="docs/screenshots/onboarding.png" alt="First run screen with the Optimize and Advanced mode cards"> | <img src="docs/screenshots/adblock.png" alt="Shield popover showing 17 ads and trackers blocked on a dictionary site"> |
+| First run: pick a mode | Blocking stats and a per-site switch |
+| <img src="docs/screenshots/reader.png" alt="Reader mode showing a Wikipedia article about hot air balloons"> | <img src="docs/screenshots/newtab.png" alt="New tab page in the Ocean theme with the aurora background"> |
+| Reader mode | New tab, Ocean theme |
+
+<p align="center">
+  <img src="docs/screenshots/settings.png" width="70%" alt="Settings page in the Day theme with mode, performance and theme sections">
+</p>
+
+## Getting started
+
+There is no installer yet, so for now Trim runs from source. You need [Node.js](https://nodejs.org) 20 or newer and Git.
 
 ```
+git clone https://github.com/Cafu1107/trim-browser.git
+cd trim-browser
 npm install
 npm start
-npm test
 ```
+
+Your profile (settings, history, bookmarks, session) is stored in `%APPDATA%\Trim`.
+
+<details>
+<summary><b>Keyboard shortcuts</b></summary>
+
+| Keys | Action |
+|---|---|
+| Ctrl+T / Ctrl+Shift+T | New tab / reopen closed tab |
+| Ctrl+N / Ctrl+Shift+N | New window / new private window |
+| Ctrl+W / Ctrl+Shift+W | Close tab / close window |
+| Ctrl+Tab, Ctrl+1…9 | Switch tabs |
+| Ctrl+L, Alt+D, F6 | Address bar |
+| Ctrl+K | Command palette |
+| Ctrl+F | Find in page |
+| Ctrl+D | Bookmark this page |
+| Ctrl+Shift+B | Bookmarks bar |
+| Ctrl+H / Ctrl+Shift+O | History / bookmarks |
+| Ctrl+J | Downloads |
+| F9, Ctrl+Alt+R | Reader mode |
+| Shift+Esc | Task manager |
+| Ctrl+, | Settings |
+| Ctrl+Shift+, | Switch between vertical and horizontal tabs |
+| Ctrl+Shift+Del | Clear browsing data |
+| Ctrl + / − / 0 | Zoom |
+| F11 / F12 | Full screen / developer tools |
+
+</details>
+
+## FAQ
+
+**Does Netflix, Disney+ or Spotify work?**
+Not yet. They need Widevine DRM, which plain Electron does not include.
+
+**Can I install Chrome extensions?**
+No. Ad blocking is built in instead.
+
+**Is it lighter than Chrome?**
+Trim uses Chromium too, so a page costs about the same. The savings come from sleeping tabs, sessions that restore asleep and blocked ads. Settings shows how much memory Trim uses and how many tabs are asleep.
+
+**Does it work on macOS or Linux?**
+Electron runs there, but Trim is built and tested on Windows only.
+
+<details>
+<summary><b>For developers</b></summary>
+
+```
+npm test                     # translation check + 18 end-to-end scenarios
+npm run test:one -- split    # a single scenario
+```
+
+The scenarios in `test/scenarios/` drive the real app against a throwaway profile and save window screenshots to `test/shots/`. The ad blocking test downloads the filter lists once and caches them.
+
+- Separate profile for development: `TRIM_PROFILE=C:\path\to\profile npm start`
+- New UI text goes into all four files in `src/i18n/`; `npm test` fails on a missing key.
+- App icon: edit `assets/icon.svg`, then `npx electron scripts/make-icon.js`.
+- README screenshots (needs internet): `TRIM_SHOTS=docs/screenshots node test/run.js readme`
+
+```
+src/main/     app core, windows, tabs, ad blocking, permissions, settings
+src/ui/       browser interface (tabs, address bar, menus, onboarding)
+src/pages/    trim:// pages: new tab, settings, history, bookmarks, reader, task manager
+src/preload/  bridges between pages and the app
+src/i18n/     en, tr, de, es
+```
+
+</details>
+
+## Contributing
+
+Bug reports and ideas are welcome in [Issues](https://github.com/Cafu1107/trim-browser/issues). For pull requests, run `npm test` first.
+
+## License
+
+[GPL-3.0](LICENSE)
 
 ---
 
-**TR:** Bilgisayarına göre ayarlanan hafif bir masaüstü tarayıcı. İlk açılışta **Optimize** (boşta kalan sekmeleri uyutur, sade arayüz, az RAM/işlemci) ya da **Gelişmiş** (dikey sekmeler, komut paleti, yüzen sayfa) seçilir; her şey Ayarlar'dan değiştirilebilir.
+### Türkçe
 
-License: GPL-3.0
+Bilgisayarına göre ayarlanan hafif bir masaüstü tarayıcı. İlk açılışta RAM ve işlemciye bakıp **Optimize** (boşta kalan sekmeleri 10 dakikada uyutur, sade arayüz) ya da **Gelişmiş** (dikey sekmeler, komut paleti, yüzen sayfa) modunu önerir; her ayar sonradan tek tek değiştirilebilir.
+
+Reklam ve izleyici engelleme, yalnızca HTTPS modu, sekme grupları, bölünmüş ekran, okuma modu, görev yöneticisi, temalar, Chrome/Edge/Brave'den yer imi aktarma ve gizli pencere içerir. Arayüz Türkçe, İngilizce, Almanca ve İspanyolca. Şimdilik kurulum dosyası yok; yukarıdaki "Getting started" adımlarıyla kaynak koddan çalışır.
