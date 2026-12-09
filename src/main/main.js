@@ -6,6 +6,9 @@ const fs = require('fs');
 const { app, BaseWindow, session, protocol, ipcMain, Menu, nativeTheme } = require('electron');
 
 if (process.env.TRIM_PROFILE) app.setPath('userData', path.resolve(process.env.TRIM_PROFILE));
+// Own taskbar identity, so Windows groups Trim's windows apart from other Electron apps.
+// Skipped in tests: with an AppUserModelId, desktopCapturer no longer lists the window for screenshots.
+if (process.platform === 'win32' && !process.env.TRIM_TEST) app.setAppUserModelId('io.github.cafu1107.trim');
 // Tests take window screenshots while other windows may cover them; keep painting occluded windows.
 if (process.env.TRIM_TEST) app.commandLine.appendSwitch('disable-features', 'CalculateNativeWinOcclusion');
 // Tests serve local "sites" under *.trim.test (filter lists skip localhost and bare IPs).

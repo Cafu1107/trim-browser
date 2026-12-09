@@ -11,6 +11,7 @@ const { NEWTAB, resolveInput, searchUrl } = require('./url');
 const { siteOf } = require('./sites');
 
 const SRC = path.join(__dirname, '..');
+const ICON = path.join(SRC, '..', 'assets', process.platform === 'win32' ? 'icon.ico' : 'icon.png');
 
 // Split view geometry: two halves with a gap for the divider; panes sit inside their half
 // with room for the focus ring. Mirrored in ui/js/app.js.
@@ -71,6 +72,7 @@ class Window {
       width: 1280, height: 820, minWidth: 480, minHeight: 360, show: false,
       title: this.private ? `Trim (${core.t('window.private')})` : 'Trim',
       backgroundColor: c.bg,
+      icon: ICON,
       titleBarStyle: 'hidden',
       titleBarOverlay: { color: c.bg, symbolColor: c.symbol, height: this._wcoHeight() },
     };
