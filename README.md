@@ -10,9 +10,9 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Cafu1107/trim-browser/releases/latest/download/Trim-Setup-0.2.0.exe"><img src="https://img.shields.io/badge/Download_for_Windows-Trim_0.2.0-8f9bff?style=for-the-badge&logo=windows&logoColor=white" alt="Download Trim for Windows"></a>
+  <a href="https://github.com/Cafu1107/trim-browser/releases/latest/download/Trim-Setup-0.2.1.exe"><img src="https://img.shields.io/badge/Download_for_Windows-Trim_0.2.1-8f9bff?style=for-the-badge&logo=windows&logoColor=white" alt="Download Trim for Windows"></a>
   <br>
-  <a href="https://cafu1107.github.io/trim-browser/">Website</a> · <a href="https://github.com/Cafu1107/trim-browser/releases/tag/v0.2.0">Release notes</a>
+  <a href="https://cafu1107.github.io/trim-browser/">Website</a> · <a href="https://github.com/Cafu1107/trim-browser/releases/tag/v0.2.1">Release notes</a>
 </p>
 
 <p align="center">
@@ -50,9 +50,11 @@ Ad and tracker blocking is on in both.
 | 🛡️ **Private by default** | Ad and tracker blocking with the EasyList, EasyPrivacy and uBlock Origin lists, switchable per site. HTTPS-only mode with a warning page. Remembered site permissions. Optional clearing of history, cache and cookies on exit. Private windows. |
 | 🗂️ **Tabs your way** | Vertical or horizontal tabs, named and colored tab groups, split view with a draggable divider, command palette, reopen closed tabs. |
 | 📖 **Reading** | Reader mode (F9) with font, size, width and light, dark or paper themes. Picture-in-picture for videos. |
+| 🌙 **Dark sites** | With a dark theme, pages that have no dark mode of their own are darkened, so a white search page no longer flashes at night. Off per site from the right-click menu. |
 | 🎨 **Looks** | System, Night, Day, Ocean, Forest, Ember and Sand themes, accent colors, compact density, new tab backgrounds (including your own image). |
 | 🔖 **History and bookmarks** | Searchable history, bookmarks bar and folders, import from Chrome, Edge and Brave. |
 | 🌍 **Languages** | English, Türkçe, Deutsch, Español. |
+| 🔄 **Updates** | New versions download from GitHub Releases in the background and install on the next restart. Can be turned off in Settings. |
 
 ## Screenshots
 
@@ -69,7 +71,7 @@ Ad and tracker blocking is on in both.
 
 ## Getting started
 
-1. Download [Trim-Setup-0.2.0.exe](https://github.com/Cafu1107/trim-browser/releases/latest/download/Trim-Setup-0.2.0.exe) (Windows 10/11, 64-bit).
+1. Download [Trim-Setup-0.2.1.exe](https://github.com/Cafu1107/trim-browser/releases/latest/download/Trim-Setup-0.2.1.exe) (Windows 10/11, 64-bit).
 2. Run it. If Windows shows "Windows protected your PC", click **More info → Run anyway** (see the FAQ).
 3. Pick a mode on the first screen, or press Enter for the recommended one.
 
@@ -128,7 +130,7 @@ git clone https://github.com/Cafu1107/trim-browser.git
 cd trim-browser
 npm install
 npm start
-npm test                     # translation check + 18 end-to-end scenarios
+npm test                     # translation check + 21 end-to-end scenarios
 npm run test:one -- split    # a single scenario
 npm run dist                 # installer in dist/
 ```
@@ -164,4 +166,4 @@ Bug reports and ideas are welcome in [Issues](https://github.com/Cafu1107/trim-b
 
 Bilgisayarına göre ayarlanan hafif bir masaüstü tarayıcı. İlk açılışta RAM ve işlemciye bakıp **Optimize** (boşta kalan sekmeleri 10 dakikada uyutur, sade arayüz) ya da **Gelişmiş** (dikey sekmeler, komut paleti, yüzen sayfa) modunu önerir; her ayar sonradan tek tek değiştirilebilir.
 
-Reklam ve izleyici engelleme, yalnızca HTTPS modu, sekme grupları, bölünmüş ekran, okuma modu, görev yöneticisi, temalar, Chrome/Edge/Brave'den yer imi aktarma ve gizli pencere içerir. Arayüz Türkçe, İngilizce, Almanca ve İspanyolca. [Kurulum dosyasını indir](https://github.com/Cafu1107/trim-browser/releases/latest/download/Trim-Setup-0.2.0.exe) (Windows 10/11, 64 bit). İmzasız olduğu için Windows "Bilgisayarınız korundu" uyarısı verirse **Ek bilgi → Yine de çalıştır**'a tıkla.
+Reklam ve izleyici engelleme, yalnızca HTTPS modu, sekme grupları, bölünmüş ekran, okuma modu, sitelere otomatik koyu mod, otomatik güncelleme, görev yöneticisi, temalar, Chrome/Edge/Brave'den yer imi aktarma ve gizli pencere içerir. Arayüz Türkçe, İngilizce, Almanca ve İspanyolca. [Kurulum dosyasını indir](https://github.com/Cafu1107/trim-browser/releases/latest/download/Trim-Setup-0.2.1.exe) (Windows 10/11, 64 bit). İmzasız olduğu için Windows "Bilgisayarınız korundu" uyarısı verirse **Ek bilgi → Yine de çalıştır**'a tıkla.

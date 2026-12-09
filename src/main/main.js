@@ -26,6 +26,7 @@ const { Window } = require('./window');
 const { Bookmarks } = require('./bookmarks');
 const tasks = require('./tasks');
 const reader = require('./reader');
+const updater = require('./updater');
 const themes = require('./themes');
 const { ENGINES, resolveInput, searchUrl, looksLikeUrl, isInternal } = require('./url');
 
@@ -249,6 +250,13 @@ function publicSettings() {
   return rest;
 }
 
+function broadcastUpdate(st) {
+  for (const w of windows) {
+    w.changed();
+    w.tabs.forEachInternal((wc) => wc.send('page:event', 'update', st));
+  }
+}
+
 function broadcastSettings() {
   const pub = publicSettings();
   for (const w of windows) {
@@ -266,6 +274,7 @@ function applySideEffects(key) {
   if (key === 'theme' || key === 'accent') { applyNativeTheme(); broadcastTheme(); }
   if (key === 'floating') windows.forEach((w) => w.applyRadius());
   if (key === 'darkSites') windows.forEach((w) => w.tabs.refreshDark());
+  if (key === 'autoUpdate') updater.schedule(S().autoUpdate);
   if (key === 'language') {
     i18n.setLanguage(S().language);
     for (const p of [normalProfile, privateProfile]) if (p) setSpellcheck(p.session);
@@ -523,6 +532,7 @@ const appCommands = {
   'new-window': () => openWindow(),
   'new-private-window': () => openWindow({ private: true }),
   quit: () => app.quit(),
+  'update-install': () => updater.install(),
 };
 
 function runApp(name, arg, w) {
@@ -556,7 +566,9 @@ function internalSender(e) {
 
 function pageInvoke({ w, tab }, cmd, arg) {
   switch (cmd) {
-    case 'settings': return { settings: publicSettings(), info: info(), stats: stats(), private: w.private, adblock: adblock.status() };
+    case 'settings': return { settings: publicSettings(), info: info(), stats: stats(), private: w.private, adblock: adblock.status(), update: updater.status() };
+    case 'update-check': return updater.check();
+    case 'update-install': return updater.install();
     case 'adblock-update': return adblock.load(true).then(() => adblock.status());
     case 'set': return setSetting(arg && arg.key, arg && arg.value) && publicSettings();
     case 'apply-mode': return applyMode(arg) && publicSettings();
@@ -759,6 +771,7 @@ const core = {
   theme,
   darkAvailable,
   darkFor,
+  update: () => updater.status(),
   publicSettings,
   openWindow,
   countSleep,
@@ -787,6 +800,8 @@ async function start() {
   adblock.onChange((st) => { for (const w of windows) w.tabs.forEachInternal((wc) => wc.send('page:event', 'adblock', st)); });
   adblock.load();
   setInterval(() => adblock.load(), 6 * 3600 * 1000);
+  updater.onChange(broadcastUpdate);
+  updater.start(S().autoUpdate);
   setInterval(() => {
     for (const w of windows) countSleep(w.tabs.sweep(S().tabSleepMinutes));
   }, 30_000);
@@ -841,6 +856,7 @@ module.exports = {
   get tabs() { const w = current(); return w && w.tabs; },
   get stores() { return stores; },
   get bookmarks() { return bookmarks; },
+  updater,
   settings: () => S(),
 };
 

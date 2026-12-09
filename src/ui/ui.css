@@ -496,6 +496,14 @@ body.split-dragging, body.split-dragging * { cursor: col-resize !important; }
 @media (hover: hover) and (pointer: fine) {
   .mi:hover:not(:disabled) { background: var(--raise-3); }
 }
+/* a downloaded update: accent item at the top of the menu + a dot on the menu button */
+.mi-update, .mi-update .i { color: var(--accent); font-weight: 600; }
+#btn-menu { position: relative; }
+#btn-menu.has-update::after {
+  content: ""; position: absolute; top: 6px; right: 6px;
+  width: 7px; height: 7px; border-radius: 50%;
+  background: var(--accent); box-shadow: 0 0 0 2px var(--bg);
+}
 .msep { height: 1px; background: var(--line); margin: 6px 4px; }
 .mrow { display: flex; align-items: center; gap: 4px; height: 38px; padding: 0 4px 0 10px; }
 .mrow > .i { color: var(--text-2); margin-right: 6px; }

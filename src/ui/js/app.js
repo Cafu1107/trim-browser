@@ -677,7 +677,10 @@
     const st = S.settings;
     const seg = (mode, ic) => `<button data-act="apply-mode" data-mode="${mode}" class="${st.mode === mode ? 'on' : ''}">${icon(ic)}${esc(T(`mode.${mode}`))}</button>`;
     const tip = (k) => esc(T(k));
-    return `
+    const up = S.update && S.update.status === 'ready'
+      ? `${mi('update-install', 'up', T('ui.restartUpdate', { v: S.update.version })).replace('class="mi"', 'class="mi mi-update"')}<div class="msep"></div>`
+      : '';
+    return `${up}
       ${mi('new-tab', 'plus', T('ui.newTab'), 'Ctrl+T')}
       ${mi('new-window', 'window', T('ui.newWindow'), 'Ctrl+N')}
       ${mi('new-private-window', 'incognito', T('ui.newPrivateWindow'), 'Ctrl+Shift+N')}
@@ -1235,6 +1238,7 @@
     if (activeChanged && findOpen) closeFind(false);
     renderToolbar();
     renderDownloadsButton();
+    els.menuBtn.classList.toggle('has-update', !!(s.update && s.update.status === 'ready'));
     if (Overlay.name === 'shield') els.shieldPop.innerHTML = shieldHtml();
     if (Overlay.name === 'downloads') els.dlPop.innerHTML = downloadsHtml();
     if (Overlay.name === 'menu') {

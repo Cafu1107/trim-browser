@@ -267,6 +267,7 @@ class Window {
       theme: this.core.theme(this),
       bookmarks: this.bookmarkState(),
       siteShield: this.siteShield(),
+      update: this.core.update(),
     };
   }
 

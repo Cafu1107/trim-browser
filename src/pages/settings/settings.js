@@ -162,9 +162,36 @@
     if (b) api.invoke('site-reset', b.closest('[data-site]').dataset.site).then(renderSites);
   });
 
-  api.invoke('settings').then(({ settings: s, info, adblock }) => {
+  // Updates: off in dev builds; otherwise checking → downloading → ready (restart), or up to date / failed.
+  let upd = null;
+  function update(st) {
+    if (!st) return;
+    upd = st;
+    const btn = $('#update-btn');
+    const v = st.version;
+    const text = {
+      off: T('set.updOff'),
+      idle: T('set.updIdle'),
+      checking: T('set.updChecking'),
+      latest: T('set.updLatest'),
+      downloading: T('set.updDownloading', { v, p: st.percent || 0 }),
+      ready: T('set.updReady', { v }),
+      error: T('set.updError'),
+    }[st.status] || '';
+    $('#update-note').textContent = text;
+    btn.textContent = st.status === 'ready' ? T('set.updRestart') : T('set.updCheck');
+    btn.classList.toggle('primary', st.status === 'ready');
+    btn.disabled = st.status === 'off' || st.status === 'checking' || st.status === 'downloading';
+  }
+  $('#update-btn').addEventListener('click', () => {
+    if (upd && upd.status === 'ready') api.invoke('update-install');
+    else api.invoke('update-check').then(update);
+  });
+
+  api.invoke('settings').then(({ settings: s, info, adblock, update: up }) => {
     settings = s;
     lists(adblock);
+    update(up);
     loadSites();
     looks = info.looks;
     const opt = (v, label) => `<option value="${v}">${String(label).replace(/[<>&"]/g, '')}</option>`;
@@ -193,6 +220,7 @@
   api.on((name, data) => {
     if (name === 'settings') { settings = data; render(); }
     if (name === 'adblock') lists(data);
+    if (name === 'update') update(data);
     if (name === 'sites') loadSites();
   });
 })();

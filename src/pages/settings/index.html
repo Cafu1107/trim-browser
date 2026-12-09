@@ -173,6 +173,14 @@
       <div><b id="about-name">Trim</b><span id="about-ver"></span></div>
       <button class="btn" id="replay">{{set.replay}}</button>
     </div>
+    <div class="row" id="update-row">
+      <div><b>{{set.updates}}</b><span id="update-note" aria-live="polite"></span></div>
+      <button class="btn" id="update-btn"></button>
+    </div>
+    <div class="row">
+      <div><b>{{set.autoUpdate}}</b><span>{{set.autoUpdateDesc}}</span></div>
+      <button class="switch" data-key="autoUpdate" role="switch" aria-label="{{set.autoUpdate}}"></button>
+    </div>
   </section>
 </main>
 <script src="settings.js"></script>

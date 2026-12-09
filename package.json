@@ -1,14 +1,14 @@
 {
   "name": "trim-browser",
   "productName": "Trim",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "A lean, customizable desktop browser: Optimize or Advanced mode, low RAM/CPU.",
   "main": "src/main/main.js",
   "private": true,
   "author": "Cafu1107",
   "scripts": {
     "start": "electron .",
-    "test": "node test/i18n.js && node test/run.js onboarding && node test/run.js smoke && node test/run.js restore && node test/run.js security && node test/run.js hittest && node test/run.js extras && node test/run.js windows && node test/run.js language && node test/run.js themes && node test/run.js bookmarks && node test/run.js tasks && node test/run.js reader && node test/run.js groups && node test/run.js split && node test/run.js adblock && node test/run.js https && node test/run.js permissions && node test/run.js clearexit && node test/run.js darksites && node test/run.js newtab",
+    "test": "node test/i18n.js && node test/run.js onboarding && node test/run.js smoke && node test/run.js restore && node test/run.js security && node test/run.js hittest && node test/run.js extras && node test/run.js windows && node test/run.js language && node test/run.js themes && node test/run.js bookmarks && node test/run.js tasks && node test/run.js reader && node test/run.js groups && node test/run.js split && node test/run.js adblock && node test/run.js https && node test/run.js permissions && node test/run.js clearexit && node test/run.js darksites && node test/run.js newtab && node test/run.js update",
     "test:one": "node test/run.js",
     "dist": "electron-builder --win nsis",
     "pack": "electron-builder --win --dir"
@@ -25,7 +25,8 @@
   "dependencies": {
     "@ghostery/adblocker": "^2.20.3",
     "@ghostery/adblocker-electron-preload": "^2.20.3",
-    "@mozilla/readability": "^0.6.0"
+    "@mozilla/readability": "^0.6.0",
+    "electron-updater": "^6.8.11"
   },
   "build": {
     "appId": "io.github.cafu1107.trim",
@@ -64,6 +65,14 @@
       "uninstallerIcon": "assets/icon.ico",
       "license": "LICENSE",
       "deleteAppDataOnUninstall": false
-    }
+    },
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "Cafu1107",
+        "repo": "trim-browser",
+        "releaseType": "release"
+      }
+    ]
   }
 }

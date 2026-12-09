@@ -46,6 +46,7 @@ const DEFAULT_SETTINGS = {
   showHome: false,
   showShield: true,
   darkSites: true, // with a dark theme, darken sites that have no dark mode of their own
+  autoUpdate: true, // check GitHub Releases for a new version every few hours (installed app only)
   alwaysShowDownloads: false,
   bookmarksBar: false,
   readerSize: 19,
@@ -82,6 +83,7 @@ const SCHEMA = {
   showHome: bool,
   showShield: bool,
   darkSites: bool,
+  autoUpdate: bool,
   alwaysShowDownloads: bool,
   bookmarksBar: bool,
   readerSize: oneOf(15, 16, 17, 18, 19, 20, 22, 24, 26, 28),
