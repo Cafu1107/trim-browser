@@ -17,7 +17,7 @@ if (process.env.TRIM_TEST) app.commandLine.appendSwitch('host-resolver-rules', '
 const modes = require('./modes');
 const { createStores } = require('./store');
 const { Shield } = require('./shield');
-const { Sites } = require('./sites');
+const { Sites, siteOf } = require('./sites');
 const adblock = require('./adblock');
 const { Downloads } = require('./downloads');
 const permissions = require('./permissions');
@@ -69,6 +69,7 @@ function createProfile(isPrivate) {
   profile.sites.onChange(() => {
     for (const w of windowsOf(profile)) {
       w.changed();
+      w.tabs.refreshDark();
       w.tabs.forEachInternal((wc) => wc.send('page:event', 'sites', null));
     }
   });
@@ -205,6 +206,16 @@ function colors(w) {
   return { bg: t.bg, symbol: t.text2 };
 }
 
+// Dark sites apply with the setting on and a dark theme in this window (private windows are dark).
+function darkAvailable(w) {
+  return !!S().darkSites && resolvedTheme(!!(w && w.private)).scheme === 'dark';
+}
+
+function darkFor(w, url) {
+  const site = siteOf(url);
+  return !!site && darkAvailable(w) && w.profile.sites.darkOn(site);
+}
+
 function theme(w) {
   const t = resolvedTheme(!!(w && w.private));
   return { id: t.id, scheme: t.scheme, vars: themes.cssVars(t) };
@@ -219,6 +230,7 @@ function applyNativeTheme() {
 function broadcastTheme() {
   for (const w of windows) {
     w.applyColors();
+    w.tabs.refreshDark();
     const th = theme(w);
     w.tabs.forEachInternal((wc) => wc.send('page:event', 'theme', th));
   }
@@ -253,6 +265,7 @@ function applySideEffects(key) {
   if (key.endsWith('OnExit')) markPendingClear();
   if (key === 'theme' || key === 'accent') { applyNativeTheme(); broadcastTheme(); }
   if (key === 'floating') windows.forEach((w) => w.applyRadius());
+  if (key === 'darkSites') windows.forEach((w) => w.tabs.refreshDark());
   if (key === 'language') {
     i18n.setLanguage(S().language);
     for (const p of [normalProfile, privateProfile]) if (p) setSpellcheck(p.session);
@@ -561,6 +574,7 @@ function pageInvoke({ w, tab }, cmd, arg) {
       const a = arg || {};
       const site = String(a.site || '');
       if (a.name === 'shield') w.profile.sites.setShield(site, a.value === 'on');
+      else if (a.name === 'dark') w.profile.sites.setDark(site, a.value === 'on');
       else w.profile.sites.setPermission(site, String(a.name || ''), a.value === 'allow' || a.value === 'block' ? a.value : null);
       return w.profile.sites.list();
     }
@@ -743,6 +757,8 @@ const core = {
   t: (key, vars) => i18n.t(key, vars),
   colors,
   theme,
+  darkAvailable,
+  darkFor,
   publicSettings,
   openWindow,
   countSleep,

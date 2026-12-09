@@ -1,5 +1,5 @@
 'use strict';
-// Per-site choices: ad blocking turned off for a site, and remembered permission decisions
+// Per-site choices: ad blocking or dark mode turned off for a site, and remembered permission decisions
 // (camera, location, ...). The normal profile keeps them in sites.json. A private profile starts
 // from the normal profile's ad-block choices only and keeps everything else in memory, so a
 // private window never writes the sites it visited to disk.
@@ -22,8 +22,9 @@ const validSite = (s) => typeof s === 'string' && s.length > 0 && s.length <= 25
 class Sites {
   constructor(store, base = null) {
     this.store = store; // JsonStore, or null for an in-memory (private) profile
-    const src = store ? store.data : base ? { shieldOff: [...base.shieldOff] } : {};
+    const src = store ? store.data : base ? { shieldOff: [...base.shieldOff], darkOff: [...base.darkOff] } : {};
     this.shieldOff = new Set(Array.isArray(src.shieldOff) ? src.shieldOff.filter(validSite) : []);
+    this.darkOff = new Set(Array.isArray(src.darkOff) ? src.darkOff.filter(validSite) : []);
     this.perms = new Map(); // site -> { camera: 'allow', ... }
     if (src.perms && typeof src.perms === 'object') {
       for (const [site, p] of Object.entries(src.perms)) {
@@ -41,6 +42,7 @@ class Sites {
   _changed() {
     if (this.store) {
       this.store.data.shieldOff = [...this.shieldOff];
+      this.store.data.darkOff = [...this.darkOff];
       this.store.data.perms = Object.fromEntries(this.perms);
       this.store.save();
     }
@@ -55,6 +57,18 @@ class Sites {
     if (!validSite(site) || this.shieldOn(site) === !!on) return false;
     if (on) this.shieldOff.delete(site);
     else this.shieldOff.add(site);
+    this._changed();
+    return true;
+  }
+
+  // ---------------------------------------------------------------- dark sites
+
+  darkOn(site) { return !site || !this.darkOff.has(site); }
+
+  setDark(site, on) {
+    if (!validSite(site) || this.darkOn(site) === !!on) return false;
+    if (on) this.darkOff.delete(site);
+    else this.darkOff.add(site);
     this._changed();
     return true;
   }
@@ -80,17 +94,17 @@ class Sites {
     return true;
   }
 
-  // Forget everything about a site (permissions and the ad-block choice).
+  // Forget everything about a site (permissions, the ad-block and dark choices).
   reset(site) {
-    const had = this.perms.delete(site) | this.shieldOff.delete(site);
+    const had = this.perms.delete(site) | this.shieldOff.delete(site) | this.darkOff.delete(site);
     if (had) this._changed();
     return !!had;
   }
 
   // For the settings page: every site with a choice, alphabetical.
   list() {
-    const sites = new Set([...this.perms.keys(), ...this.shieldOff]);
-    return [...sites].sort().map((site) => ({ site, perms: { ...(this.perms.get(site) || {}) }, shield: this.shieldOn(site) }));
+    const sites = new Set([...this.perms.keys(), ...this.shieldOff, ...this.darkOff]);
+    return [...sites].sort().map((site) => ({ site, perms: { ...(this.perms.get(site) || {}) }, shield: this.shieldOn(site), dark: this.darkOn(site) }));
   }
 }
 

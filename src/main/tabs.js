@@ -2,6 +2,7 @@
 const path = require('path');
 const { WebContentsView } = require('electron');
 const { NEWTAB, isInternal } = require('./url');
+const darksites = require('./darksites');
 
 const ZOOM_STEPS = [0.25, 0.33, 0.5, 0.67, 0.75, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2, 2.5, 3, 4, 5];
 const PRELOAD = path.join(__dirname, '..', 'preload', 'internal.js');
@@ -98,9 +99,10 @@ class TabManager {
         backgroundThrottling: true,
       },
     });
-    view.setBackgroundColor(isInternal(tab.url) ? this.host.internalBg() : '#ffffff');
+    view.setBackgroundColor(this.host.internalBg());
     this.host.decorateView(view);
     tab.view = view;
+    this._look(tab, tab.url);
     tab.sleeping = false;
     tab.crashed = false;
     this._wire(tab);
@@ -149,7 +151,7 @@ class TabManager {
       tab.readerable = false;
       tab.playing = false;
       tab.hasVideo = false;
-      if (!isInternal(details.url)) tab.view && tab.view.setBackgroundColor('#ffffff');
+      this._look(tab, details.url);
     });
 
     wc.on('did-navigate', (_e, url) => {
@@ -640,6 +642,20 @@ class TabManager {
       if (t.view && !t.audible && t.lastActive < cutoff && this.sleep(t)) n++;
     }
     return n;
+  }
+
+  // How a web page looks before and while it paints: the color behind it (the theme's background
+  // when the page will be darkened, so a dark theme never flashes white) and auto dark mode.
+  _look(tab, url) {
+    if (!tab.view || isInternal(url)) return;
+    const dark = this.host.darkFor(url);
+    tab.view.setBackgroundColor(dark ? this.host.internalBg() : '#ffffff');
+    darksites.apply(tab.view.webContents, dark);
+  }
+
+  // Theme, setting or a site's choice changed: re-apply to every awake web page.
+  refreshDark() {
+    for (const t of this.tabs) if (t.view) this._look(t, t.view.webContents.getURL() || t.url);
   }
 
   forEachInternal(fn) {

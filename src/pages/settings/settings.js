@@ -142,9 +142,11 @@
         <label>${esc(T(PERM_LABEL[n]))}<select data-perm="${n}">${option('allow', 'set.siteAllow', v)}${option('block', 'set.siteBlock', v)}${option('ask', 'set.siteAsk', v)}</select></label>`).join('');
       const shield = s.shield ? '' : `
         <label>${esc(T('set.siteShield'))}<select data-perm="shield">${option('on', 'set.siteShieldOn', 'off')}${option('off', 'set.siteShieldOff', 'off')}</select></label>`;
+      const dark = s.dark !== false ? '' : `
+        <label>${esc(T('set.siteDark'))}<select data-perm="dark">${option('on', 'set.siteShieldOn', 'off')}${option('off', 'set.siteShieldOff', 'off')}</select></label>`;
       return `<div class="site" data-site="${esc(s.site)}">
         <div class="site-head"><b>${esc(s.site)}</b><button class="btn sm" data-reset>${esc(T('set.siteReset'))}</button></div>
-        <div class="site-perms">${perms}${shield}</div></div>`;
+        <div class="site-perms">${perms}${shield}${dark}</div></div>`;
     }).join('');
   }
   const loadSites = () => api.invoke('sites').then(renderSites);

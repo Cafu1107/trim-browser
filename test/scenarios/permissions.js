@@ -77,14 +77,15 @@ module.exports = async ({ api, wait, waitFor, page, shot, log, run }) => {
   assert(await page('!!document.querySelector(".sites-empty")'), 'empty message');
 
   // Private window: in memory only
-  sites().setShield('ozel.trim.test', false);
+  const normal = sites(); // api.current follows focus, which moves to the private window
+  normal.setShield('ozel.trim.test', false);
   run('new-private-window');
   await waitFor(() => api.windows.some((w) => w.private && w.win), 'private window');
   const priv = api.windows.find((w) => w.private).profile.sites;
   assert(!priv.shieldOn('ozel.trim.test'), 'private starts from normal ad-block choices');
   priv.setPermission('gizli.trim.test', 'camera', 'allow');
   priv.setShield('gizli.trim.test', false);
-  assert(sites().permission('gizli.trim.test', 'camera') === undefined && sites().shieldOn('gizli.trim.test'), 'private choices stay out of the normal profile');
+  assert(normal.permission('gizli.trim.test', 'camera') === undefined && normal.shieldOn('gizli.trim.test'), 'private choices stay out of the normal profile');
   api.stores.sites.flush();
   assert(!fs.readFileSync(api.stores.sites.file, 'utf8').includes('gizli'), 'private choices not on disk');
 };

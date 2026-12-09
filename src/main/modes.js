@@ -45,6 +45,7 @@ const DEFAULT_SETTINGS = {
   newtabImage: null, // { type, ver } once the user picks an image; not settable through 'set'
   showHome: false,
   showShield: true,
+  darkSites: true, // with a dark theme, darken sites that have no dark mode of their own
   alwaysShowDownloads: false,
   bookmarksBar: false,
   readerSize: 19,
@@ -80,6 +81,7 @@ const SCHEMA = {
   newtabBg: oneOf('none', 'aurora', 'dusk', 'mesh', 'image'),
   showHome: bool,
   showShield: bool,
+  darkSites: bool,
   alwaysShowDownloads: bool,
   bookmarksBar: bool,
   readerSize: oneOf(15, 16, 17, 18, 19, 20, 22, 24, 26, 28),

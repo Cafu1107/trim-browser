@@ -136,6 +136,14 @@ class Window {
     this.win.setTitleBarOverlay({ color: c.bg, symbolColor: c.symbol, height: this._wcoHeight() });
   }
 
+  // Context menu switch for dark mode on the tab's site (only offered while dark sites apply).
+  darkSiteChoice(tab) {
+    const site = siteOf(tab.url);
+    if (!site || !this.core.darkAvailable(this)) return null;
+    const on = this.profile.sites.darkOn(site);
+    return { on, toggle: () => this.profile.sites.setDark(site, !on) };
+  }
+
   // Called when the UI layer (re)loads: it starts with no overlay open.
   uiReady() {
     if (this.overlayOpen) this.setOverlay(false);
@@ -324,6 +332,7 @@ class Window {
     return {
       partition: this.profile.partition,
       internalBg: () => this.core.colors(this).bg,
+      darkFor: (url) => this.core.darkFor(this, url),
       changed: () => this.changed(),
       attach: (v) => this.attach(v),
       detach: (v) => this.detach(v),
@@ -353,6 +362,7 @@ class Window {
           search: (text) => this.tabs.create(searchUrl(text, this.S.searchEngine), { index: this.tabs.childIndex(tab), openerId: tab.id }),
           pip: (point, frame) => reader.pip(tab.view && tab.view.webContents, point, frame),
           reader: tab.readerable ? () => { this.tabs.activate(tab.id); this.toggleReader(); } : null,
+          darkSite: this.darkSiteChoice(tab),
         });
       },
       mediaStarted: (tab) => {
