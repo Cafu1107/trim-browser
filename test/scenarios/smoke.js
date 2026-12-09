@@ -9,8 +9,8 @@ module.exports = async ({ api, wait, waitFor, ui, page, shot, log, run, key }) =
   await loaded();
   await wait(600);
   await shot('10-newtab-optimize');
-  const bg = await page('getComputedStyle(document.querySelector(".search")).borderRadius');
-  assert(bg === '16px', `newtab css applied (got ${bg})`);
+  const bg = await page('getComputedStyle(document.querySelector(".nt-search")).borderRadius');
+  assert(bg === '10px', `newtab css applied (got ${bg})`);
 
   // 2. tracker blocking on a page that pulls in known trackers
   const html = '<title>Takip testi</title><h1>Takip testi</h1>'

@@ -1,0 +1,83 @@
+{
+ "settings": {
+  "onboarded": true,
+  "language": "tr",
+  "newtabStyle": "rich",
+  "windowBounds": {
+   "x": 40,
+   "y": 40,
+   "width": 1280,
+   "height": 800
+  }
+ },
+ "history": {
+  "entries": [
+   {
+    "url": "https://www.google.com/",
+    "title": "Google",
+    "favicon": null,
+    "visits": 40,
+    "last": 1796848030492
+   },
+   {
+    "url": "https://www.youtube.com/",
+    "title": "YouTube",
+    "favicon": null,
+    "visits": 31,
+    "last": 1796847970492
+   },
+   {
+    "url": "https://github.com/",
+    "title": "GitHub",
+    "favicon": null,
+    "visits": 22,
+    "last": 1796847910492
+   },
+   {
+    "url": "https://tr.wikipedia.org/wiki/Anasayfa",
+    "title": "Vikipedi, özgür ansiklopedi",
+    "favicon": null,
+    "visits": 15,
+    "last": 1796847850492
+   },
+   {
+    "url": "https://www.reddit.com/",
+    "title": "Reddit - Dive into anything",
+    "favicon": null,
+    "visits": 9,
+    "last": 1796847790492
+   },
+   {
+    "url": "https://web.whatsapp.com/",
+    "title": "WhatsApp",
+    "favicon": null,
+    "visits": 7,
+    "last": 1796847730492
+   },
+   {
+    "url": "https://www.ntv.com.tr/",
+    "title": "NTV - Haberler, son dakika haberleri ve güncel haberler",
+    "favicon": null,
+    "visits": 4,
+    "last": 1796847670492
+   }
+  ]
+ },
+ "stats": {
+  "blockedTotal": 1284,
+  "sleptTotal": 37
+ },
+ "session": {
+  "windows": [
+   {
+    "tabs": [
+     {
+      "url": "trim://newtab/",
+      "title": ""
+     }
+    ],
+    "active": 0
+   }
+  ]
+ }
+}

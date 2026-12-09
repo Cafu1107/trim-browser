@@ -4,15 +4,13 @@
   const $ = (s) => document.querySelector(s);
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
-  function greet() {
-    const h = new Date().getHours();
-    const g = T(h < 5 ? 'nt.night' : h < 12 ? 'nt.morning' : h < 18 ? 'nt.day' : h < 22 ? 'nt.evening' : 'nt.night');
-    const date = new Date().toLocaleDateString(T.lang, { weekday: 'long', day: 'numeric', month: 'long' });
-    $('#greet').textContent = `${g} · ${date}`;
-    $('#clock').textContent = new Date().toLocaleTimeString(T.lang, { hour: '2-digit', minute: '2-digit' });
+  function tick() {
+    const now = new Date();
+    $('#date').textContent = now.toLocaleDateString(T.lang, { weekday: 'long', day: 'numeric', month: 'long' });
+    $('#clock').textContent = now.toLocaleTimeString(T.lang, { hour: '2-digit', minute: '2-digit' });
   }
-  greet();
-  setInterval(greet, 15_000);
+  tick();
+  setInterval(tick, 15_000);
 
   function applySettings(s, engines) {
     document.body.classList.toggle('rich', s.newtabStyle === 'rich');
@@ -28,11 +26,15 @@
   }
 
   function renderSites(list) {
-    $('#sites').innerHTML = list.slice(0, 8).map((s) => {
-      const name = s.title && s.title.length < 28 ? s.title : host(s.url);
-      const letter = host(s.url).charAt(0).toUpperCase();
+    const items = (Array.isArray(list) ? list : []).slice(0, 8);
+    $('#sites-empty').hidden = items.length > 0;
+    $('#sites').innerHTML = items.map((s) => {
+      const h = host(s.url);
+      const name = s.title && s.title.trim() ? s.title.trim() : h;
+      const letter = h.charAt(0).toUpperCase();
       const ico = s.favicon ? `<img src="${esc(s.favicon)}" alt="" data-letter="${esc(letter)}">` : esc(letter);
-      return `<a class="site" href="${esc(s.url)}" title="${esc(s.url)}"><span class="site-ico">${ico}</span><span>${esc(name)}</span></a>`;
+      const hostCol = name.toLowerCase() === h.toLowerCase() ? '' : `<span class="host">${esc(h)}</span>`;
+      return `<a class="site" href="${esc(s.url)}" title="${esc(s.url)}"><span class="fav">${ico}</span><span class="name">${esc(name)}</span>${hostCol}</a>`;
     }).join('');
   }
   $('#sites').addEventListener('error', (e) => {

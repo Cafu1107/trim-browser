@@ -13,9 +13,8 @@
 <body>
 <div class="ambient" aria-hidden="true"><i class="a1"></i><i class="a2"></i></div>
 <main class="wrap">
-  <p id="greet" class="greet"></p>
-  <p id="clock" class="clock"></p>
-  <form id="search" class="search" role="search" autocomplete="off">
+  <p class="when"><span id="clock" class="clock"></span><span id="date" class="date"></span></p>
+  <form id="search" class="nt-search" role="search" autocomplete="off">
     <svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.4-4.4"/></svg>
     <input id="q" type="text" spellcheck="false" placeholder="{{nt.searchPh}}" aria-label="{{nt.searchPh}}">
   </form>
@@ -27,9 +26,13 @@
       <p class="muted">{{nt.privateMuted}}</p>
     </div>
   </section>
-  <nav id="sites" class="sites" aria-label="{{nt.sites}}"></nav>
-  <p id="stats" class="stats"></p>
+  <section id="top" class="top" aria-labelledby="top-h">
+    <h2 id="top-h" class="label">{{nt.sites}}</h2>
+    <nav id="sites" class="sites" aria-labelledby="top-h"></nav>
+    <p id="sites-empty" class="sites-empty" hidden>{{nt.sitesEmpty}}</p>
+  </section>
 </main>
+<p id="stats" class="stats"></p>
 <script src="newtab.js"></script>
 </body>
 </html>

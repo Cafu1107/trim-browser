@@ -8,7 +8,7 @@
   "author": "Cafu1107",
   "scripts": {
     "start": "electron .",
-    "test": "node test/i18n.js && node test/run.js onboarding && node test/run.js smoke && node test/run.js restore && node test/run.js security && node test/run.js hittest && node test/run.js extras && node test/run.js windows && node test/run.js language && node test/run.js themes && node test/run.js bookmarks && node test/run.js tasks && node test/run.js reader && node test/run.js groups && node test/run.js split && node test/run.js adblock && node test/run.js https && node test/run.js permissions && node test/run.js clearexit && node test/run.js darksites",
+    "test": "node test/i18n.js && node test/run.js onboarding && node test/run.js smoke && node test/run.js restore && node test/run.js security && node test/run.js hittest && node test/run.js extras && node test/run.js windows && node test/run.js language && node test/run.js themes && node test/run.js bookmarks && node test/run.js tasks && node test/run.js reader && node test/run.js groups && node test/run.js split && node test/run.js adblock && node test/run.js https && node test/run.js permissions && node test/run.js clearexit && node test/run.js darksites && node test/run.js newtab",
     "test:one": "node test/run.js",
     "dist": "electron-builder --win nsis",
     "pack": "electron-builder --win --dir"

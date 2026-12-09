@@ -1105,7 +1105,10 @@
     // the UI layer goes over the pages so the pointer keeps reaching it
     Overlay.open('split-drag', { layer: false, onClose: () => endSplitDrag() });
   });
-  els.spDiv.addEventListener('pointermove', (e) => {
+  // Move and release are watched on the whole window: putting the UI layer over the pages at
+  // the start of the drag can drop the divider's pointer capture, and a release that never
+  // reaches the divider would leave the UI covering the pages.
+  window.addEventListener('pointermove', (e) => {
     if (!splitDrag || e.pointerId !== splitDrag.pointerId) return;
     const box = els.holeInner.getBoundingClientRect();
     splitDrag.ratio = Math.min(0.85, Math.max(0.15, (e.clientX - box.left - SPLIT_GAP / 2) / Math.max(1, box.width - SPLIT_GAP)));
@@ -1131,8 +1134,8 @@
     Overlay.close('split-drag'); // runs endSplitDrag
     gz.cmd('focus-page');
   };
-  els.spDiv.addEventListener('pointerup', releaseSplit);
-  els.spDiv.addEventListener('pointercancel', releaseSplit);
+  window.addEventListener('pointerup', releaseSplit, true);
+  window.addEventListener('pointercancel', releaseSplit, true);
   els.spDiv.addEventListener('dblclick', () => { gz.cmd('split-ratio', { ratio: 0.5, done: true }); renderSplit(0.5); });
 
   // ------------------------------------------------------------ group editor (chip right-click, new group)
