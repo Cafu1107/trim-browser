@@ -1,7 +1,7 @@
 {
   "name": "trim-browser",
   "productName": "Trim",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "A lean, customizable desktop browser: Optimize or Advanced mode, low RAM/CPU.",
   "main": "src/main/main.js",
   "private": true,
@@ -9,10 +9,13 @@
   "scripts": {
     "start": "electron .",
     "test": "node test/i18n.js && node test/run.js onboarding && node test/run.js smoke && node test/run.js restore && node test/run.js security && node test/run.js hittest && node test/run.js extras && node test/run.js windows && node test/run.js language && node test/run.js themes && node test/run.js bookmarks && node test/run.js tasks && node test/run.js reader && node test/run.js groups && node test/run.js split && node test/run.js adblock && node test/run.js https && node test/run.js permissions && node test/run.js clearexit",
-    "test:one": "node test/run.js"
+    "test:one": "node test/run.js",
+    "dist": "electron-builder --win nsis",
+    "pack": "electron-builder --win --dir"
   },
   "devDependencies": {
-    "electron": "^45.6.1"
+    "electron": "^45.6.1",
+    "electron-builder": "^26.18.0"
   },
   "license": "GPL-3.0-only",
   "repository": {
@@ -20,7 +23,47 @@
     "url": "https://github.com/Cafu1107/trim-browser.git"
   },
   "dependencies": {
-    "@ghostery/adblocker-electron": "^2.20.3",
+    "@ghostery/adblocker": "^2.20.3",
+    "@ghostery/adblocker-electron-preload": "^2.20.3",
     "@mozilla/readability": "^0.6.0"
+  },
+  "build": {
+    "appId": "io.github.cafu1107.trim",
+    "productName": "Trim",
+    "copyright": "Copyright © 2026 Cafu1107",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "src/**/*",
+      "assets/icon.*",
+      "package.json",
+      "LICENSE",
+      "!**/*.map"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "assets/icon.ico",
+      "artifactName": "Trim-Setup-${version}.exe"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Trim",
+      "installerIcon": "assets/icon.ico",
+      "uninstallerIcon": "assets/icon.ico",
+      "license": "LICENSE",
+      "deleteAppDataOnUninstall": false
+    }
   }
 }

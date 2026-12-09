@@ -10,6 +10,11 @@
 </p>
 
 <p align="center">
+  <a href="https://github.com/Cafu1107/trim-browser/releases/latest/download/Trim-Setup-0.2.0.exe"><img src="https://img.shields.io/badge/Download_for_Windows-Trim_0.2.0-8f9bff?style=for-the-badge&logo=windows&logoColor=white" alt="Download Trim for Windows"></a>
+</p>
+
+<p align="center">
+  <a href="https://github.com/Cafu1107/trim-browser/releases/latest"><img src="https://img.shields.io/github/v/release/Cafu1107/trim-browser" alt="Latest release"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0-blue" alt="License: GPL-3.0"></a>
   <img src="https://img.shields.io/badge/Electron-45-47848f?logo=electron&logoColor=white" alt="Electron 45">
   <img src="https://img.shields.io/badge/platform-Windows-0078d4?logo=windows&logoColor=white" alt="Platform: Windows">
@@ -62,16 +67,11 @@ Ad and tracker blocking is on in both.
 
 ## Getting started
 
-There is no installer yet, so for now Trim runs from source. You need [Node.js](https://nodejs.org) 20 or newer and Git.
+1. Download [Trim-Setup-0.2.0.exe](https://github.com/Cafu1107/trim-browser/releases/latest/download/Trim-Setup-0.2.0.exe) (Windows 10/11, 64-bit).
+2. Run it. If Windows shows "Windows protected your PC", click **More info → Run anyway** (see the FAQ).
+3. Pick a mode on the first screen, or press Enter for the recommended one.
 
-```
-git clone https://github.com/Cafu1107/trim-browser.git
-cd trim-browser
-npm install
-npm start
-```
-
-Your profile (settings, history, bookmarks, session) is stored in `%APPDATA%\Trim`.
+Your profile (settings, history, bookmarks, session) is stored in `%APPDATA%\Trim`. Uninstalling keeps it.
 
 <details>
 <summary><b>Keyboard shortcuts</b></summary>
@@ -101,6 +101,9 @@ Your profile (settings, history, bookmarks, session) is stored in `%APPDATA%\Tri
 
 ## FAQ
 
+**Why does Windows warn "Windows protected your PC"?**
+The installer is not code-signed yet (a certificate costs money), so SmartScreen does not know it. Click **More info → Run anyway**. The source is all here, and each release is built from the tagged commit.
+
 **Does Netflix, Disney+ or Spotify work?**
 Not yet. They need Widevine DRM, which plain Electron does not include.
 
@@ -116,9 +119,16 @@ Electron runs there, but Trim is built and tested on Windows only.
 <details>
 <summary><b>For developers</b></summary>
 
+Run from source with [Node.js](https://nodejs.org) 20 or newer:
+
 ```
+git clone https://github.com/Cafu1107/trim-browser.git
+cd trim-browser
+npm install
+npm start
 npm test                     # translation check + 18 end-to-end scenarios
 npm run test:one -- split    # a single scenario
+npm run dist                 # installer in dist/
 ```
 
 The scenarios in `test/scenarios/` drive the real app against a throwaway profile and save window screenshots to `test/shots/`. The ad blocking test downloads the filter lists once and caches them.
@@ -152,4 +162,4 @@ Bug reports and ideas are welcome in [Issues](https://github.com/Cafu1107/trim-b
 
 Bilgisayarına göre ayarlanan hafif bir masaüstü tarayıcı. İlk açılışta RAM ve işlemciye bakıp **Optimize** (boşta kalan sekmeleri 10 dakikada uyutur, sade arayüz) ya da **Gelişmiş** (dikey sekmeler, komut paleti, yüzen sayfa) modunu önerir; her ayar sonradan tek tek değiştirilebilir.
 
-Reklam ve izleyici engelleme, yalnızca HTTPS modu, sekme grupları, bölünmüş ekran, okuma modu, görev yöneticisi, temalar, Chrome/Edge/Brave'den yer imi aktarma ve gizli pencere içerir. Arayüz Türkçe, İngilizce, Almanca ve İspanyolca. Şimdilik kurulum dosyası yok; yukarıdaki "Getting started" adımlarıyla kaynak koddan çalışır.
+Reklam ve izleyici engelleme, yalnızca HTTPS modu, sekme grupları, bölünmüş ekran, okuma modu, görev yöneticisi, temalar, Chrome/Edge/Brave'den yer imi aktarma ve gizli pencere içerir. Arayüz Türkçe, İngilizce, Almanca ve İspanyolca. [Kurulum dosyasını indir](https://github.com/Cafu1107/trim-browser/releases/latest/download/Trim-Setup-0.2.0.exe) (Windows 10/11, 64 bit). İmzasız olduğu için Windows "Bilgisayarınız korundu" uyarısı verirse **Ek bilgi → Yine de çalıştır**'a tıkla.
