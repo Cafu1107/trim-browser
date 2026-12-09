@@ -11,6 +11,8 @@
 
 <p align="center">
   <a href="https://github.com/Cafu1107/trim-browser/releases/latest/download/Trim-Setup-0.2.0.exe"><img src="https://img.shields.io/badge/Download_for_Windows-Trim_0.2.0-8f9bff?style=for-the-badge&logo=windows&logoColor=white" alt="Download Trim for Windows"></a>
+  <br>
+  <a href="https://cafu1107.github.io/trim-browser/">Website</a> · <a href="https://github.com/Cafu1107/trim-browser/releases/tag/v0.2.0">Release notes</a>
 </p>
 
 <p align="center">

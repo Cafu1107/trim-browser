@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; font-src 'self'; script-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta name="referrer" content="no-referrer">
+  <meta name="color-scheme" content="light">
+  <title>Trim: a lean desktop browser for Windows</title>
+  <meta name="description" content="Trim is a desktop browser with less in it. Ads blocked before they load, idle tabs that give memory back, and a window you can strip down. Free, GPL-3.0, Windows 10/11.">
+  <meta property="og:title" content="Trim: a lean desktop browser">
+  <meta property="og:description" content="Ads blocked before they load, idle tabs that give memory back, and a window you can strip down. Free and open source.">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://cafu1107.github.io/trim-browser/">
+  <meta property="og:image" content="https://cafu1107.github.io/trim-browser/screenshots/hero.png">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="preload" href="fonts/archivo-latin-wdth-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="fonts/ibm-plex-sans-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="site.css">
+  <script src="site.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main" data-t="skip">Skip to content</a>
+
+<header class="masthead">
+  <a class="brand" href="./" aria-label="Trim home">
+    <svg class="mark" viewBox="0 0 56 56" aria-hidden="true"><path d="M26 8A20 20 0 1 0 46 28H26Z"/><path class="cut" d="M31 3A20 20 0 0 1 51 23H31Z"/></svg>
+    <span>Trim</span>
+  </a>
+  <p class="doc-id"><span data-t="docid">Product datasheet</span> · Rev. 0.2.0</p>
+  <nav class="top-nav" aria-label="Site">
+    <div class="lang" role="group" aria-label="Language">
+      <button type="button" data-lang="en" aria-pressed="true">EN</button>
+      <button type="button" data-lang="tr" aria-pressed="false">TR</button>
+    </div>
+    <a href="https://github.com/Cafu1107/trim-browser">GitHub</a>
+  </nav>
+</header>
+
+<main id="main">
+  <section class="intro" aria-labelledby="title">
+    <div class="intro-text">
+      <h1 id="title">Trim</h1>
+      <p class="lede" data-t="lede">A desktop browser with less in it. Ads are stopped before they load, tabs you have stopped looking at give their memory back, and every part of the window can be switched off.</p>
+      <div class="actions">
+        <a class="btn" href="https://github.com/Cafu1107/trim-browser/releases/download/v0.2.0/Trim-Setup-0.2.0.exe" data-t="download">Download for Windows</a>
+        <a class="link" href="https://github.com/Cafu1107/trim-browser/releases/tag/v0.2.0" data-t="notes">Release notes</a>
+      </div>
+      <p class="fine" data-t="fine">Free and open source. The installer is not code-signed yet, so Windows may ask you to confirm. <a href="#limits">Why</a></p>
+    </div>
+
+    <dl class="spec" aria-label="Specification">
+      <div><dt data-t="s.version">Version</dt><dd>0.2.0</dd></div>
+      <div><dt data-t="s.date">Released</dt><dd data-t="s.dateV">9 Dec 2026</dd></div>
+      <div><dt data-t="s.os">Runs on</dt><dd data-t="s.osV">Windows 10 / 11, 64-bit</dd></div>
+      <div><dt data-t="s.size">Installer</dt><dd>122 MB</dd></div>
+      <div><dt data-t="s.engine">Engine</dt><dd>Chromium 156 <span class="dim">(Electron 45)</span></dd></div>
+      <div><dt data-t="s.lang">Interface</dt><dd>EN · TR · DE · ES</dd></div>
+      <div><dt data-t="s.license">License</dt><dd>GPL-3.0</dd></div>
+      <div><dt data-t="s.price">Price</dt><dd data-t="s.priceV">None. No account, no telemetry.</dd></div>
+    </dl>
+
+    <figure class="fig fig-wide">
+      <div class="crop">
+        <i class="cm tl"></i><i class="cm tr"></i><i class="cm bl"></i><i class="cm br"></i>
+        <img src="img/hero.webp" srcset="img/hero-960.webp 960w, img/hero.webp 1440w" sizes="(min-width: 1240px) 1140px, 92vw" width="1440" height="900"
+          alt="Trim in the Advanced preset: a vertical tab list with two colored groups, and Wikipedia and MDN open side by side in split view" data-t-alt="a.hero">
+      </div>
+      <figcaption><b>Fig. 1</b> <span data-t="f1">Advanced preset. Vertical tabs in two groups; Wikipedia and MDN in split view.</span></figcaption>
+    </figure>
+  </section>
+
+  <section class="sheet" aria-labelledby="h-presets">
+    <div class="rail">
+      <h2 id="h-presets" data-t="h.presets">Two presets, one browser</h2>
+      <p data-t="r.presets">On first run Trim reads your memory and core count and suggests a preset: Optimize below 12 GB or 6 cores, Advanced above. Change any single setting later and the preset becomes Custom.</p>
+    </div>
+    <div class="body">
+      <table class="table">
+        <caption class="sr" data-t="c.presets">Settings each preset turns on</caption>
+        <thead><tr><th scope="col" data-t="t.setting">Setting</th><th scope="col">Optimize</th><th scope="col" data-t="t.adv">Advanced</th></tr></thead>
+        <tbody>
+          <tr><th scope="row" data-t="t.sleep">Idle tabs sleep after</th><td class="num">10 min</td><td class="num">45 min</td></tr>
+          <tr><th scope="row" data-t="t.layout">Tab layout</th><td data-t="t.top">Along the top</td><td data-t="t.side">Vertical sidebar</td></tr>
+          <tr><th scope="row" data-t="t.palette">Command palette <kbd>Ctrl K</kbd></th><td data-t="off">Off</td><td data-t="on">On</td></tr>
+          <tr><th scope="row" data-t="t.float">Floating page</th><td data-t="off">Off</td><td data-t="on">On</td></tr>
+          <tr><th scope="row" data-t="t.anim">Animations</th><td data-t="t.reduced">Reduced</td><td data-t="t.full">Full</td></tr>
+          <tr><th scope="row" data-t="t.newtab">New tab page</th><td data-t="t.simple">Plain</td><td data-t="t.rich">Clock, ambient light, stats</td></tr>
+          <tr><th scope="row" data-t="t.block">Ad and tracker blocking</th><td data-t="on">On</td><td data-t="on">On</td></tr>
+        </tbody>
+      </table>
+      <figure class="fig">
+        <div class="crop">
+          <i class="cm tl"></i><i class="cm tr"></i><i class="cm bl"></i><i class="cm br"></i>
+          <img src="img/onboarding-960.webp" srcset="img/onboarding-960.webp 960w, img/onboarding.webp 1440w" sizes="(min-width: 1240px) 860px, 92vw" width="1440" height="900" loading="lazy"
+            alt="The first-run screen: two cards, Optimize and Advanced, with Advanced marked as recommended for a 32 GB, 32-core computer" data-t-alt="a.onb">
+        </div>
+        <figcaption><b>Fig. 2</b> <span data-t="f2">The only first-run screen. Enter accepts the suggestion; Skip does the same.</span></figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section class="sheet" aria-labelledby="h-block">
+    <div class="rail">
+      <h2 id="h-block" data-t="h.block">Blocking and privacy</h2>
+      <p data-t="r.block">Requests to ad and tracking servers are cancelled before they leave the machine, which is where most of the speed on heavy sites comes from.</p>
+    </div>
+    <div class="body">
+      <figure class="fig">
+        <div class="crop">
+          <i class="cm tl"></i><i class="cm tr"></i><i class="cm bl"></i><i class="cm br"></i>
+          <img src="img/adblock-960.webp" srcset="img/adblock-960.webp 960w, img/adblock.webp 1440w" sizes="(min-width: 1240px) 860px, 92vw" width="1440" height="900" loading="lazy"
+            alt="The shield panel over a dictionary site: 17 ads and trackers blocked, with switches for blocking and for this site" data-t-alt="a.block">
+        </div>
+        <figcaption><b>Fig. 3</b> <span data-t="f3">Shield panel. Counts are per page; the second switch remembers the site.</span></figcaption>
+      </figure>
+      <dl class="rows">
+        <div><dt data-t="b.lists">Filter lists</dt><dd>EasyList, EasyPrivacy, uBlock Origin</dd></div>
+        <div><dt data-t="b.update">List updates</dt><dd data-t="b.updateV">Weekly, parsed in a background thread so the window never stalls</dd></div>
+        <div><dt data-t="b.site">Per site</dt><dd data-t="b.siteV">Blocking can be turned off for one site and stays off</dd></div>
+        <div><dt data-t="b.https">HTTPS-only</dt><dd data-t="b.httpsV">On by default. Plain HTTP pages show a warning first</dd></div>
+        <div><dt data-t="b.perm">Permissions</dt><dd data-t="b.permV">Camera and microphone asked separately, remembered per site, listed in Settings</dd></div>
+        <div><dt data-t="b.exit">On exit</dt><dd data-t="b.exitV">Optionally clears history, cache and cookies</dd></div>
+        <div><dt data-t="b.priv">Private windows</dt><dd data-t="b.privV">One in-memory session, wiped when the last private window closes</dd></div>
+      </dl>
+    </div>
+  </section>
+
+  <section class="sheet" aria-labelledby="h-tabs">
+    <div class="rail">
+      <h2 id="h-tabs" data-t="h.tabs">Tabs and reading</h2>
+      <p data-t="r.tabs">Sleeping tabs keep their place, title and icon. They reload when you click them, and tabs playing sound never sleep.</p>
+    </div>
+    <div class="body">
+      <dl class="rows">
+        <div><dt data-t="x.groups">Tab groups</dt><dd data-t="x.groupsV">Named, colored, collapsible; saved with the session</dd></div>
+        <div><dt data-t="x.split">Split view</dt><dd data-t="x.splitV">Two tabs side by side with a draggable divider</dd></div>
+        <div><dt data-t="x.layout">Layout</dt><dd data-t="x.layoutV">Vertical or along the top; <kbd>Ctrl Shift ,</kbd> switches</dd></div>
+        <div><dt data-t="x.reader">Reader mode</dt><dd data-t="x.readerV"><kbd>F9</kbd>. Serif or sans, three widths, light, dark or paper</dd></div>
+        <div><dt data-t="x.pip">Picture-in-picture</dt><dd data-t="x.pipV">For any page video</dd></div>
+        <div><dt data-t="x.tasks">Task manager</dt><dd data-t="x.tasksV"><kbd>Shift Esc</kbd>. Memory and CPU for every process, and what lives in it</dd></div>
+        <div><dt data-t="x.bm">Bookmarks</dt><dd data-t="x.bmV">Bar, folders, search; import from Chrome, Edge and Brave</dd></div>
+      </dl>
+      <figure class="fig">
+        <div class="crop">
+          <i class="cm tl"></i><i class="cm tr"></i><i class="cm bl"></i><i class="cm br"></i>
+          <img src="img/reader-960.webp" srcset="img/reader-960.webp 960w, img/reader.webp 1440w" sizes="(min-width: 1240px) 860px, 92vw" width="1440" height="900" loading="lazy"
+            alt="Reader mode showing a Wikipedia article about hot air balloons in a dark theme with a serif title" data-t-alt="a.reader">
+        </div>
+        <figcaption><b>Fig. 4</b> <span data-t="f4">Reader mode on a long article. The page is cleaned twice: once when read, again when shown.</span></figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section class="sheet" aria-labelledby="h-look">
+    <div class="rail">
+      <h2 id="h-look" data-t="h.look">Appearance</h2>
+      <p data-t="r.look">Six themes plus System, which follows Windows. Pages see the choice too. Accent color, compact density and the new tab background (your own image included) are separate settings.</p>
+    </div>
+    <div class="body">
+      <table class="table themes">
+        <caption class="sr" data-t="c.themes">Themes with their background and accent colors</caption>
+        <thead><tr><th scope="col" data-t="t.theme">Theme</th><th scope="col" data-t="t.scheme">Scheme</th><th scope="col" data-t="t.bg">Background</th><th scope="col" data-t="t.accent">Accent</th></tr></thead>
+        <tbody>
+          <tr><th scope="row" data-t="th.night">Night</th><td data-t="dark">Dark</td><td><span class="chip c-night-bg"></span><code>#0c0c0f</code></td><td><span class="chip c-night-ac"></span><code>#8f9bff</code></td></tr>
+          <tr><th scope="row" data-t="th.day">Day</th><td data-t="light">Light</td><td><span class="chip c-day-bg"></span><code>#eceef3</code></td><td><span class="chip c-day-ac"></span><code>#5560e6</code></td></tr>
+          <tr><th scope="row" data-t="th.ocean">Ocean</th><td data-t="dark">Dark</td><td><span class="chip c-ocean-bg"></span><code>#09101b</code></td><td><span class="chip c-ocean-ac"></span><code>#5cc8ff</code></td></tr>
+          <tr><th scope="row" data-t="th.forest">Forest</th><td data-t="dark">Dark</td><td><span class="chip c-forest-bg"></span><code>#0a110d</code></td><td><span class="chip c-forest-ac"></span><code>#4fd1a5</code></td></tr>
+          <tr><th scope="row" data-t="th.ember">Ember</th><td data-t="dark">Dark</td><td><span class="chip c-ember-bg"></span><code>#120d0b</code></td><td><span class="chip c-ember-ac"></span><code>#ff9f6b</code></td></tr>
+          <tr><th scope="row" data-t="th.sand">Sand</th><td data-t="light">Light</td><td><span class="chip c-sand-bg"></span><code>#eee7dc</code></td><td><span class="chip c-sand-ac"></span><code>#bc5d28</code></td></tr>
+        </tbody>
+      </table>
+      <div class="pair">
+        <figure class="fig">
+          <div class="crop">
+            <i class="cm tl"></i><i class="cm tr"></i><i class="cm bl"></i><i class="cm br"></i>
+            <img src="img/newtab-960.webp" width="960" height="600" loading="lazy"
+              alt="New tab page in the Ocean theme with the aurora background, a large clock and shortcuts to three sites" data-t-alt="a.newtab">
+          </div>
+          <figcaption><b>Fig. 5</b> <span data-t="f5">Ocean theme, aurora background.</span></figcaption>
+        </figure>
+        <figure class="fig">
+          <div class="crop">
+            <i class="cm tl"></i><i class="cm tr"></i><i class="cm bl"></i><i class="cm br"></i>
+            <img src="img/settings-960.webp" width="960" height="600" loading="lazy"
+              alt="The settings page in the Day theme, showing presets, tab sleeping and the theme picker" data-t-alt="a.settings">
+          </div>
+          <figcaption><b>Fig. 6</b> <span data-t="f6">Settings in the Day theme, with live memory use at the top.</span></figcaption>
+        </figure>
+      </div>
+    </div>
+  </section>
+
+  <section class="sheet" aria-labelledby="h-keys">
+    <div class="rail">
+      <h2 id="h-keys" data-t="h.keys">Keyboard</h2>
+      <p data-t="r.keys">Shortcuts work the same whether focus is in a page or in the browser's own controls.</p>
+    </div>
+    <div class="body">
+      <dl class="keys">
+        <div><dt><kbd>Ctrl T</kbd></dt><dd data-t="k.t">New tab</dd></div>
+        <div><dt><kbd>Ctrl Shift T</kbd></dt><dd data-t="k.st">Reopen closed tab</dd></div>
+        <div><dt><kbd>Ctrl Shift N</kbd></dt><dd data-t="k.sn">Private window</dd></div>
+        <div><dt><kbd>Ctrl K</kbd></dt><dd data-t="k.k">Command palette</dd></div>
+        <div><dt><kbd>Ctrl L</kbd></dt><dd data-t="k.l">Address bar</dd></div>
+        <div><dt><kbd>Ctrl F</kbd></dt><dd data-t="k.f">Find in page</dd></div>
+        <div><dt><kbd>Ctrl D</kbd></dt><dd data-t="k.d">Bookmark page</dd></div>
+        <div><dt><kbd>Ctrl H</kbd></dt><dd data-t="k.h">History</dd></div>
+        <div><dt><kbd>Ctrl J</kbd></dt><dd data-t="k.j">Downloads</dd></div>
+        <div><dt><kbd>F9</kbd></dt><dd data-t="k.f9">Reader mode</dd></div>
+        <div><dt><kbd>Shift Esc</kbd></dt><dd data-t="k.esc">Task manager</dd></div>
+        <div><dt><kbd>Ctrl Shift Del</kbd></dt><dd data-t="k.del">Clear browsing data</dd></div>
+      </dl>
+    </div>
+  </section>
+
+  <section class="sheet" id="limits" aria-labelledby="h-limits">
+    <div class="rail">
+      <h2 id="h-limits" data-t="h.limits">Known limits</h2>
+      <p data-t="r.limits">Things Trim does not do yet, stated plainly so you can decide before installing.</p>
+    </div>
+    <div class="body">
+      <dl class="rows limits">
+        <div><dt data-t="l.sign">Unsigned installer</dt><dd data-t="l.signV">Windows SmartScreen does not know the file yet. Choose <b>More info</b>, then <b>Run anyway</b>. Every release is built from a tagged commit in the public repository.</dd></div>
+        <div><dt data-t="l.drm">Netflix, Disney+, Spotify</dt><dd data-t="l.drmV">Do not play. They need Widevine DRM, which plain Electron does not include.</dd></div>
+        <div><dt data-t="l.ext">Chrome extensions</dt><dd data-t="l.extV">Not supported. Ad blocking is built in instead.</dd></div>
+        <div><dt data-t="l.mem">Memory per page</dt><dd data-t="l.memV">About the same as Chrome, because the engine is Chromium. The savings come from sleeping tabs, sessions that restore asleep, and ads that never load.</dd></div>
+        <div><dt data-t="l.os">macOS, Linux</dt><dd data-t="l.osV">Electron runs there, but Trim is only built and tested on Windows.</dd></div>
+      </dl>
+    </div>
+  </section>
+
+  <section class="sheet" aria-labelledby="h-src">
+    <div class="rail">
+      <h2 id="h-src" data-t="h.src">Source</h2>
+      <p data-t="r.src">GPL-3.0. Eighteen end-to-end tests drive the real app and take screenshots on every change.</p>
+    </div>
+    <div class="body">
+<pre class="code" aria-label="Build from source"><code>git clone https://github.com/Cafu1107/trim-browser.git
+cd trim-browser
+npm install
+npm start      <span class="dim"># run</span>
+npm test       <span class="dim"># translations + 18 scenarios</span>
+npm run dist   <span class="dim"># installer in dist/</span></code></pre>
+      <p class="after-code"><a class="link" href="https://github.com/Cafu1107/trim-browser" data-t="repo">Repository</a> <a class="link" href="https://github.com/Cafu1107/trim-browser/issues" data-t="issues">Report a problem</a></p>
+    </div>
+  </section>
+</main>
+
+<footer class="foot">
+  <p>Trim 0.2.0 · GPL-3.0 · <span data-t="foot">This page loads nothing from other servers: no scripts, fonts or trackers.</span></p>
+  <a class="btn btn-quiet" href="https://github.com/Cafu1107/trim-browser/releases/download/v0.2.0/Trim-Setup-0.2.0.exe" data-t="download2">Download Trim 0.2.0</a>
+</footer>
+</body>
+</html>

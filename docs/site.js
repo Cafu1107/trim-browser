@@ -1,0 +1,102 @@
+'use strict';
+// English is in the HTML; this swaps in Turkish and remembers the choice.
+(() => {
+  const TR = {
+    skip: 'İçeriğe geç',
+    docid: 'Ürün veri sayfası',
+    lede: 'İçinde daha az şey olan bir masaüstü tarayıcı. Reklamlar yüklenmeden durdurulur, bakmadığın sekmeler belleği geri verir ve pencerenin her parçası kapatılabilir.',
+    download: 'Windows için indir',
+    download2: "Trim 0.2.0'ı indir",
+    notes: 'Sürüm notları',
+    fine: 'Ücretsiz ve açık kaynak. Kurulum dosyası henüz imzalı değil, bu yüzden Windows onay isteyebilir. <a href="#limits">Neden</a>',
+    's.version': 'Sürüm', 's.date': 'Yayın', 's.dateV': '9 Ara 2026', 's.os': 'Sistem', 's.osV': 'Windows 10 / 11, 64 bit',
+    's.size': 'Kurulum', 's.engine': 'Motor', 's.lang': 'Arayüz', 's.license': 'Lisans', 's.price': 'Ücret',
+    's.priceV': 'Yok. Hesap yok, veri toplama yok.',
+    f1: 'Gelişmiş ön ayar. İki grupta dikey sekmeler; bölünmüş ekranda Wikipedia ve MDN.',
+    'h.presets': 'İki ön ayar, tek tarayıcı',
+    'r.presets': "İlk açılışta Trim bellek ve çekirdek sayına bakıp bir ön ayar önerir: 12 GB ya da 6 çekirdeğin altında Optimize, üstünde Gelişmiş. Sonradan tek bir ayarı değiştirirsen ön ayar Özel olur.",
+    'c.presets': 'Her ön ayarın açtığı ayarlar',
+    't.setting': 'Ayar', 't.adv': 'Gelişmiş', 't.sleep': 'Boştaki sekme uyur', 't.layout': 'Sekme düzeni', 't.top': 'Üstte', 't.side': 'Solda dikey panel',
+    't.palette': 'Komut paleti <kbd>Ctrl K</kbd>', 't.float': 'Yüzen sayfa', 't.anim': 'Animasyonlar', 't.reduced': 'Azaltılmış', 't.full': 'Tam',
+    't.newtab': 'Yeni sekme sayfası', 't.simple': 'Sade', 't.rich': 'Saat, ortam ışığı, istatistik', 't.block': 'Reklam ve izleyici engelleme',
+    on: 'Açık', off: 'Kapalı',
+    f2: 'Tek ilk açılış ekranı. Enter öneriyi kabul eder; Atla da aynısını yapar.',
+    'h.block': 'Engelleme ve gizlilik',
+    'r.block': 'Reklam ve izleme sunucularına giden istekler bilgisayardan çıkmadan iptal edilir; ağır sitelerdeki hızın çoğu buradan gelir.',
+    f3: 'Kalkan paneli. Sayılar sayfa başınadır; ikinci anahtar siteyi hatırlar.',
+    'b.lists': 'Filtre listeleri', 'b.update': 'Liste güncelleme', 'b.updateV': 'Haftalık; pencere takılmasın diye arka planda işlenir',
+    'b.site': 'Site başına', 'b.siteV': 'Engelleme tek bir site için kapatılabilir ve kapalı kalır',
+    'b.https': 'Yalnızca HTTPS', 'b.httpsV': 'Varsayılan olarak açık. Düz HTTP sayfalarından önce uyarı çıkar',
+    'b.perm': 'İzinler', 'b.permV': "Kamera ve mikrofon ayrı sorulur, site başına hatırlanır, Ayarlar'da listelenir",
+    'b.exit': 'Kapanışta', 'b.exitV': 'İsteğe bağlı olarak geçmişi, önbelleği ve çerezleri siler',
+    'b.priv': 'Gizli pencereler', 'b.privV': 'Bellekte tek bir oturum; son gizli pencere kapanınca silinir',
+    'h.tabs': 'Sekmeler ve okuma',
+    'r.tabs': 'Uyuyan sekmeler yerini, başlığını ve simgesini korur. Tıklayınca yeniden yüklenir; ses çalan sekmeler hiç uyumaz.',
+    'x.groups': 'Sekme grupları', 'x.groupsV': 'Adlı, renkli, daraltılabilir; oturumla birlikte kaydedilir',
+    'x.split': 'Bölünmüş ekran', 'x.splitV': 'İki sekme yan yana, sürüklenebilir ayraçla',
+    'x.layout': 'Düzen', 'x.layoutV': 'Dikey ya da üstte; <kbd>Ctrl Shift ,</kbd> değiştirir',
+    'x.reader': 'Okuma modu', 'x.readerV': '<kbd>F9</kbd>. Serif ya da sans, üç genişlik, açık, koyu ya da kağıt',
+    'x.pip': 'Resim içinde resim', 'x.pipV': 'Sayfadaki her video için',
+    'x.tasks': 'Görev yöneticisi', 'x.tasksV': '<kbd>Shift Esc</kbd>. Her işlemin belleği, işlemcisi ve içinde ne çalıştığı',
+    'x.bm': 'Yer imleri', 'x.bmV': "Çubuk, klasörler, arama; Chrome, Edge ve Brave'den içe aktarma",
+    f4: 'Uzun bir makalede okuma modu. Sayfa iki kez temizlenir: okunurken ve gösterilirken.',
+    'h.look': 'Görünüm',
+    'r.look': "Altı tema ve Windows'u izleyen Sistem. Siteler de bu tercihi görür. Vurgu rengi, sıkı yoğunluk ve yeni sekme arka planı (kendi resmin dahil) ayrı ayarlardır.",
+    'c.themes': 'Temalar ve arka plan, vurgu renkleri',
+    't.theme': 'Tema', 't.scheme': 'Tür', 't.bg': 'Arka plan', 't.accent': 'Vurgu',
+    'th.night': 'Gece', 'th.day': 'Gündüz', 'th.ocean': 'Okyanus', 'th.forest': 'Orman', 'th.ember': 'Kor', 'th.sand': 'Kum',
+    dark: 'Koyu', light: 'Açık',
+    f5: 'Okyanus teması, kutup ışığı arka planı.',
+    f6: 'Gündüz temasında Ayarlar; üstte anlık bellek kullanımı.',
+    'h.keys': 'Klavye',
+    'r.keys': 'Kısayollar odak sayfadayken de tarayıcının kendi denetimlerindeyken de aynı çalışır.',
+    'k.t': 'Yeni sekme', 'k.st': 'Kapanan sekmeyi aç', 'k.sn': 'Gizli pencere', 'k.k': 'Komut paleti', 'k.l': 'Adres çubuğu',
+    'k.f': 'Sayfada bul', 'k.d': 'Yer imine ekle', 'k.h': 'Geçmiş', 'k.j': 'İndirilenler', 'k.f9': 'Okuma modu', 'k.esc': 'Görev yöneticisi',
+    'k.del': 'Tarama verilerini temizle',
+    'h.limits': 'Bilinen sınırlar',
+    'r.limits': 'Trim\'in henüz yapmadıkları; kurmadan önce karar verebilesin diye açıkça.',
+    'l.sign': 'İmzasız kurulum', 'l.signV': 'Windows SmartScreen dosyayı henüz tanımıyor. <b>Ek bilgi</b>, sonra <b>Yine de çalıştır</b>\'ı seç. Her sürüm açık depodaki etiketli bir commit\'ten derlenir.',
+    'l.drm': 'Netflix, Disney+, Spotify', 'l.drmV': 'Oynatılmaz. Widevine DRM gerekir, düz Electron\'da yok.',
+    'l.ext': 'Chrome eklentileri', 'l.extV': 'Desteklenmez. Onun yerine reklam engelleme yerleşik.',
+    'l.mem': 'Sayfa başına bellek', 'l.memV': 'Motor Chromium olduğu için Chrome\'la aşağı yukarı aynı. Kazanç uyuyan sekmelerden, uykuda açılan oturumlardan ve hiç yüklenmeyen reklamlardan gelir.',
+    'l.os': 'macOS, Linux', 'l.osV': 'Electron oralarda çalışır ama Trim yalnızca Windows\'ta derlenip test ediliyor.',
+    'h.src': 'Kaynak kod',
+    'r.src': 'GPL-3.0. On sekiz uçtan uca test gerçek uygulamayı çalıştırır ve her değişiklikte ekran görüntüsü alır.',
+    repo: 'Depo', issues: 'Sorun bildir',
+    foot: 'Bu sayfa başka sunuculardan hiçbir şey yüklemez: betik, font ya da izleyici yok.',
+    'a.hero': 'Gelişmiş ön ayarda Trim: iki renkli gruba ayrılmış dikey sekme listesi, bölünmüş ekranda yan yana Wikipedia ve MDN',
+    'a.onb': 'İlk açılış ekranı: Optimize ve Gelişmiş kartları; 32 GB, 32 çekirdekli bilgisayar için Gelişmiş önerilmiş',
+    'a.block': 'Bir sözlük sitesinin üstünde kalkan paneli: 17 reklam ve izleyici engellenmiş, engelleme ve bu site için anahtarlar',
+    'a.reader': 'Okuma modunda sıcak hava balonları hakkında bir Wikipedia makalesi, koyu tema ve serif başlık',
+    'a.newtab': 'Okyanus temasında, kutup ışığı arka planlı yeni sekme sayfası: büyük saat ve üç site kısayolu',
+    'a.settings': 'Gündüz temasında Ayarlar sayfası: ön ayarlar, sekme uyutma ve tema seçici',
+  };
+
+  const EN = new Map();
+  const nodes = [...document.querySelectorAll('[data-t]')];
+  const alts = [...document.querySelectorAll('[data-t-alt]')];
+  nodes.forEach((n) => EN.set(n, n.innerHTML));
+  alts.forEach((n) => EN.set(n, n.alt));
+  const buttons = [...document.querySelectorAll('.lang button')];
+
+  function apply(lang) {
+    const tr = lang === 'tr';
+    for (const n of nodes) n.innerHTML = tr && TR[n.dataset.t] != null ? TR[n.dataset.t] : EN.get(n);
+    for (const n of alts) n.alt = tr && TR[n.dataset.tAlt] ? TR[n.dataset.tAlt] : EN.get(n);
+    document.documentElement.lang = lang;
+    document.title = tr ? 'Trim: Windows için hafif bir masaüstü tarayıcı' : 'Trim: a lean desktop browser for Windows';
+    for (const b of buttons) b.setAttribute('aria-pressed', String(b.dataset.lang === lang));
+  }
+
+  let saved = null;
+  try { saved = localStorage.getItem('trim-lang'); } catch { /* storage blocked */ }
+  const initial = saved || ((navigator.language || '').toLowerCase().startsWith('tr') ? 'tr' : 'en');
+  if (initial !== 'en') apply(initial);
+
+  for (const b of buttons) {
+    b.addEventListener('click', () => {
+      apply(b.dataset.lang);
+      try { localStorage.setItem('trim-lang', b.dataset.lang); } catch { /* ignore */ }
+    });
+  }
+})();
