@@ -20,6 +20,7 @@ const { Shield } = require('./shield');
 const { Sites, siteOf } = require('./sites');
 const adblock = require('./adblock');
 const { Downloads } = require('./downloads');
+const signin = require('./signin');
 const permissions = require('./permissions');
 const i18n = require('./i18n');
 const { Window } = require('./window');
@@ -39,8 +40,10 @@ protocol.registerSchemesAsPrivileged([
   { scheme: 'trim', privileges: { standard: true, secure: true, supportFetchAPI: true } },
 ]);
 
-// Sites (Google sign-in in particular) treat "Electron/x" user agents as unsupported browsers.
+// Sites treat "Electron/x" user agents as unsupported browsers.
 app.userAgentFallback = app.userAgentFallback.replace(/\s(?:Electron|trim-browser|trim)\/\S+/gi, '');
+// Google sign-in refuses Electron anyway; its pages see Firefox (src/main/signin.js).
+signin.install();
 
 let stores = null;
 let bookmarks = null;

@@ -8,6 +8,7 @@ const adblock = require('./adblock');
 const { fallbackMatch, hostOf } = require('./trackers');
 const { siteOf } = require('./sites');
 const { cleanUrl } = require('./cleanurl');
+const signin = require('./signin');
 
 // Cosmetic filtering (hiding leftover ad boxes) runs from Ghostery's preload; uBlock scriptlets
 // from our own, which runs them before the page's scripts.
@@ -137,8 +138,11 @@ class Shield {
 
   // Sec-GPC: 1 tells sites not to sell or share what they learn about the user.
   _sendHeaders(d) {
-    if (!this.gpc()) return {};
-    return { requestHeaders: { ...d.requestHeaders, 'Sec-GPC': '1' } };
+    const signIn = signin.isSignIn(d.url);
+    if (!signIn && !this.gpc()) return {};
+    const requestHeaders = signIn ? signin.headers(d.requestHeaders) : { ...d.requestHeaders };
+    if (this.gpc()) requestHeaders['Sec-GPC'] = '1';
+    return { requestHeaders };
   }
 
   // ---------------------------------------------------------------- HTTPS-only

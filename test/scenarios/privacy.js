@@ -2,11 +2,18 @@
 // Link cleaning, Global Privacy Control and the address bar's site panel, against a local site:
 // tracking parameters never reach the server (and a site that insists on them gets them), the
 // Sec-GPC header and navigator.globalPrivacyControl follow the setting, and the site panel shows
-// and changes the site's permissions and deletes its cookies.
+// and changes the site's permissions and deletes its cookies. Google's sign-in pages get a
+// Firefox user agent and no Chromium client hints (src/main/signin.js; the real page is in the
+// realsites scenario).
 const http = require('http');
+const signin = require('../../src/main/signin');
 const assert = (c, m) => { if (!c) throw new Error(`assert: ${m}`); };
 
 module.exports = async ({ api, wait, waitFor, ui, page, shot, log, run }) => {
+  assert(signin.isSignIn('https://accounts.google.com/v3/signin/identifier?x=1'), 'sign-in page detected');
+  assert(!signin.isSignIn('https://www.google.com/') && !signin.isSignIn('https://accounts.google.com.evil.test/') && !signin.isSignIn('http://accounts.google.com/'), 'only Google sign-in over HTTPS');
+  const h = signin.headers({ 'User-Agent': 'Chrome', 'sec-ch-ua': '"Chromium"', 'Sec-CH-UA-Platform': 'Windows', Accept: '*/*' });
+  assert(/Firefox\/\d+/.test(h['User-Agent']) && h.Accept === '*/*' && !Object.keys(h).some((k) => /^sec-ch-ua/i.test(k)), `sign-in headers (${JSON.stringify(h)})`);
   const tabs = api.tabs;
   const loaded = () => waitFor(() => tabs.active.view && !tabs.active.view.webContents.isLoading(), 'loaded', 20000);
   const url = () => tabs.active.view.webContents.getURL();

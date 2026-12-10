@@ -22,6 +22,7 @@ module.exports = async ({ api, wait, waitFor, page, shot, log, run }) => {
   try {
     await go('https://accounts.google.com/signin/v2/identifier?hl=en&flowName=GlifWebSignIn', 3000);
     await waitFor(() => page('!!document.querySelector("input[name=identifier], #identifierId, input[type=email]")'), 'email field', 20000);
+    log('sign-in page sees:', await page('navigator.userAgent + " | brands " + JSON.stringify(navigator.userAgentData && navigator.userAgentData.brands)'));
     await gesture(`(() => { const i = document.querySelector('input[name=identifier], #identifierId, input[type=email]'); i.focus(); document.execCommand('insertText', false, 'trim.browser.check.2026@gmail.com'); })()`);
     await wait(500);
     await gesture(`(() => { const b = [...document.querySelectorAll('button')].find((x) => /next/i.test(x.textContent)); if (b) b.click(); return !!b; })()`);
@@ -30,6 +31,11 @@ module.exports = async ({ api, wait, waitFor, page, shot, log, run }) => {
     log('google:', text.replace(/\s+/g, ' ').slice(0, 300));
     results.google = !/not be secure|may not be secure|güvenli olmayabilir/i.test(text);
     await shot('real-google');
+    // Leaving Google's sign-in pages brings the Chrome user agent back.
+    await go('https://example.com/', 500);
+    const back = await page('navigator.userAgent');
+    log('after sign-in:', back);
+    results.uaRestored = /Chrome\//.test(back) && !/Firefox/.test(back);
   } catch (e) { log('google error', e.message, await page('location.href + " | " + document.body.innerText.slice(0, 300)').catch(() => '')); results.google = 'error'; await shot('real-google'); }
 
   // 2. YouTube video into fullscreen through the player's own button.
