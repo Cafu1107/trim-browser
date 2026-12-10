@@ -13,6 +13,7 @@
     suggest: $('#suggest'), menu: $('#menu'), shieldPop: $('#shield-pop'), sitePop: $('#site-pop'), dlPop: $('#downloads-pop'),
     palette: $('#palette'), palInput: $('#pal-input'), palList: $('#pal-list'),
     findbar: $('#findbar'), findInput: $('#find-input'), findCount: $('#find-count'),
+    extActions: $('#ext-actions'),
     reader: $('#btn-reader'), pip: $('#btn-pip'), translate: $('#btn-translate'), tlPop: $('#tl-pop'),
     star: $('#btn-star'), bmbar: $('#bmbar'), bmItems: $('#bm-items'), bmMore: $('#bm-more'),
     bmPop: $('#bm-pop'), bpTitle: $('#bp-title'), bpName: $('#bp-name'), bpFolder: $('#bp-folder'), bpFolderRow: $('#bp-folder-row'),
@@ -736,6 +737,7 @@
       ${mi('toggle-layout', 'layout', st.tabLayout === 'vertical' ? T('ui.tabsTop') : T('ui.tabsSide'), 'Ctrl+Shift+,')}
       ${mi('toggle-bookmarks-bar', 'star', st.bookmarksBar ? T('ui.hideBookmarksBar') : T('ui.showBookmarksBar'), 'Ctrl+Shift+B')}
       ${st.commandPalette ? mi('palette', 'command', T('ui.palette'), 'Ctrl+K') : ''}
+      ${S.extensions ? mi('extensions', 'puzzle', T('ui.extensions')) : ''}
       ${mi('settings', 'sliders', T('ui.settings'), 'Ctrl+,')}
       <div class="msep"></div>
       ${mi('task-manager', 'activity', T('ui.taskManager'), 'Shift+Esc')}
@@ -904,6 +906,29 @@
     else if (d && d.state === 'completed') gz.cmd('download', { id, action: 'open' });
   });
 
+  // Toolbar buttons of installed extensions (icons come from the crx:// protocol).
+  let extKey = '';
+  function renderExtensions() {
+    const list = S.extensions || [];
+    const key = JSON.stringify(list);
+    if (key === extKey) return;
+    extKey = key;
+    els.extActions.hidden = !list.length;
+    els.extActions.innerHTML = list.map((a) => `<button class="icon-btn ext-btn" data-ext="${esc(a.id)}" title="${esc(a.title)}" aria-label="${esc(a.title)}">
+      <img src="${esc(a.icon)}" alt="" width="18" height="18">${a.badge ? `<span class="ext-badge"${/^#[0-9a-f]{3,8}$|^rgba?\([\d\s,.]+\)$/i.test(a.color) ? ` style="background:${a.color}"` : ''}>${esc(a.badge.slice(0, 4))}</span>` : ''}</button>`).join('');
+    for (const b of els.extActions.querySelectorAll('button')) b.tabIndex = -1;
+  }
+  function extAction(e, context) {
+    const b = e.target.closest('.ext-btn');
+    if (!b) return;
+    e.preventDefault();
+    const r = b.getBoundingClientRect();
+    if (Overlay.name) Overlay.close();
+    gz.cmd('ext-action', { id: b.dataset.ext, context, rect: { x: r.x, y: r.y, width: r.width, height: r.height } });
+  }
+  els.extActions.addEventListener('click', (e) => extAction(e, false));
+  els.extActions.addEventListener('contextmenu', (e) => extAction(e, true));
+
   function renderDownloadsButton() {
     const list = S.downloads;
     els.dl.hidden = list.length === 0 && !S.settings.alwaysShowDownloads;
@@ -953,6 +978,8 @@
     { id: 'zoom-out', key: 'cmd.zoomOut', icon: 'minus', kbd: 'Ctrl+-' },
     { id: 'zoom-reset', key: 'cmd.zoomReset', icon: 'search', kbd: 'Ctrl+0' },
     { id: 'print', key: 'cmd.print', icon: 'print', kbd: 'Ctrl+P' },
+    { id: 'ext-store', key: 'cmd.extStore', icon: 'puzzle', when: () => !!S.extensions },
+    { id: 'extensions', key: 'cmd.extensions', icon: 'puzzle', when: () => !!S.extensions },
     { id: 'screenshot', key: 'cmd.screenshot', icon: 'crop', kbd: 'Ctrl+Shift+S' },
     { id: 'translate', key: 'cmd.translate', icon: 'translate', when: () => { const t = active(); return !!(t && /^https?:/i.test(t.url)); } },
     { id: 'fullscreen', key: 'cmd.fullscreen', icon: 'expand', kbd: 'F11' },
@@ -1513,6 +1540,7 @@
     if (activeChanged && findOpen) closeFind(false);
     renderToolbar();
     renderDownloadsButton();
+    renderExtensions();
     // a downloaded update shows as a button next to the menu until Trim restarts
     const ready = !!(s.update && s.update.status === 'ready');
     els.update.hidden = !ready;

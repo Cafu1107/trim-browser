@@ -211,6 +211,36 @@
     if (b) api.invoke('site-reset', b.closest('[data-site]').dataset.site).then(renderSites);
   });
 
+  // Extensions: installed ones with a remove button (asks twice); private windows have none.
+  let extArmed = null;
+  function renderExtensions(d) {
+    const box = $('#ext-list');
+    if (!d) { box.innerHTML = `<p class="sites-empty">${esc(T('set.extPrivate'))}</p>`; $('#ext-store').hidden = true; return; }
+    if (!d.list.length) { box.innerHTML = `<p class="sites-empty">${esc(T('set.extNone'))}</p>`; return; }
+    box.innerHTML = d.list.map((x) => `<div class="ext" data-id="${esc(x.id)}">
+      <img src="crx://extension-icon/${esc(x.id)}/32/2" alt="" width="20" height="20">
+      <div><b>${esc(x.name)}</b><span>${esc(T('set.extVersion', { v: x.version }))}</span></div>
+      <button class="btn sm" data-remove>${esc(T('set.extRemove'))}</button></div>`).join('');
+  }
+  const loadExtensions = () => api.invoke('extensions').then(renderExtensions);
+  $('#ext-list').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-remove]');
+    if (!b) return;
+    if (extArmed !== b) {
+      extArmed = b;
+      b.textContent = T('set.extRemoveConfirm');
+      b.classList.add('danger');
+      setTimeout(() => { if (extArmed === b) { extArmed = null; b.textContent = T('set.extRemove'); b.classList.remove('danger'); } }, 4000);
+      return;
+    }
+    extArmed = null;
+    b.disabled = true;
+    api.invoke('ext-remove', b.closest('[data-id]').dataset.id).then(renderExtensions);
+  });
+  $('#ext-store').addEventListener('click', () => api.invoke('ext-store'));
+  // an extension may have been added from the store in another tab
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) loadExtensions(); });
+
   // Updates: off in dev builds; otherwise checking → downloading → ready (restart), or up to date / failed.
   let upd = null;
   function update(st) {
@@ -243,6 +273,7 @@
     api.invoke('default-browser').then(defaultState);
     update(up);
     loadSites();
+    loadExtensions();
     looks = info.looks;
     const opt = (v, label) => `<option value="${v}">${String(label).replace(/[<>&"]/g, '')}</option>`;
     $('#engine').innerHTML = Object.entries(info.engines).map(([k, v]) => opt(k, v)).join('') + opt('custom', T('set.engineCustom'));

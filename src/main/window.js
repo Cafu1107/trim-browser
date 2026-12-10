@@ -9,6 +9,7 @@ const { matchShortcut } = require('./shortcuts');
 const reader = require('./reader');
 const i18n = require('./i18n');
 const { Translator, detect: detectLang, normLang } = require('./translate');
+const { STORE: EXT_STORE } = require('./extensions');
 const { NEWTAB, resolveInput, searchUrl } = require('./url');
 const { siteOf } = require('./sites');
 
@@ -280,7 +281,16 @@ class Window {
       siteShield: this.siteShield(),
       update: this.core.update(),
       translateTo: this.translateTarget(),
+      extensions: this.extensionState(),
     };
+  }
+
+  // Toolbar buttons of installed extensions, for the active tab (normal windows only).
+  extensionState() {
+    const x = this.profile.extensions;
+    if (!x || !x.ready) return null;
+    const v = this.tabs.activeView();
+    return x.actions(v ? v.webContents.id : null);
   }
 
   // Ad blocking for the active page's site (it can be turned off per site).
@@ -376,6 +386,7 @@ class Window {
           pip: (point, frame) => reader.pip(tab.view && tab.view.webContents, point, frame),
           reader: tab.readerable ? () => { this.tabs.activate(tab.id); this.toggleReader(); } : null,
           darkSite: this.darkSiteChoice(tab),
+          extensionItems: this.profile.extensions ? this.profile.extensions.contextMenuItems(tab.view.webContents, params) : [],
           translate: /^https?:/i.test(tab.url) ? {
             on: !!tab.translation,
             label: this.core.t(tab.translation ? 'ctx.translateOff' : 'ctx.translate', { lang: langName(this.translateTarget()) }),
@@ -407,6 +418,9 @@ class Window {
         });
       },
       navigating: (tab) => this.translator.stop(tab),
+      // extensions see live tabs (chrome.tabs) and which one is active
+      viewCreated: (tab) => { const x = this.profile.extensions; if (x) x.addTab(tab.view.webContents, this.win); },
+      activated: (tab) => { const x = this.profile.extensions; if (x && tab.view) x.selectTab(tab.view.webContents); },
       lastTabClosed: () => {
         this.discardSession = true;
         if (this.win) this.win.close();
@@ -717,6 +731,7 @@ class Window {
       settings: () => this.openInternal('trim://settings/'),
       'clear-data': () => this.openInternal('trim://settings/#clear'),
       'site-settings': () => this.openInternal('trim://settings/#sites-row'),
+      extensions: () => this.openInternal('trim://settings/#extensions'),
       history: () => this.openInternal('trim://history/'),
       'task-manager': () => this.openInternal('trim://tasks/'),
       reader: () => this.toggleReader(),
@@ -738,6 +753,8 @@ class Window {
       print: () => { const v = tabs.activeView(); if (v) v.webContents.print(); },
       translate: (to) => { const t = tabs.active; if (t) this.translator.translate(t, typeof to === 'string' && to ? to : this.translateTarget()); },
       'translate-restore': () => { const t = tabs.active; if (t) this.translator.stop(t, { restore: true }); },
+      'ext-action': (a) => { const x = this.profile.extensions; if (x && a && typeof a.id === 'string') x.activate(this, a); },
+      'ext-store': () => this.tabs.create(EXT_STORE),
       fullscreen: () => this.win.setFullScreen(!this.win.isFullScreen()),
       overlay: (open) => this.setOverlay(open),
       insets: (v) => this.setInsets(v),

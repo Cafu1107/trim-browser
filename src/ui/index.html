@@ -2,7 +2,7 @@
 <html>
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src * data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src * data: blob: crx:; style-src 'self' 'unsafe-inline'; script-src 'self'">
 <title>Trim</title>
 <link rel="stylesheet" href="ui.css">
 <link rel="stylesheet" href="onboarding.css">
@@ -34,6 +34,7 @@
       </button>
       <button id="btn-star" class="chip star" data-i18n-aria="ui.bookmarkPage"></button>
     </div>
+    <div id="ext-actions" class="nodrag" role="toolbar" data-i18n-aria="ui.extensions" hidden></div>
     <button id="btn-downloads" class="icon-btn nodrag" data-icon="download" hidden data-i18n-title="ui.downloadsTip" data-i18n-aria="ui.downloads">
       <svg class="ring" viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="15"/></svg>
     </button>

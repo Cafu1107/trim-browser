@@ -143,8 +143,12 @@ class TabManager {
     tab.sleeping = false;
     tab.crashed = false;
     this._wire(tab);
+    if (this.host.viewCreated) this.host.viewCreated(tab);
     view.webContents.loadURL(tab.url).catch(() => { /* handled by did-fail-load */ });
   }
+
+  // Give a sleeping tab its contents without showing it (extensions creating background tabs).
+  wake(tab) { if (tab && !tab.view) this._wake(tab); }
 
   _wire(tab) {
     const wc = tab.view.webContents;
@@ -263,6 +267,7 @@ class TabManager {
     this.activeId = tab.id;
     tab.lastActive = Date.now();
     this._show();
+    if (this.host.activated) this.host.activated(tab);
     this.host.changed();
   }
 

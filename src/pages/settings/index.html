@@ -2,7 +2,7 @@
 <html lang="{{lang}}" data-scheme="{{scheme}}">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src * data:; style-src 'self' 'unsafe-inline'; script-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src * data: crx:; style-src 'self' 'unsafe-inline'; script-src 'self'">
 <title>{{set.title}}</title>
 <link rel="stylesheet" href="/_shared/base.css">
 <link rel="stylesheet" href="settings.css">
@@ -164,6 +164,15 @@
         <label><input type="checkbox" data-key="clearCacheOnExit"> {{set.clearCache}}</label>
         <label><input type="checkbox" data-key="clearCookiesOnExit"> {{set.clearCookies}}</label>
       </div>
+    </div>
+  </section>
+
+  <section id="extensions">
+    <h2>{{set.extensions}}</h2>
+    <div class="row col">
+      <div><b>{{set.extInstalled}}</b><span>{{set.extensionsDesc}}</span></div>
+      <div id="ext-list" class="ext-list"></div>
+      <div><button class="btn" id="ext-store">{{set.extStore}}</button></div>
     </div>
   </section>
 

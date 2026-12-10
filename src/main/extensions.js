@@ -1,0 +1,214 @@
+'use strict';
+// Chrome extensions, from the Chrome Web Store, in normal windows (private windows run without
+// them, as in Chrome). electron-chrome-extensions provides the chrome.* APIs extensions need
+// (tabs, windows, action popups, context menus, cookies…); electron-chrome-web-store makes
+// "Add to Chrome" work on chromewebstore.google.com, keeps the files in <userData>/Extensions
+// and updates them. Trim asks before every install and draws the toolbar buttons itself.
+const path = require('path');
+const { app, dialog, session } = require('electron');
+const { ElectronChromeExtensions } = require('electron-chrome-extensions');
+const webStore = require('electron-chrome-web-store');
+
+const STORE = 'https://chromewebstore.google.com/category/extensions';
+
+// Permissions worth naming in the install prompt -> i18n key.
+const PERM_KEYS = {
+  tabs: 'ext.pTabs', history: 'ext.pHistory', bookmarks: 'ext.pBookmarks', cookies: 'ext.pCookies',
+  downloads: 'ext.pDownloads', clipboardRead: 'ext.pClipboard', clipboardWrite: 'ext.pClipboard', nativeMessaging: 'ext.pNative',
+  webRequest: 'ext.pRequests', declarativeNetRequest: 'ext.pRequests', privacy: 'ext.pPrivacy', management: 'ext.pManagement',
+  geolocation: 'ext.pLocation', notifications: 'ext.pNotifications', debugger: 'ext.pDebugger', proxy: 'ext.pProxy',
+};
+
+function permissionLines(manifest, t) {
+  const perms = [...(manifest.permissions || []), ...(manifest.host_permissions || []), ...((manifest.content_scripts || []).flatMap((c) => c.matches || []))];
+  const keys = new Set();
+  for (const p of perms) {
+    if (typeof p !== 'string') continue;
+    if (p === '<all_urls>' || /^\*:\/\/\*\/|^https?:\/\/\*\//.test(p)) keys.add('ext.pAllSites');
+    else if (PERM_KEYS[p]) keys.add(PERM_KEYS[p]);
+  }
+  return [...keys].map((k) => `• ${t(k)}`);
+}
+
+class Extensions {
+  // profile: the normal profile; windows(): its open Window objects; openWindow(urls): a new one.
+  constructor(profile, { windows, openWindow, t, changed }) {
+    this.profile = profile;
+    this.session = profile.session;
+    this.windows = windows;
+    this.openWindow = openWindow;
+    this.t = t;
+    this.changed = changed;
+    this.dir = path.join(app.getPath('userData'), 'Extensions');
+    this.ready = false;
+  }
+
+  _windowOf(wc) {
+    for (const w of this.windows()) {
+      const tab = w.tabs.byWebContentsId(wc.id);
+      if (tab) return { w, tab };
+    }
+    return null;
+  }
+
+  _target(windowId) {
+    const all = this.windows();
+    return all.find((w) => w.win && w.win.id === windowId) || all.find((w) => w.win && w.win.isFocused()) || all[all.length - 1] || null;
+  }
+
+  async start() {
+    const ses = this.session;
+    this.ext = new ElectronChromeExtensions({
+      session: ses,
+      // chrome.tabs.create: a tab in the extension's window (or the focused one), awake so it has contents
+      createTab: async (details) => {
+        let w = this._target(details.windowId);
+        if (!w) w = await this.openWindow([]);
+        const tab = w.tabs.create(details.url || 'trim://newtab/', { activate: details.active !== false });
+        if (!tab.view) w.tabs.wake(tab);
+        return [tab.view.webContents, w.win];
+      },
+      // Only an extension asking (chrome.tabs.update) switches tabs, not our own bookkeeping.
+      selectTab: (wc) => {
+        if (this._quiet) return;
+        const hit = this._windowOf(wc);
+        if (hit) { hit.w.tabs.activate(hit.tab.id); hit.w.win.focus(); }
+      },
+      // Also called when a tab's contents go away (a sleeping tab): only close live tabs.
+      removeTab: (wc) => {
+        if (!wc || wc.isDestroyed()) return;
+        const hit = this._windowOf(wc);
+        if (hit) hit.w.tabs.close(hit.tab.id);
+      },
+      createWindow: async (details) => {
+        const urls = [].concat(details.url || []);
+        const w = await this.openWindow(urls);
+        return w.win;
+      },
+      removeWindow: (win) => {
+        const w = this.windows().find((x) => x.win === win);
+        if (w) w.win.close();
+      },
+      assignTabDetails: (details, wc) => {
+        const hit = this._windowOf(wc);
+        if (hit) details.pinned = !!hit.tab.pinned;
+      },
+    });
+    // Extension icons (crx://): the toolbar lives in the default session and names this
+    // profile's partition in the URL; trim://settings lives in the profile's session.
+    ElectronChromeExtensions.handleCRXProtocol(ses);
+    ElectronChromeExtensions.handleCRXProtocol(session.defaultSession);
+    // repaint the toolbar when an extension changes its button (badge, icon, title)
+    this.ext.api.browserAction.observers.add({ isDestroyed: () => false, send: () => this.changed() });
+    ses.extensions.on('extension-loaded', () => this.changed());
+    ses.extensions.on('extension-unloaded', () => this.changed());
+
+    await webStore.installChromeWebStore({
+      session: ses,
+      extensionsPath: this.dir,
+      autoUpdate: !process.env.TRIM_TEST,
+      beforeInstall: (d) => this._confirm(d),
+    });
+    this.ready = true;
+    // tabs that were already open before the extension system started
+    for (const w of this.windows()) w.tabs.tabs.forEach((t) => t.view && this.addTab(t.view.webContents, w.win));
+    for (const w of this.windows()) if (w.tabs.active && w.tabs.active.view) this.selectTab(w.tabs.active.view.webContents);
+    this.changed();
+  }
+
+  async _confirm({ localizedName, manifest, icon, browserWindow }) {
+    const t = this.t;
+    const lines = permissionLines(manifest || {}, t);
+    const w = this.windows().find((x) => x.win && x.win.isFocused()) || this.windows()[0];
+    const { response } = await dialog.showMessageBox(browserWindow || (w && w.win), {
+      type: 'none',
+      icon: icon && !icon.isEmpty() ? icon.resize({ width: 48, height: 48 }) : undefined,
+      title: t('ext.addTitle'),
+      message: t('ext.addQuestion', { name: localizedName }),
+      detail: lines.length ? `${t('ext.canDo')}\n${lines.join('\n')}` : t('ext.noPerms'),
+      buttons: [t('ext.add'), t('ext.cancel')],
+      defaultId: 1,
+      cancelId: 1,
+      noLink: true,
+    });
+    return { action: response === 0 ? 'allow' : 'deny' };
+  }
+
+  // ------------------------------------------------------------ tabs
+  // The library marks every tab it is told about as active; keep it on the real active tab.
+  addTab(wc, win) {
+    if (!this.ext || !wc || wc.isDestroyed()) return;
+    this._quietly(() => this.ext.addTab(wc, win));
+    const hit = this._windowOf(wc);
+    const active = hit && hit.w.tabs.active;
+    if (active && active.view && active.view.webContents !== wc) this.selectTab(active.view.webContents);
+  }
+
+  selectTab(wc) {
+    if (!this.ext || !wc || wc.isDestroyed()) return;
+    this._quietly(() => this.ext.selectTab(wc));
+  }
+
+  _quietly(fn) {
+    this._quiet = true;
+    try { fn(); } catch { /* another session */ } finally { this._quiet = false; }
+  }
+
+  contextMenuItems(wc, params) {
+    if (!this.ext) return [];
+    try { return this.ext.getContextMenuItems(wc, params); } catch { return []; }
+  }
+
+  // ------------------------------------------------------------ toolbar and settings
+  // Installed extensions with a toolbar button, the state for the given tab.
+  actions(tabWcId) {
+    if (!this.ext) return [];
+    const { actions } = this.ext.api.browserAction.getState();
+    const installed = new Map(this.session.extensions.getAllExtensions().map((e) => [e.id, e]));
+    return actions.filter((a) => installed.has(a.id)).map((a) => {
+      const own = (tabWcId != null && a.tabs[tabWcId]) || {};
+      const pick = (k) => (own[k] !== undefined ? own[k] : a[k]);
+      const iconStamp = pick('iconModified') || 0;
+      return {
+        id: a.id,
+        title: pick('title') || installed.get(a.id).name,
+        badge: pick('text') || '',
+        color: pick('color') || '',
+        icon: `crx://extension-icon/${a.id}/32/2?${tabWcId != null ? `tabId=${tabWcId}&` : ''}partition=${encodeURIComponent(this.profile.partition)}&t=${iconStamp}`,
+      };
+    });
+  }
+
+  list() {
+    return this.session.extensions.getAllExtensions().map((e) => ({
+      id: e.id,
+      name: e.name,
+      version: e.version,
+      store: `https://chromewebstore.google.com/detail/${e.id}`,
+    })).sort((a, b) => a.name.localeCompare(b.name));
+  }
+
+  // A click on a toolbar button: the popup (anchored under the button) or the extension's
+  // onClicked; a right click shows the extension's own menu.
+  activate(w, { id, rect, context }) {
+    if (!this.ext || !w.tabs.active || !w.tabs.active.view) return;
+    const tabId = w.tabs.active.view.webContents.id;
+    try {
+      this.ext.api.browserAction.activate({ type: 'frame', sender: w.ui.webContents }, {
+        eventType: context ? 'contextmenu' : 'click',
+        extensionId: id,
+        tabId,
+        anchorRect: rect,
+        alignment: 'bottom left',
+      });
+    } catch { /* the extension went away */ }
+  }
+
+  async remove(id) {
+    await webStore.uninstallExtension(id, { session: this.session, extensionsPath: this.dir });
+    this.changed();
+    return this.list();
+  }
+}
+
+module.exports = { Extensions, STORE, permissionLines };

@@ -22,6 +22,7 @@ const adblock = require('./adblock');
 const { Downloads } = require('./downloads');
 const signin = require('./signin');
 const { Screenshots } = require('./screenshot');
+const { Extensions } = require('./extensions');
 const permissions = require('./permissions');
 const i18n = require('./i18n');
 const { Window } = require('./window');
@@ -37,8 +38,11 @@ const { ENGINES, engine: searchEngineOf, resolveInput, searchUrl, looksLikeUrl, 
 
 const PAGES = path.join(__dirname, '..', 'pages');
 
+// One call for all schemes (a later call replaces the list): crx:// serves extension icons
+// (electron-chrome-extensions registers it the same way).
 protocol.registerSchemesAsPrivileged([
   { scheme: 'trim', privileges: { standard: true, secure: true, supportFetchAPI: true } },
+  { scheme: 'crx', privileges: { bypassCSP: true } },
 ]);
 
 // Sites treat "Electron/x" user agents as unsupported browsers.
@@ -621,6 +625,9 @@ function pageInvoke({ w, tab }, cmd, arg) {
     }
     case 'clear-data': return clearData(arg || {});
     case 'sites': return w.profile.sites.list();
+    case 'extensions': return w.profile.extensions ? { list: w.profile.extensions.list() } : null;
+    case 'ext-remove': return w.profile.extensions && typeof arg === 'string' ? w.profile.extensions.remove(arg).then((list) => ({ list })) : null;
+    case 'ext-store': w.run('ext-store'); return true;
     case 'site-set': {
       const a = arg || {};
       const site = String(a.site || '');
@@ -856,6 +863,14 @@ async function start() {
   app.on('web-contents-created', hardenWebContents);
   setupIpc();
   normalProfile = createProfile(false);
+  // Chrome extensions (normal windows only); loading them doesn't hold up the first window.
+  normalProfile.extensions = new Extensions(normalProfile, {
+    windows: () => windowsOf(normalProfile),
+    openWindow: async (urls) => openWindow({ urls: urls.length ? urls : undefined }),
+    t: i18n.t,
+    changed: () => windowsOf(normalProfile).forEach((w) => w.changed()),
+  });
+  normalProfile.extensions.start().catch((e) => console.error('extensions:', e));
   if (stores.stats.data.pendingClear) await clearOnExit();
   markPendingClear();
   restoreSession(argvUrls(process.argv));

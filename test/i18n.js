@@ -24,7 +24,7 @@ for (const lang of LANGS) {
 }
 
 // Keys used in code: any string literal / {{key}} / data-i18n value shaped like "<prefix>.<name>".
-const PREFIX = /^(window|menu|ctx|perm|mode|ui|dl|pal|cmd|ob|nt|set|err|hist|bm|task|reader|theme|group|split|setup|si|shot|tl)\.[A-Za-z0-9]+$/;
+const PREFIX = /^(window|menu|ctx|perm|mode|ui|dl|pal|cmd|ob|nt|set|err|hist|bm|task|reader|theme|group|split|setup|si|shot|tl|ext)\.[A-Za-z0-9]+$/;
 const files = [];
 (function walk(d) {
   for (const e of fs.readdirSync(d, { withFileTypes: true })) {
