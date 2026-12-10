@@ -59,7 +59,8 @@ class Shield {
   // The scriptlet preload also carries the GPC signal, so it runs for either.
   sync() {
     const blocking = this.enabled() && !!adblock.engine;
-    const want = [blocking || this.gpc() ? SCRIPTLET_PRELOAD : null, blocking ? COSMETIC_PRELOAD : null].filter(Boolean);
+    // (always on: it also carries the sign-in script, and asks once per page)
+    const want = [SCRIPTLET_PRELOAD, blocking ? COSMETIC_PRELOAD : null].filter(Boolean);
     if (this.preloadIds && want.join() === this.preloadFiles.join()) return;
     this._unregister();
     if (!want.length) return;
@@ -251,7 +252,9 @@ async function injectCosmetics(e, _claimedUrl, msg) {
 const testScriptlets = new Map(); // host -> code; tests only (see test/scenarios/adblock.js)
 function scriptletsFor(e) {
   const shield = bySession.get(e.sender.session);
-  const gpc = shield && shield.gpc() && e.senderFrame === e.sender.mainFrame ? GPC_SCRIPT : '';
+  const top = e.senderFrame === e.sender.mainFrame;
+  // GPC, and on Google's sign-in pages the Firefox side of navigator (src/main/signin.js)
+  const gpc = (shield && shield.gpc() && top ? GPC_SCRIPT : '') + (top && signin.isSignIn(get(() => e.senderFrame.url)) ? signin.PAGE_SCRIPT : '');
   const hit = cosmeticTarget(e);
   if (!hit) return gpc;
   const { engine, url } = hit;

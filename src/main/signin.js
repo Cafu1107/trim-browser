@@ -19,6 +19,17 @@ function isSignIn(url) {
   } catch { return false; }
 }
 
+// The page side, run in the main world before the page's scripts (via preload/scriptlets.js):
+// Firefox has no navigator.userAgentData (Chromium's brands would contradict the user agent),
+// an empty navigator.vendor and no window.chrome.
+const PAGE_SCRIPT = `try {
+  const nav = Navigator.prototype;
+  delete nav.userAgentData;
+  Object.defineProperty(nav, 'vendor', { get() { return ''; }, configurable: true, enumerable: true });
+  Object.defineProperty(nav, 'productSub', { get() { return '20100101'; }, configurable: true, enumerable: true });
+  delete window.chrome;
+} catch (e) {}`;
+
 // Request headers for a sign-in page request: Firefox user agent and no Chromium client hints.
 function headers(requestHeaders) {
   const out = {};
@@ -45,4 +56,4 @@ function install() {
   });
 }
 
-module.exports = { install, isSignIn, headers, FIREFOX_UA };
+module.exports = { install, isSignIn, headers, FIREFOX_UA, PAGE_SCRIPT };
