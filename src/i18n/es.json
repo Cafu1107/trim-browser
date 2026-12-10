@@ -295,7 +295,7 @@
   "set.httpsOnly": "Solo HTTPS",
   "set.httpsOnlyDesc": "Los sitios se abren siempre con una conexión segura. Se te pregunta antes de abrir un sitio sin HTTPS. Las direcciones de la red local quedan fuera.",
   "set.lists": "Listas de filtros",
-  "set.listsReady": "Última actualización: {date}. Se actualizan solas una vez por semana.",
+  "set.listsReady": "Última actualización: {date}. Se actualizan solas una vez al día.",
   "set.listsUpdating": "Descargando listas…",
   "set.listsLoading": "Cargando listas…",
   "set.listsFailed": "No se pudieron descargar las listas. Por ahora se usa la lista básica integrada.",

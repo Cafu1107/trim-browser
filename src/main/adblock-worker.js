@@ -9,6 +9,7 @@ const engine = FiltersEngine.parse(workerData.lists, {
   loadCosmeticFilters: true,
   enableMutationObserver: true,
 });
+engine.updateEnv(new Map([['env_chromium', true], ['ext_ublock', true]])); // same as adblock.js ENV
 if (workerData.resources) engine.updateResources(workerData.resources, String(workerData.resources.length));
 const buf = engine.serialize();
 parentPort.postMessage(buf, [buf.buffer]);

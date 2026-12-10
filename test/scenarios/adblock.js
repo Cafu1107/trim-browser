@@ -1,6 +1,7 @@
 'use strict';
 // Full filter engine: network blocking beyond the built-in list, cosmetic hiding,
-// turning blocking off for one site (persisted), the global switch and the settings row.
+// turning blocking off for one site (persisted), the global switch, the settings row, and
+// uBlock scriptlets (run before the page's scripts, bundled so their helpers don't collide).
 const http = require('http');
 const path = require('path');
 const assert = (c, m) => { if (!c) throw new Error(`assert: ${m}`); };
@@ -16,6 +17,17 @@ const HTML = `<!doctype html><meta charset="utf-8"><title>Reklam testi</title>
 <script src="https://cdn.carbonads.com/carbon.js"></script>
 <img src="https://www.google-analytics.com/collect?v=1" width="1" height="1">`;
 
+// Two scriptlets shaped like the engine's: each declares the same helpers at the top level.
+// Injected one by one, the second `class JSONPath` was a SyntaxError (YouTube Shorts broke).
+const scriptlet = (name) => `if (typeof scriptletGlobals === 'undefined') { var scriptletGlobals = {}; };
+function safeSelf() { if (safeSelf.safe) return safeSelf.safe; return (safeSelf.safe = { parse: JSON.parse }); }
+class JSONPath { static ok() { return true; } }
+(function () { const s = safeSelf(); const p = JSON.parse;
+  JSON.parse = new Proxy(p, { apply(t, th, a) { return Reflect.apply(t, th, a); } });
+  window.__ran = (window.__ran || []).concat(${JSON.stringify(name)}, JSONPath.ok() && s === safeSelf() ? 'shared' : 'apart'); })();`;
+const EARLY = `<!doctype html><meta charset="utf-8"><title>Erken</title>
+<script>window.__seen = (window.__ran || []).slice();</script><p>Erken betik</p>`;
+
 module.exports = async ({ api, wait, waitFor, ui, page, shot, log, run }) => {
   const adblock = require(path.join(__dirname, '..', '..', 'src', 'main', 'adblock.js'));
   const tabs = api.tabs;
@@ -25,9 +37,9 @@ module.exports = async ({ api, wait, waitFor, ui, page, shot, log, run }) => {
   await waitFor(() => adblock.status().ready, 'filter engine', 180000);
   log('engine:', JSON.stringify(adblock.status()));
 
-  const server = http.createServer((_req, res) => {
+  const server = http.createServer((req, res) => {
     res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
-    res.end(HTML);
+    res.end(req.url === '/early' ? EARLY : HTML);
   });
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
   const url = `http://site.trim.test:${server.address().port}/`;
@@ -85,6 +97,23 @@ module.exports = async ({ api, wait, waitFor, ui, page, shot, log, run }) => {
     assert(!(await page('document.getElementById("lists-update").disabled')), 'update button enabled');
     await page('document.getElementById("lists-row").scrollIntoView({ block: "center" })');
     await shot('63-adblock-settings');
+
+    // 6. scriptlets: before the page's own scripts, all of them, sharing helpers, nothing leaked
+    const shield = require(path.join(__dirname, '..', '..', 'src', 'main', 'shield.js'));
+    shield.testScriptlets.set('early.trim.test', [scriptlet('a'), scriptlet('b')]);
+    run('navigate', { input: `http://early.trim.test:${server.address().port}/early` });
+    await loaded();
+    const r = await page('({ seen: window.__seen, ran: window.__ran, leak: [typeof window.safeSelf, typeof window.JSONPath], parse: JSON.parse("[1]")[0] })');
+    log('scriptlets:', JSON.stringify(r));
+    assert(JSON.stringify(r.seen) === '["a","shared","b","shared"]', `both ran before the page (${JSON.stringify(r.seen)})`);
+    assert(r.leak.join() === 'undefined,undefined', 'helpers stay off the page globals');
+    assert(r.parse === 1, 'wrapped JSON.parse still works');
+    // blocking off for the site: no scriptlets
+    api.current.profile.sites.setShield('early.trim.test', false);
+    run('reload');
+    await loaded();
+    assert(await page('window.__ran === undefined'), 'no scriptlets with blocking off for the site');
+    api.current.profile.sites.setShield('early.trim.test', true);
   } finally {
     server.close();
   }

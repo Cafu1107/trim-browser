@@ -295,7 +295,7 @@
   "set.httpsOnly": "Nur HTTPS",
   "set.httpsOnlyDesc": "Seiten werden immer über eine sichere Verbindung geöffnet. Vor einer Seite ohne HTTPS wirst du gefragt. Adressen im lokalen Netz sind ausgenommen.",
   "set.lists": "Filterlisten",
-  "set.listsReady": "Zuletzt aktualisiert: {date}. Sie aktualisieren sich einmal pro Woche von selbst.",
+  "set.listsReady": "Zuletzt aktualisiert: {date}. Sie aktualisieren sich einmal am Tag von selbst.",
   "set.listsUpdating": "Listen werden heruntergeladen…",
   "set.listsLoading": "Listen werden geladen…",
   "set.listsFailed": "Die Listen konnten nicht heruntergeladen werden. Vorerst wird die eingebaute Basisliste verwendet.",

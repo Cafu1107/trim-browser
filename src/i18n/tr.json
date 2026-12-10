@@ -295,7 +295,7 @@
   "set.httpsOnly": "Yalnızca HTTPS",
   "set.httpsOnlyDesc": "Siteler hep güvenli bağlantıyla açılır. HTTPS sunmayan bir siteye girmeden önce sorulur. Yerel ağ adresleri bunun dışındadır.",
   "set.lists": "Filtre listeleri",
-  "set.listsReady": "Son güncelleme: {date}. Haftada bir kendiliğinden güncellenir.",
+  "set.listsReady": "Son güncelleme: {date}. Günde bir kendiliğinden güncellenir.",
   "set.listsUpdating": "Listeler indiriliyor…",
   "set.listsLoading": "Listeler yükleniyor…",
   "set.listsFailed": "Listeler indirilemedi. Şimdilik yerleşik temel liste kullanılıyor.",

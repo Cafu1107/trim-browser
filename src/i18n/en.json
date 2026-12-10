@@ -295,7 +295,7 @@
   "set.httpsOnly": "HTTPS-only",
   "set.httpsOnlyDesc": "Sites always open over a secure connection. You're asked before opening a site that has no HTTPS. Local network addresses are left alone.",
   "set.lists": "Filter lists",
-  "set.listsReady": "Last updated {date}. They update by themselves once a week.",
+  "set.listsReady": "Last updated {date}. They update by themselves once a day.",
   "set.listsUpdating": "Downloading lists…",
   "set.listsLoading": "Loading lists…",
   "set.listsFailed": "The lists couldn't be downloaded. The built-in basic list is used for now.",

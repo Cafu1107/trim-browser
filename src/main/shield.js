@@ -8,8 +8,10 @@ const adblock = require('./adblock');
 const { fallbackMatch, hostOf } = require('./trackers');
 const { siteOf } = require('./sites');
 
-// Cosmetic filtering (hiding leftover ad boxes, uBlock scriptlets) runs from this preload.
+// Cosmetic filtering (hiding leftover ad boxes) runs from Ghostery's preload; uBlock scriptlets
+// from our own, which runs them before the page's scripts.
 const COSMETIC_PRELOAD = require.resolve('@ghostery/adblocker-electron-preload');
+const SCRIPTLET_PRELOAD = require('path').join(__dirname, '..', 'preload', 'scriptlets.js');
 const WEB_URLS = ['http://*/*', 'https://*/*', 'ws://*/*', 'wss://*/*'];
 const isWeb = (u) => /^https?:/i.test(u || '');
 const bySession = new Map(); // session -> Shield
@@ -32,7 +34,7 @@ class Shield {
     this.httpsOnly = httpsOnly;
     this.sites = sites;
     this.onBlocked = onBlocked;
-    this.preloadId = null;
+    this.preloadIds = null;
     this.httpAllowed = new Set(); // hosts the user chose to open over HTTP (until the app quits)
     this.upgrades = new Map(); // webContentsId -> { host, http, at, back } for the last upgrade
     bySession.set(session, this);
@@ -46,20 +48,23 @@ class Shield {
   // Follows the setting and the engine: the cosmetic preload only runs while it can do something.
   sync() {
     const want = this.enabled() && !!adblock.engine;
-    if (want && !this.preloadId) {
-      this.preloadId = this.session.registerPreloadScript({ type: 'frame', filePath: COSMETIC_PRELOAD });
-    } else if (!want && this.preloadId) {
-      this.session.unregisterPreloadScript(this.preloadId);
-      this.preloadId = null;
+    if (want && !this.preloadIds) {
+      this.preloadIds = [SCRIPTLET_PRELOAD, COSMETIC_PRELOAD].map((filePath) => this.session.registerPreloadScript({ type: 'frame', filePath }));
+    } else if (!want && this.preloadIds) {
+      this._unregister();
     }
+  }
+
+  _unregister() {
+    for (const id of this.preloadIds || []) { try { this.session.unregisterPreloadScript(id); } catch { /* gone */ } }
+    this.preloadIds = null;
   }
 
   dispose() {
     this.session.webRequest.onBeforeRequest(null);
     this.session.webRequest.onBeforeRedirect(null);
     this.session.webRequest.onHeadersReceived(null);
-    if (this.preloadId) { try { this.session.unregisterPreloadScript(this.preloadId); } catch { /* gone */ } }
-    this.preloadId = null;
+    this._unregister();
     bySession.delete(this.session);
   }
 
@@ -189,7 +194,7 @@ async function injectCosmetics(e, _claimedUrl, msg) {
     hrefs: first ? undefined : strings(msg && msg.hrefs),
     ids: first ? undefined : strings(msg && msg.ids),
     getBaseRules: first,
-    getInjectionRules: first,
+    getInjectionRules: false, // scriptlets come from scriptletsFor(), earlier
     getExtendedRules: false,
     getRulesFromHostname: first,
     getRulesFromDOM: !first,
@@ -197,7 +202,44 @@ async function injectCosmetics(e, _claimedUrl, msg) {
   });
   if (active === false) return;
   if (styles) e.sender.insertCSS(styles, { cssOrigin: 'user' }).catch(() => {});
-  for (const script of scripts) e.sender.executeJavaScript(script, true).catch(() => {});
+}
+
+// Asked synchronously by preload/scriptlets.js as a page starts: the scriptlets for its URL, bundled.
+const testScriptlets = new Map(); // host -> code; tests only (see test/scenarios/adblock.js)
+function scriptletsFor(e) {
+  const hit = cosmeticTarget(e);
+  if (!hit) return '';
+  const { engine, url } = hit;
+  const req = Request.fromRawDetails({ url, type: 'mainFrame' });
+  const { active, scripts } = engine.getCosmeticsFilters({
+    url,
+    hostname: req.hostname || '',
+    domain: req.domain || '',
+    getBaseRules: false,
+    getInjectionRules: true,
+    getExtendedRules: false,
+    getRulesFromHostname: true,
+    getRulesFromDOM: false,
+    callerContext: { frameId: e.frameId, processId: e.processId },
+  });
+  if (active === false) return '';
+  const extra = process.env.TRIM_TEST && testScriptlets.get(req.hostname);
+  return scriptletBundle(extra ? [...scripts, ...extra] : scripts);
+}
+
+// The engine hands out every uBlock scriptlet as a script of its own, each with its own copy of the
+// helpers (safeSelf, JSONPath…). Run one by one in the page, they collide: a second `class JSONPath`
+// is a SyntaxError, and a second safeSelf saves the first scriptlet's JSON.parse/fetch wrappers as
+// the "originals", so the wrappers call each other until the stack overflows (YouTube Shorts never
+// loaded). uBlock itself bundles them; so do we: one script, each scriptlet in its own function,
+// all sharing the first safeSelf, none of it left on the page's globals.
+function scriptletBundle(scripts) {
+  if (!scripts || !scripts.length) return '';
+  const parts = scripts.map((s) => `try { (function () {
+if (typeof safeSelf === 'function') { if (shared) safeSelf = shared; else shared = safeSelf; }
+${s}
+})(); } catch (e) { /* one broken scriptlet must not stop the rest */ }`);
+  return `(function () { let shared = null;\n${parts.join('\n')}\n})();`;
 }
 
 let ipcReady = false;
@@ -205,6 +247,9 @@ function setupIpc() {
   if (ipcReady) return;
   ipcReady = true;
   ipcMain.handle('@ghostery/adblocker/inject-cosmetic-filters', injectCosmetics);
+  ipcMain.on('trim:scriptlets', (e) => {
+    try { e.returnValue = scriptletsFor(e); } catch { e.returnValue = ''; }
+  });
   ipcMain.handle('@ghostery/adblocker/is-mutation-observer-enabled', (e) => {
     const hit = cosmeticTarget(e);
     return !!(hit && hit.engine.config.enableMutationObserver);
@@ -214,4 +259,4 @@ function setupIpc() {
 // The engine changed (loaded, updated): every session follows.
 adblock.onChange(() => { for (const s of bySession.values()) s.sync(); });
 
-module.exports = { Shield, httpsExempt };
+module.exports = { Shield, httpsExempt, scriptletBundle, testScriptlets };

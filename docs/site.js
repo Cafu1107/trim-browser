@@ -24,7 +24,7 @@
     'h.block': 'Engelleme ve gizlilik',
     'r.block': 'Reklam ve izleme sunucularına giden istekler bilgisayardan çıkmadan iptal edilir; ağır sitelerdeki hızın çoğu buradan gelir.',
     f3: 'Kalkan paneli. Sayılar sayfa başınadır; ikinci anahtar siteyi hatırlar.',
-    'b.lists': 'Filtre listeleri', 'b.update': 'Liste güncelleme', 'b.updateV': 'Haftalık; pencere takılmasın diye arka planda işlenir',
+    'b.lists': 'Filtre listeleri', 'b.update': 'Liste güncelleme', 'b.updateV': 'Günlük, doğrudan uBlock Origin listelerinden; pencere takılmasın diye arka planda işlenir',
     'b.site': 'Site başına', 'b.siteV': 'Engelleme tek bir site için kapatılabilir ve kapalı kalır',
     'b.https': 'Yalnızca HTTPS', 'b.httpsV': 'Varsayılan olarak açık. Düz HTTP sayfalarından önce uyarı çıkar',
     'b.perm': 'İzinler', 'b.permV': "Kamera ve mikrofon ayrı sorulur, site başına hatırlanır, Ayarlar'da listelenir",

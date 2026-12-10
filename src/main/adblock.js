@@ -10,7 +10,16 @@ const { app, net } = require('electron');
 const { FiltersEngine, adsAndTrackingLists, ENGINE_VERSION } = require('@ghostery/adblocker');
 
 const RESOURCES = 'https://raw.githubusercontent.com/ghostery/adblocker/master/packages/adblocker/assets/ublock-origin/resources.json';
-const MAX_AGE = 7 * 24 * 3600 * 1000;
+// uBlock Origin's own lists come straight from uAssets: YouTube's fixes land there first (Ghostery's
+// copies lag days behind). Ghostery's copy is the fallback when GitHub Pages is unreachable.
+const UASSETS = 'https://ublockorigin.github.io/uAssets/filters/';
+const LISTS = adsAndTrackingLists.map((u) => {
+  const m = /\/ublock-origin\/([\w-]+\.txt)$/.exec(u);
+  return m ? [UASSETS + m[1], u] : [u];
+});
+// The lists' !#if blocks: what a uBlock-like blocker in Chromium can do (no HTML filtering).
+const ENV = new Map([['env_chromium', true], ['ext_ublock', true]]);
+const MAX_AGE = 24 * 3600 * 1000; // uBlock's quick fixes expire after 8 hours; a day is a fair middle
 const RETRY_AFTER = 30 * 60 * 1000; // a failed update is tried again after this long
 
 let engine = null;
@@ -21,7 +30,8 @@ let lastFail = 0;
 const listeners = new Set();
 
 const cacheDir = () => process.env.TRIM_ADBLOCK_CACHE || app.getPath('userData');
-const cacheFile = () => path.join(cacheDir(), `adblock-v${ENGINE_VERSION}.bin`);
+// v2: lists from uAssets with the Chromium env; an older cache is simply rebuilt.
+const cacheFile = () => path.join(cacheDir(), `adblock-v${ENGINE_VERSION}-2.bin`);
 
 function emit() {
   for (const fn of listeners) { try { fn(status()); } catch (err) { console.error('[adblock]', err); } }
@@ -44,6 +54,14 @@ async function fetchText(url) {
   throw lastErr;
 }
 
+async function fetchList(urls) {
+  let lastErr;
+  for (const u of urls) {
+    try { return await fetchText(u); } catch (err) { lastErr = err; }
+  }
+  throw lastErr;
+}
+
 function parseInWorker(lists, resources) {
   return new Promise((resolve, reject) => {
     const w = new Worker(path.join(__dirname, 'adblock-worker.js'), { workerData: { lists, resources } });
@@ -55,6 +73,7 @@ function parseInWorker(lists, resources) {
 
 function use(buf, when) {
   engine = FiltersEngine.deserialize(buf instanceof Uint8Array ? buf : new Uint8Array(buf));
+  engine.updateEnv(ENV);
   updated = when;
 }
 
@@ -70,7 +89,7 @@ async function readCache() {
 }
 
 async function download() {
-  const texts = await Promise.all(adsAndTrackingLists.map(fetchText));
+  const texts = await Promise.all(LISTS.map(fetchList));
   const resources = await fetchText(RESOURCES).catch(() => null); // scriptlets are optional
   const buf = await parseInWorker(texts.join('\n'), resources);
   const file = cacheFile();
