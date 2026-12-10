@@ -27,8 +27,10 @@ const { Bookmarks } = require('./bookmarks');
 const tasks = require('./tasks');
 const reader = require('./reader');
 const updater = require('./updater');
+const defaultBrowser = require('./defaultbrowser');
+const { pathToFileURL } = require('url');
 const themes = require('./themes');
-const { ENGINES, resolveInput, searchUrl, looksLikeUrl, isInternal } = require('./url');
+const { ENGINES, engine: searchEngineOf, resolveInput, searchUrl, looksLikeUrl, isInternal, setCustomSearch } = require('./url');
 
 const PAGES = path.join(__dirname, '..', 'pages');
 
@@ -181,8 +183,9 @@ function restoreSession(extraUrls) {
   // v0.1 stored a single window as { tabs, active }.
   let list = Array.isArray(data.windows) ? data.windows : Array.isArray(data.tabs) ? [{ tabs: data.tabs, active: data.active }] : [];
   list = list.filter((d) => d && Array.isArray(d.tabs) && d.tabs.length).slice(0, 20);
-  if (!S().restoreSession || !list.length) {
-    openWindow({ urls: extraUrls, bounds: S().windowBounds });
+  if (S().startup !== 'session' || !list.length) {
+    const home = S().startup === 'home' && S().homePage ? [S().homePage] : [];
+    openWindow({ urls: [...home, ...extraUrls], bounds: S().windowBounds });
     return;
   }
   list.forEach((d, i) => openWindow({
@@ -192,8 +195,23 @@ function restoreSession(extraUrls) {
   }));
 }
 
+// Addresses Trim was started with: links (as the default browser) and .html files from Explorer.
 function argvUrls(argv) {
-  return argv.filter((a) => /^https?:\/\//i.test(a));
+  const out = [];
+  for (const a of argv.slice(1)) {
+    if (/^https?:\/\//i.test(a)) out.push(a);
+    else if (/\.(html?|xhtml|svg|pdf)$/i.test(a) && path.isAbsolute(a) && fs.existsSync(a)) out.push(pathToFileURL(a).href);
+  }
+  return out;
+}
+
+async function defaultBrowserState() {
+  return { available: defaultBrowser.available(), isDefault: await defaultBrowser.isDefault() };
+}
+
+// Browsers Trim can import bookmarks from, the ones installed on this PC.
+function importSources() {
+  return Object.entries(Bookmarks.sources()).map(([id, v]) => ({ id, name: v.name }));
 }
 
 // ---------------------------------------------------------------- settings & modes
@@ -275,6 +293,10 @@ function applySideEffects(key) {
   if (key === 'floating') windows.forEach((w) => w.applyRadius());
   if (key === 'darkSites') windows.forEach((w) => w.tabs.refreshDark());
   if (key === 'autoUpdate') updater.schedule(S().autoUpdate);
+  if (key === 'customSearch') {
+    setCustomSearch(S().customSearch);
+    if (!S().customSearch && S().searchEngine === 'custom') S().searchEngine = 'google';
+  }
   if (key === 'language') {
     i18n.setLanguage(S().language);
     for (const p of [normalProfile, privateProfile]) if (p) setSpellcheck(p.session);
@@ -285,7 +307,7 @@ function applySideEffects(key) {
 function setSetting(key, value) {
   const valid = modes.SCHEMA[key];
   if (!valid || !valid(value)) return false;
-  if (key === 'searchEngine' && !ENGINES[value]) return false;
+  if (key === 'searchEngine' && value === 'custom' && !S().customSearch) return false;
   if (key === 'newtabBg' && value === 'image' && !S().newtabImage) return false;
   S()[key] = value;
   S().mode = modes.detectMode(S());
@@ -484,7 +506,7 @@ function suggest(text, w) {
   if (!q) return [];
   const engineId = S().searchEngine;
   const items = [];
-  const search = { kind: 'search', url: searchUrl(q, engineId), title: q, engine: (ENGINES[engineId] || ENGINES.google).name };
+  const search = { kind: 'search', url: searchUrl(q, engineId), title: q, engine: searchEngineOf(engineId).name };
   if (looksLikeUrl(q)) items.push({ kind: 'url', url: resolveInput(q, engineId), title: q }, search);
   else items.push(search);
 
@@ -519,8 +541,9 @@ function paletteTabs(w) {
 const appCommands = {
   set: (a) => a && setSetting(a.key, a.value),
   'apply-mode': (m) => applyMode(m),
+  // Setup applies its choices as the user makes them; 'done' without a mode just closes it.
   'onboarding-done': (m) => {
-    applyMode(modes.PRESETS[m] ? m : modes.recommend().mode);
+    if (m !== null) applyMode(modes.PRESETS[m] ? m : modes.recommend().mode);
     S().onboarded = true;
     stores.settings.save();
     windows.forEach((w) => w.changed());
@@ -591,6 +614,8 @@ function pageInvoke({ w, tab }, cmd, arg) {
       return w.profile.sites.list();
     }
     case 'site-reset': w.profile.sites.reset(String(arg || '')); return w.profile.sites.list();
+    case 'default-browser': return defaultBrowserState();
+    case 'default-browser-set': return defaultBrowser.choose().then(defaultBrowserState);
     case 'https-continue': {
       // Only the HTTPS warning page (trim://error) may let a site through over HTTP.
       if (!tab.url.startsWith('trim://error') || !w.profile.shield.allowHttp(String(arg || ''))) return false;
@@ -666,6 +691,13 @@ function setupIpc() {
     if (kind === 'history') return w.private ? [] : stores.historyIndex.query(String(arg || ''), 8);
     if (kind === 'bookmarks') return bookmarks.search(String(arg || ''), 6).map((b) => ({ ...b, favicon: b.favicon || stores.historyIndex.faviconOf(b.url) }));
     if (kind === 'bookmark-folders') return bookmarks.folders();
+    if (kind === 'default-browser') return defaultBrowserState();
+    if (kind === 'default-browser-set') return defaultBrowser.choose().then(defaultBrowserState);
+    if (kind === 'import-sources') return importSources();
+    if (kind === 'import-bookmarks') {
+      const src = Bookmarks.sources()[arg];
+      return src ? bookmarks.importChromium(src.file, src.name) : { ok: false, count: 0 };
+    }
     return null;
   });
   ipcMain.handle('page:invoke', (e, cmd, arg) => {
@@ -787,6 +819,10 @@ async function start() {
   bookmarks = new Bookmarks(stores.bookmarks);
   bookmarks.onChange(broadcastBookmarks);
   S().mode = modes.detectMode(S());
+  // v0.2: restoreSession (bool) became startup (session | newtab | home).
+  if (S().restoreSession === false) S().startup = 'newtab';
+  delete S().restoreSession;
+  setCustomSearch(S().customSearch);
   i18n.setLanguage(S().language);
   applyNativeTheme();
   nativeTheme.on('updated', () => { if (stores && S().theme === 'system') broadcastTheme(); });

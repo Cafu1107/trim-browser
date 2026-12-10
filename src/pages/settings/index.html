@@ -161,9 +161,33 @@
       <div><b>{{set.engine}}</b><span>{{set.engineDesc}}</span></div>
       <select data-key="searchEngine" aria-label="{{set.engine}}" id="engine"></select>
     </div>
+    <div class="row col" id="custom-search-row">
+      <div><b>{{set.customSearch}}</b><span>{{set.customSearchDesc}}</span></div>
+      <form class="field" id="custom-search-form">
+        <input type="text" inputmode="url" id="custom-search" placeholder="https://kagi.com/search?q=%s" spellcheck="false" autocomplete="off" aria-label="{{set.customSearch}}">
+        <button class="btn" type="submit">{{set.save}}</button>
+        <span class="field-msg" id="custom-search-msg" aria-live="polite"></span>
+      </form>
+    </div>
     <div class="row">
-      <div><b>{{set.restore}}</b><span>{{set.restoreDesc}}</span></div>
-      <button class="switch" data-key="restoreSession" role="switch" aria-label="{{set.restore}}"></button>
+      <div><b>{{set.startup}}</b><span>{{set.startupDesc}}</span></div>
+      <select data-key="startup" aria-label="{{set.startup}}" id="startup">
+        <option value="session">{{setup.stSession}}</option>
+        <option value="newtab">{{setup.stNewtab}}</option>
+        <option value="home">{{setup.stHome}}</option>
+      </select>
+    </div>
+    <div class="row col">
+      <div><b>{{set.homePage}}</b><span>{{set.homePageDesc}}</span></div>
+      <form class="field" id="home-form">
+        <input type="text" inputmode="url" id="home-page" placeholder="https://" spellcheck="false" autocomplete="off" aria-label="{{set.homePage}}">
+        <button class="btn" type="submit">{{set.save}}</button>
+        <span class="field-msg" id="home-msg" aria-live="polite"></span>
+      </form>
+    </div>
+    <div class="row" id="default-row">
+      <div><b>{{set.defaultBrowser}}</b><span id="default-note">{{set.defaultBrowserDesc}}</span></div>
+      <button class="btn" id="default-btn" disabled>{{setup.defaultBtn}}</button>
     </div>
   </section>
 

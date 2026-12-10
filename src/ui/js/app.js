@@ -1250,8 +1250,11 @@
   function startOnboarding() {
     Overlay.open('onboarding', { layer: false });
     window.GZOnboarding.show(INFO, {
-      choose: (mode) => gz.cmd('onboarding-done', mode),
-      language: S.settings.language,
+      settings: S.settings,
+      set: (key, value) => gz.cmd('set', { key, value }),
+      applyMode: (mode) => gz.cmd('apply-mode', mode),
+      done: () => gz.cmd('onboarding-done', null),
+      query: (kind, arg) => gz.query(kind, arg),
       setLanguage: (value) => gz.cmd('set', { key: 'language', value }),
       hidden: () => {
         Overlay.close('onboarding');

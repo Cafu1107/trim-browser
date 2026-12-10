@@ -41,6 +41,7 @@
   function render() {
     const s = settings;
     if (looks) renderLooks();
+    fields();
     document.body.classList.toggle('reduced', s.animations === 'reduced');
     for (const b of $$('.mode')) b.setAttribute('aria-checked', String(s.mode === b.dataset.mode));
     $('#mode-note').textContent = T(s.mode === 'custom' ? 'set.modeCustom' : 'set.modeNote');
@@ -53,7 +54,55 @@
     }
   }
 
-  const set = (key, value) => api.invoke('set', { key, value }).then((s) => { if (s) { settings = s; render(); } });
+  const set = (key, value) => api.invoke('set', { key, value }).then((s) => { if (s) { settings = s; render(); } return !!s; });
+
+  // Text settings (own search engine, start page): saved with the button or Enter, checked by main.
+  function fields() {
+    const s = settings;
+    if (document.activeElement !== $('#custom-search')) $('#custom-search').value = s.customSearch || '';
+    if (document.activeElement !== $('#home-page')) $('#home-page').value = s.homePage || '';
+    // Choosing "your own" in the list before an address is saved just points at the field.
+    const opt = $('#engine option[value="custom"]');
+    if (opt) opt.textContent = s.customSearch ? T('set.engineCustomName', { host: hostOf(s.customSearch) }) : T('set.engineCustom');
+  }
+  const hostOf = (u) => { try { return new URL(u.replace('%s', 'x')).hostname.replace(/^www\./, ''); } catch { return u; } };
+  function field(form, input, msg, key, fix) {
+    $(form).addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const v = fix($(input).value.trim());
+      const ok = await set(key, v);
+      $(msg).textContent = ok ? T(v ? 'set.saved' : 'set.cleared') : T(key === 'customSearch' ? 'set.customSearchBad' : 'set.homePageBad');
+      $(msg).classList.toggle('bad', !ok);
+      if (ok && key === 'customSearch' && v) set('searchEngine', 'custom');
+    });
+    $(input).addEventListener('input', () => { $(msg).textContent = ''; });
+  }
+  const withScheme = (v) => (v && !/^[a-z]+:\/\//i.test(v) ? `https://${v}` : v);
+  field('#custom-search-form', '#custom-search', '#custom-search-msg', 'customSearch', withScheme);
+  field('#home-form', '#home-page', '#home-msg', 'homePage', withScheme);
+  $('#engine').addEventListener('change', () => {
+    if ($('#engine').value === 'custom' && !settings.customSearch) {
+      $('#engine').value = settings.searchEngine;
+      $('#custom-search').focus();
+      $('#custom-search-msg').textContent = T('set.customSearchFirst');
+    }
+  });
+
+  // Default browser (Windows): Trim registers itself and opens Settings > Default apps.
+  function defaultState(d) {
+    const btn = $('#default-btn');
+    if (!d || !d.available) { $('#default-note').textContent = T('setup.defaultUnavailable'); btn.disabled = true; return; }
+    $('#default-note').textContent = T(d.isDefault ? 'setup.defaultIs' : 'set.defaultBrowserDesc');
+    btn.disabled = d.isDefault;
+    btn.textContent = T(d.isDefault ? 'setup.defaultDone' : 'setup.defaultBtn');
+  }
+  $('#default-btn').addEventListener('click', async () => {
+    $('#default-btn').disabled = true;
+    const d = await api.invoke('default-browser-set');
+    defaultState(d);
+    if (d && d.available && !d.isDefault) $('#default-note').textContent = T('setup.defaultOpened');
+  });
+  window.addEventListener('focus', () => api.invoke('default-browser').then(defaultState));
 
   for (const b of $$('.mode')) b.addEventListener('click', () => api.invoke('apply-mode', b.dataset.mode).then((s) => { if (s) { settings = s; render(); } }));
   for (const el of $$('.switch[data-key]')) el.addEventListener('click', () => set(el.dataset.key, el.getAttribute('aria-checked') !== 'true'));
@@ -191,11 +240,12 @@
   api.invoke('settings').then(({ settings: s, info, adblock, update: up }) => {
     settings = s;
     lists(adblock);
+    api.invoke('default-browser').then(defaultState);
     update(up);
     loadSites();
     looks = info.looks;
     const opt = (v, label) => `<option value="${v}">${String(label).replace(/[<>&"]/g, '')}</option>`;
-    $('#engine').innerHTML = Object.entries(info.engines).map(([k, v]) => opt(k, v)).join('');
+    $('#engine').innerHTML = Object.entries(info.engines).map(([k, v]) => opt(k, v)).join('') + opt('custom', T('set.engineCustom'));
     $('#language').innerHTML = opt('auto', T('set.languageAuto')) + Object.entries(info.languages).map(([k, v]) => opt(k, v)).join('');
     $('#sleep').innerHTML = [0, 5, 10, 15, 30, 45, 60, 120]
       .map((n) => opt(n, n === 0 ? T('set.off') : n < 60 ? T('set.minutes', { n }) : T('set.hours', { n: n / 60 }))).join('');

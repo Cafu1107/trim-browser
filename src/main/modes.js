@@ -3,6 +3,7 @@
 // when the settings stop matching a preset the mode becomes "custom".
 const os = require('os');
 const themes = require('./themes');
+const { ENGINES, validCustomSearch, validHomePage } = require('./url');
 
 const PRESETS = {
   optimize: {
@@ -35,7 +36,9 @@ const DEFAULT_SETTINGS = {
   clearCacheOnExit: false,
   clearCookiesOnExit: false,
   searchEngine: 'google',
-  restoreSession: true,
+  customSearch: '', // https address with %s, used when searchEngine is 'custom'
+  startup: 'session', // session | newtab | home
+  homePage: '', // '' = the new tab page (start page and home button)
   sidebarCollapsed: false,
   language: 'auto',
   theme: 'dark',
@@ -72,8 +75,10 @@ const SCHEMA = {
   clearHistoryOnExit: bool,
   clearCacheOnExit: bool,
   clearCookiesOnExit: bool,
-  searchEngine: (v) => typeof v === 'string' && v.length < 32,
-  restoreSession: bool,
+  searchEngine: (v) => v === 'custom' || Object.hasOwn(ENGINES, v),
+  customSearch: validCustomSearch,
+  startup: oneOf('session', 'newtab', 'home'),
+  homePage: validHomePage,
   sidebarCollapsed: bool,
   language: oneOf('auto', 'tr', 'en', 'de', 'es'),
   theme: oneOf(...themes.THEME_IDS),

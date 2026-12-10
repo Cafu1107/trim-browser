@@ -27,9 +27,22 @@
   <img src="docs/screenshots/hero.png" alt="Trim in Advanced mode: vertical tabs in two colored groups, and Wikipedia and MDN side by side in split view">
 </p>
 
-## Two ways to start
+## Setup
 
-On first run Trim checks your RAM and CPU and suggests one of two modes. A mode is only a set of starting settings: every one of them can be changed on its own later.
+The first start walks through six short screens, and each choice applies as you make it:
+
+1. **Mode**: Optimize or Advanced (below), suggested from your RAM and CPU, plus the language.
+2. **Search engine**: Google, DuckDuckGo, Bing, Brave Search, Startpage, Ecosia, Qwant or Yandex. Settings also takes your own (any https address with `%s`).
+3. **Looks**: theme, accent color, tabs on top or on the side, density, dark sites.
+4. **Protection**: Off, Balanced (ads and trackers blocked, HTTPS-only) or Strict (also clears history and cookies on quit).
+5. **On start**: where you left off, a new tab, or a page of your choice. Bookmarks can be imported from Chrome, Edge or Brave here.
+6. **Default browser**: one button registers Trim and opens Windows' Default apps page to confirm it.
+
+"Skip setup" keeps what you picked so far. Settings → About → "Run setup again" brings it back.
+
+### Two modes
+
+A mode is only a set of starting settings: every one of them can be changed on its own later.
 
 | | **Optimize** | **Advanced** |
 |---|---|---|
@@ -73,7 +86,7 @@ Ad and tracker blocking is on in both.
 
 1. Download [Trim-Setup-0.2.1.exe](https://github.com/Cafu1107/trim-browser/releases/latest/download/Trim-Setup-0.2.1.exe) (Windows 10/11, 64-bit).
 2. Run it. If Windows shows "Windows protected your PC", click **More info → Run anyway** (see the FAQ).
-3. Pick a mode on the first screen, or press Enter for the recommended one.
+3. Answer the setup screens, or press Enter on each one to take the suggested choice.
 
 Your profile (settings, history, bookmarks, session) is stored in `%APPDATA%\Trim`. Uninstalling keeps it.
 
@@ -130,7 +143,7 @@ git clone https://github.com/Cafu1107/trim-browser.git
 cd trim-browser
 npm install
 npm start
-npm test                     # translation check + 21 end-to-end scenarios
+npm test                     # translation check + 22 end-to-end scenarios
 npm run test:one -- split    # a single scenario
 npm run dist                 # installer in dist/
 ```

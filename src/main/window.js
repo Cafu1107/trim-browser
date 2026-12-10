@@ -666,7 +666,7 @@ class Window {
       reload: () => tabs.reload(tabs.active),
       'hard-reload': () => tabs.reload(tabs.active, true),
       stop: () => { const v = tabs.activeView(); if (v) v.webContents.stop(); },
-      home: () => tabs.navigate(tabs.active, NEWTAB),
+      home: () => tabs.navigate(tabs.active, this.S.homePage || NEWTAB),
       'focus-address': () => this.focusAddress(),
       'focus-page': () => this.focusPage(),
       find: () => { this.ui.webContents.focus(); this.send('cmd', { name: 'find' }); },
