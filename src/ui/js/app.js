@@ -8,7 +8,7 @@
     address: $('#address'), omnibox: $('#omnibox'), omniIcon: $('#omni-icon'),
     back: $('#btn-back'), forward: $('#btn-forward'), reload: $('#btn-reload'), home: $('#btn-home'),
     zoom: $('#zoom-chip'), shield: $('#btn-shield'), shieldIco: $('.shield-ico'), shieldCount: $('#shield-count'),
-    dl: $('#btn-downloads'), dlRing: $('#btn-downloads .ring circle'), menuBtn: $('#btn-menu'), privateChip: $('#private-chip'),
+    dl: $('#btn-downloads'), dlRing: $('#btn-downloads .ring circle'), menuBtn: $('#btn-menu'), update: $('#btn-update'), privateChip: $('#private-chip'),
     layer: $('#layer'), scrim: $('#scrim'), hole: $('#hole'), holeInner: $('#hole-inner'),
     suggest: $('#suggest'), menu: $('#menu'), shieldPop: $('#shield-pop'), sitePop: $('#site-pop'), dlPop: $('#downloads-pop'),
     palette: $('#palette'), palInput: $('#pal-input'), palList: $('#pal-list'),
@@ -511,6 +511,7 @@
     else gz.cmd('bookmark-page', 'click');
   });
   els.menuBtn.addEventListener('click', () => openMenu());
+  els.update.addEventListener('click', () => gz.cmd('update-install'));
   els.dl.addEventListener('click', () => openDownloads());
 
   // ------------------------------------------------------------ omnibox + suggestions
@@ -1327,7 +1328,14 @@
     if (activeChanged && findOpen) closeFind(false);
     renderToolbar();
     renderDownloadsButton();
-    els.menuBtn.classList.toggle('has-update', !!(s.update && s.update.status === 'ready'));
+    // a downloaded update shows as a button next to the menu until Trim restarts
+    const ready = !!(s.update && s.update.status === 'ready');
+    els.update.hidden = !ready;
+    if (ready && els.update._v !== s.update.version) {
+      els.update._v = s.update.version;
+      els.update.innerHTML = `${icon('up')}<span>${esc(T('ui.update'))}</span>`;
+      els.update.title = T('ui.updateTip', { v: s.update.version });
+    }
     if (Overlay.name === 'shield') els.shieldPop.innerHTML = shieldHtml();
     // the panel is about one site: another tab or another site closes it
     if (Overlay.name === 'site' && (activeChanged || !s.siteShield || s.siteShield.site !== siteOpenFor)) Overlay.close('site');

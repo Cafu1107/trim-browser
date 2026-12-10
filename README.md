@@ -51,7 +51,7 @@ A mode is only a set of starting settings: every one of them can be changed on i
 | Command palette (Ctrl+K) | off | on |
 | Floating page (rounded, framed content) | off | on |
 | Animations | reduced | full |
-| New tab page | simple | clock, ambient light, stats |
+| New tab page | simple | clock and stats |
 
 Ad and tracker blocking is on in both.
 

@@ -165,6 +165,8 @@
   "ui.devtools": "Herramientas para desarrolladores",
   "ui.quit": "Salir",
   "ui.restartUpdate": "Reiniciar y actualizar a {v}",
+  "ui.update": "Actualizar",
+  "ui.updateTip": "Trim {v} está descargado. Trim se reinicia para instalarlo.",
   "ui.home": "Inicio",
   "ui.homeTip": "Inicio (Alt+Inicio)",
   "ui.history": "Historial",

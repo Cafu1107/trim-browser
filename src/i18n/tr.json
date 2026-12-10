@@ -165,6 +165,8 @@
   "ui.devtools": "Geliştirici araçları",
   "ui.quit": "Çıkış",
   "ui.restartUpdate": "Yeniden başlat ve {v} sürümüne geç",
+  "ui.update": "Güncelle",
+  "ui.updateTip": "Trim {v} indirildi. Kurmak için Trim yeniden başlar.",
   "ui.home": "Ana sayfa",
   "ui.homeTip": "Ana sayfa (Alt+Home)",
   "ui.history": "Geçmiş",

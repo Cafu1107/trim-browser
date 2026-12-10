@@ -165,6 +165,8 @@
   "ui.devtools": "Entwicklertools",
   "ui.quit": "Beenden",
   "ui.restartUpdate": "Neu starten und auf {v} aktualisieren",
+  "ui.update": "Aktualisieren",
+  "ui.updateTip": "Trim {v} ist heruntergeladen. Trim startet zum Installieren neu.",
   "ui.home": "Startseite",
   "ui.homeTip": "Startseite (Alt+Pos1)",
   "ui.history": "Verlauf",

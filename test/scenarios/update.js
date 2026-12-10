@@ -1,5 +1,5 @@
 'use strict';
-// Updates: the settings row in each state, the menu item + dot once an update is downloaded,
+// Updates: the settings row in each state, the menu item + toolbar button once an update is downloaded,
 // and the auto-check setting. No network: the test sets the updater state directly.
 const assert = (c, m) => { if (!c) throw new Error(`assert: ${m}`); };
 
@@ -20,7 +20,7 @@ module.exports = async ({ api, wait, waitFor, ui, page, shot, run }) => {
   up._set({ status: 'downloading', version: '9.9.9', percent: 42 });
   await waitFor(async () => /9\.9\.9/.test(await note()) && /42/.test(await note()), 'download progress shown');
   assert((await btn()).disabled, 'no second check while downloading');
-  assert(!(await ui('document.getElementById("btn-menu").classList.contains("has-update")')), 'no dot while downloading');
+  assert(await ui('document.getElementById("btn-update").hidden'), 'no update button while downloading');
 
   up._set({ status: 'ready', percent: 100 });
   await waitFor(async () => (await btn()).primary, 'restart button');
@@ -29,7 +29,9 @@ module.exports = async ({ api, wait, waitFor, ui, page, shot, run }) => {
   await page('document.getElementById("update-row").scrollIntoView({ block: "center" })');
   await shot('110-update-settings');
 
-  await waitFor(() => ui('document.getElementById("btn-menu").classList.contains("has-update")'), 'dot on menu button');
+  await waitFor(() => ui('!document.getElementById("btn-update").hidden'), 'update button in the toolbar');
+  const tip = await ui('document.getElementById("btn-update").title');
+  assert(/9\.9\.9/.test(tip) && await ui('document.getElementById("btn-update").textContent') === 'Güncelle', `update button (${tip})`);
   const first = await ui('window.__gz.openMenu(), (({ dataset, textContent }) => [dataset.act, textContent])(document.querySelector("#menu .mi"))');
   assert(first[0] === 'update-install' && /9\.9\.9/.test(first[1]), `menu item first (${first})`);
   await shot('111-update-menu');
@@ -39,7 +41,7 @@ module.exports = async ({ api, wait, waitFor, ui, page, shot, run }) => {
 
   up._set({ status: 'latest' });
   await waitFor(async () => /güncel/.test(await note()), 'up to date note');
-  await waitFor(async () => !(await ui('document.getElementById("btn-menu").classList.contains("has-update")')), 'dot gone');
+  await waitFor(() => ui('document.getElementById("btn-update").hidden'), 'update button gone');
 
   // the auto-check switch
   assert(api.setSetting('autoUpdate', false), 'setting accepted');

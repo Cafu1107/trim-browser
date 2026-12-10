@@ -165,6 +165,8 @@
   "ui.devtools": "Developer tools",
   "ui.quit": "Quit",
   "ui.restartUpdate": "Restart to update to {v}",
+  "ui.update": "Update",
+  "ui.updateTip": "Trim {v} is downloaded. Trim restarts to install it.",
   "ui.home": "Home",
   "ui.homeTip": "Home (Alt+Home)",
   "ui.history": "History",

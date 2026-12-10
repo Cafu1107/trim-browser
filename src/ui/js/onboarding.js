@@ -26,11 +26,11 @@
   const STARTUP = { session: ['reload', 'setup.stSession', 'setup.stSessionDesc'], newtab: ['plus', 'setup.stNewtab', 'setup.stNewtabDesc'], home: ['home', 'setup.stHome', 'setup.stHomeDesc'] };
   const LEVEL_ITEMS = { off: ['setup.lvO1', 'setup.lvO2'], balanced: ['setup.lvB1', 'setup.lvB2'], strict: ['setup.lvS1', 'setup.lvS2'] };
 
-  // The mark: a disc with one quarter trimmed off. On first run the quarter slides away.
+  // The mark: a disc with one quarter trimmed off, in the logo's flat violet (the only place the
+  // violet appears). On first run the quarter slides away.
   const LOGO = `<svg viewBox="0 0 56 56" fill="none" aria-hidden="true">
-    <defs><linearGradient id="ob-lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#b3bcff"/><stop offset="1" stop-color="#7c6cff"/></linearGradient></defs>
-    <path class="body" d="M26 8A20 20 0 1 0 46 28H26Z" fill="url(#ob-lg)"/>
-    <path class="cut" d="M26 8A20 20 0 0 1 46 28H26Z" fill="url(#ob-lg)"/>
+    <path class="body" d="M26 8A20 20 0 1 0 46 28H26Z" fill="#8a7af3"/>
+    <path class="cut" d="M26 8A20 20 0 0 1 46 28H26Z" fill="#8a7af3"/>
   </svg>`;
 
   const PREVIEW = {
@@ -98,7 +98,7 @@
     let pollDefault = null;
 
     el.innerHTML = `
-      <div class="ob-bg"><div class="ob-blob b1"></div><div class="ob-blob b2"></div><div class="ob-blob b3"></div></div>
+      <div class="ob-marks" aria-hidden="true"><i class="tl"></i><i class="tr"></i><i class="bl"></i><i class="br"></i></div>
       <div class="ob-drag"></div>
       <div class="ob-inner"></div>`;
     el.hidden = false;

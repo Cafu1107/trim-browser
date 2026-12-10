@@ -11,8 +11,8 @@
   --text: #ededf2;
   --text-2: #a3a3b0;
   --text-3: #6c6c78;
-  --accent: #8f9bff;
-  --accent-ink: #0d0f24;
+  --accent: #fb873d;
+  --accent-ink: #16110d;
   --pop: #18181e;
   --fill-1: rgba(255, 255, 255, 0.045);
   --fill-2: rgba(255, 255, 255, 0.07);
@@ -515,13 +515,21 @@ body.split-dragging, body.split-dragging * { cursor: col-resize !important; }
 @media (hover: hover) and (pointer: fine) {
   .mi:hover:not(:disabled) { background: var(--raise-3); }
 }
-/* a downloaded update: accent item at the top of the menu + a dot on the menu button */
+/* a downloaded update: accent item at the top of the menu */
 .mi-update, .mi-update .i { color: var(--accent); font-weight: 600; }
-#btn-menu { position: relative; }
-#btn-menu.has-update::after {
-  content: ""; position: absolute; top: 6px; right: 6px;
-  width: 7px; height: 7px; border-radius: 50%;
-  background: var(--accent); box-shadow: 0 0 0 2px var(--bg);
+/* a downloaded update: a button next to the menu (like the menu item, it restarts and installs) */
+.update-chip {
+  display: inline-flex; align-items: center; gap: 6px; flex: none;
+  height: 28px; padding: 0 12px 0 9px; margin-right: 4px; border-radius: 8px;
+  background: var(--accent); color: var(--accent-ink); font-size: 12.5px; font-weight: 600;
+  transition: background-color var(--t-hover) ease;
+}
+.update-chip[hidden] { display: none; }
+.update-chip svg { width: 15px; height: 15px; stroke-width: 2.2; }
+.update-chip:active { transform: translateY(1px); }
+.update-chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+@media (hover: hover) and (pointer: fine) {
+  .update-chip:hover { background: color-mix(in srgb, var(--accent) 86%, var(--text)); }
 }
 .msep { height: 1px; background: var(--line); margin: 6px 4px; }
 .mrow { display: flex; align-items: center; gap: 4px; height: 38px; padding: 0 4px 0 10px; }
@@ -543,7 +551,7 @@ body.split-dragging, body.split-dragging * { cursor: col-resize !important; }
 .seg button .i { width: 15px; height: 15px; }
 .seg button.on { background: var(--raise-3); color: var(--text); box-shadow: inset 0 0 0 1px var(--line-2); }
 .seg button.on[data-mode="optimize"] .i { color: var(--mint); }
-.seg button.on[data-mode="advanced"] .i { color: var(--violet); }
+.seg button.on[data-mode="advanced"] .i { color: var(--accent); }
 .seg-note { padding: 2px 14px 4px; color: var(--text-3); font-size: 12px; }
 
 /* shield popover */

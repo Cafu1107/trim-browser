@@ -20,13 +20,15 @@ const SCHEME = {
 };
 
 // bg = window/toolbar, r1..r3 = raised surfaces, pop = menus and popovers.
+// Night and Day carry Trim's signal orange (the site's accent); the logo keeps its violet.
+// Ember is gold and Sand teal, so no two themes share an accent.
 const THEMES = {
-  dark: { scheme: 'dark', bg: '#0c0c0f', r1: '#16161b', r2: '#1e1e25', r3: '#26262f', pop: '#18181e', text: '#ededf2', text2: '#a3a3b0', text3: '#6c6c78', accent: '#8f9bff' },
-  light: { scheme: 'light', bg: '#eceef3', r1: '#ffffff', r2: '#f7f8fb', r3: '#e3e6ed', pop: '#ffffff', text: '#17181d', text2: '#4c4f5c', text3: '#868996', accent: '#5560e6' },
+  dark: { scheme: 'dark', bg: '#0c0c0f', r1: '#16161b', r2: '#1e1e25', r3: '#26262f', pop: '#18181e', text: '#ededf2', text2: '#a3a3b0', text3: '#6c6c78', accent: '#fb873d' },
+  light: { scheme: 'light', bg: '#eceef3', r1: '#ffffff', r2: '#f7f8fb', r3: '#e3e6ed', pop: '#ffffff', text: '#17181d', text2: '#4c4f5c', text3: '#868996', accent: '#b4410d' },
   ocean: { scheme: 'dark', bg: '#09101b', r1: '#101a2a', r2: '#162236', r3: '#1d2b43', pop: '#121c2d', text: '#e8eef8', text2: '#9fb0c8', text3: '#61718b', accent: '#5cc8ff' },
   forest: { scheme: 'dark', bg: '#0a110d', r1: '#111b15', r2: '#17241d', r3: '#1e2d25', pop: '#131e18', text: '#e7f0ea', text2: '#9cb3a5', text3: '#62786a', accent: '#4fd1a5' },
-  ember: { scheme: 'dark', bg: '#120d0b', r1: '#1c1512', r2: '#251c18', r3: '#30251f', pop: '#1e1714', text: '#f3ebe6', text2: '#b9a79c', text3: '#7e6d63', accent: '#ff9f6b' },
-  sand: { scheme: 'light', bg: '#eee7dc', r1: '#fffaf3', r2: '#f8f2e9', r3: '#e5dccf', pop: '#fffaf3', text: '#2a231c', text2: '#5f5347', text3: '#978878', accent: '#bc5d28' },
+  ember: { scheme: 'dark', bg: '#120d0b', r1: '#1c1512', r2: '#251c18', r3: '#30251f', pop: '#1e1714', text: '#f3ebe6', text2: '#b9a79c', text3: '#7e6d63', accent: '#f1ba4b' },
+  sand: { scheme: 'light', bg: '#eee7dc', r1: '#fffaf3', r2: '#f8f2e9', r3: '#e5dccf', pop: '#fffaf3', text: '#2a231c', text2: '#5f5347', text3: '#978878', accent: '#00736f' },
 };
 
 // Private windows always use this, whatever the theme.
@@ -52,6 +54,13 @@ function luminance(hex) {
   return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
 }
 
+// Text on an accent-colored button: whichever of near-black and white reads better.
+const INK_DARK = '#16110d';
+function accentInk(accent) {
+  const l = luminance(accent);
+  return (l + 0.05) / (luminance(INK_DARK) + 0.05) >= 1.05 / (l + 0.05) ? INK_DARK : '#ffffff';
+}
+
 // settings.theme may be 'system'; systemDark says what Windows is set to.
 function resolve(settings, systemDark, isPrivate = false) {
   if (isPrivate) return { id: 'private', ...PRIVATE };
@@ -69,7 +78,7 @@ function cssVars(t) {
   return {
     '--bg': t.bg, '--raise-1': t.r1, '--raise-2': t.r2, '--raise-3': t.r3, '--pop': t.pop,
     '--text': t.text, '--text-2': t.text2, '--text-3': t.text3,
-    '--accent': t.accent, '--accent-ink': luminance(t.accent) > 0.4 ? '#0d0f24' : '#ffffff',
+    '--accent': t.accent, '--accent-ink': accentInk(t.accent),
     '--line': s.line, '--line-2': s.line2, '--fill-1': s.fill1, '--fill-2': s.fill2, '--fill-3': s.fill3,
     '--shadow': s.shadow, '--scrim': s.scrim,
     '--mint': s.mint, '--violet': s.violet, '--warn': s.warn, '--danger': s.danger,

@@ -52,14 +52,6 @@ body.rich .clock { display: inline; }
 .stats { position: fixed; left: 24px; bottom: 18px; z-index: 1; margin: 0; color: var(--text-3); font-size: 12.5px; font-variant-numeric: tabular-nums; }
 .stats b { color: var(--text-2); font-weight: 600; }
 
-/* rich style: slow ambient light (transform-only CSS animation, off the main thread) */
-.ambient { position: fixed; inset: 0; pointer-events: none; display: none; }
-body.rich .ambient { display: block; }
-.ambient i { position: absolute; border-radius: 50%; animation: drift 26s ease-in-out infinite alternate; }
-.ambient .a1 { width: 70vmax; height: 70vmax; left: -30vmax; top: -40vmax; background: radial-gradient(closest-side, color-mix(in srgb, var(--accent) 10%, transparent), transparent); }
-.ambient .a2 { width: 60vmax; height: 60vmax; right: -28vmax; bottom: -36vmax; background: radial-gradient(closest-side, color-mix(in srgb, var(--accent) 6%, transparent), transparent); animation-delay: -13s; }
-@keyframes drift { to { transform: translate3d(5vmax, 4vmax, 0); } }
-@media (prefers-reduced-motion: reduce) { .ambient i { animation: none; } }
 
 @media (max-width: 560px) { .sites { grid-template-columns: 1fr; } .host { display: none; } }
 @media (max-height: 560px) { .wrap { padding-top: 32px; } .clock { display: none !important; } .stats { display: none; } }
@@ -78,7 +70,6 @@ body.private .top, body.private .stats { display: none; }
 
 /* backgrounds */
 body[class*="fx-"] { background-attachment: fixed; background-color: var(--bg); }
-body[class*="fx-"] .ambient { display: none; }
 body.fx-image { --text: #ffffff; --text-2: rgba(255, 255, 255, 0.86); --text-3: rgba(255, 255, 255, 0.7); }
 body.fx-image .when, body.fx-image .label, body.fx-image .stats { text-shadow: 0 1px 10px rgba(0, 0, 0, 0.5); }
 body.fx-image .nt-search { background: rgba(14, 14, 20, 0.6); border-color: rgba(255, 255, 255, 0.14); backdrop-filter: blur(14px); }

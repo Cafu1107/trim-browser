@@ -18,7 +18,7 @@
     'c.presets': 'Her ön ayarın açtığı ayarlar',
     't.setting': 'Ayar', 't.adv': 'Gelişmiş', 't.sleep': 'Boştaki sekme uyur', 't.layout': 'Sekme düzeni', 't.top': 'Üstte', 't.side': 'Solda dikey panel',
     't.palette': 'Komut paleti <kbd>Ctrl K</kbd>', 't.float': 'Yüzen sayfa', 't.anim': 'Animasyonlar', 't.reduced': 'Azaltılmış', 't.full': 'Tam',
-    't.newtab': 'Yeni sekme sayfası', 't.simple': 'Sade', 't.rich': 'Saat, ortam ışığı, istatistik', 't.block': 'Reklam ve izleyici engelleme',
+    't.newtab': 'Yeni sekme sayfası', 't.simple': 'Sade', 't.rich': 'Saat ve istatistik', 't.block': 'Reklam ve izleyici engelleme',
     on: 'Açık', off: 'Kapalı',
     f2: 'Tek ilk açılış ekranı. Enter öneriyi kabul eder; Atla da aynısını yapar.',
     'h.block': 'Engelleme ve gizlilik',

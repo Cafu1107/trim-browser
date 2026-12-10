@@ -28,7 +28,7 @@
       const style = looks.accents[id] ? ` style="--c:${looks.accents[id]}"` : '';
       return `<button class="sw${id === 'theme' ? ' sw-theme' : ''}" data-accent="${id}" role="radio" aria-checked="${s.accent === id}" title="${name}" aria-label="${name}"${style}>${id === 'theme' ? 'A' : ''}</button>`;
     }).join('') + `<label class="sw sw-custom${custom ? ' on' : ''}" role="radio" aria-checked="${custom}" title="${esc(T('theme.custom'))}"${custom ? ` style="--c:${s.accent}"` : ''}>`
-      + `<input type="color" value="${custom ? s.accent : '#8f9bff'}" aria-label="${esc(T('theme.custom'))}"></label>`;
+      + `<input type="color" value="${custom ? s.accent : '#fb873d'}" aria-label="${esc(T('theme.custom'))}"></label>`;
 
     const hasImage = !!s.newtabImage;
     $('#bgs').innerHTML = Object.keys(BG_NAMES).filter((id) => id !== 'image' || hasImage).map((id) => {

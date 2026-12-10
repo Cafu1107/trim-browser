@@ -73,6 +73,11 @@ Skip link, visible focus on every control, 30px+ targets, alt text in both langu
 
 Passed: no violet accent, no gradient text, no cream background, no Inter/Space Grotesk/Geist, no hero + three cards, no eyebrow chips, no numbered section markers (figures are numbered because they are referenced), no glass, no glow, no blob radius, no scroll animations, real product screenshots only. Checked rendered at 1440×900 and 390×844: no overflow, captions clear of the trim marks.
 
+## App audit (2026-12-10)
+
+The browser itself now follows the same rules. Night/Day accent is the signal orange (text on it picks dark or white ink by contrast); Advanced mode is tinted with the accent, not violet. Setup screen: the drifting colour blobs became four static trim marks in the corners, cards and the default-browser row are flat (inset line, no glow). New tab: the "ambient light" layer is gone. App icon and setup logo: flat violet, no gradient. Violet is left only in the logo, the private-window colours and the user-selectable accent presets / wallpapers.
+
 ## Changelog
 
 - 2026-12-09: first version (v0.2.0 release).
+- 2026-12-10: app audit: orange accent in the browser UI, no blobs/glows/gradients in setup, new tab and icon.
