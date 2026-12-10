@@ -29,9 +29,9 @@
 
 ## Setup
 
-The first start walks through six short screens, and each choice applies as you make it:
+The installer asks nothing: one click installs Trim for your Windows account (no administrator rights) and opens it. Trim greets you with a welcome screen (language, install folder), then walks through six short screens, and each choice applies as you make it:
 
-1. **Mode**: Optimize or Advanced (below), suggested from your RAM and CPU, plus the language.
+1. **Mode**: Optimize or Advanced (below), suggested from your RAM and CPU.
 2. **Search engine**: Google, DuckDuckGo, Bing, Brave Search, Startpage, Ecosia, Qwant or Yandex. Settings also takes your own (any https address with `%s`).
 3. **Looks**: theme, accent color, tabs on top or on the side, density, dark sites.
 4. **Protection**: Off, Balanced (ads and trackers blocked, HTTPS-only) or Strict (also clears history and cookies on quit).
@@ -60,8 +60,9 @@ Ad and tracker blocking is on in both.
 | | |
 |---|---|
 | ⚡ **Light on resources** | Idle tabs are unloaded to free memory; restored sessions open asleep. A task manager (Shift+Esc) shows the memory and CPU of every process. |
-| 🛡️ **Private by default** | Ad and tracker blocking with the EasyList, EasyPrivacy and uBlock Origin lists, switchable per site. HTTPS-only mode with a warning page. Remembered site permissions. Optional clearing of history, cache and cookies on exit. Private windows. |
-| 🗂️ **Tabs your way** | Vertical or horizontal tabs, named and colored tab groups, split view with a draggable divider, command palette, reopen closed tabs. |
+| 🛡️ **Private by default** | Ad and tracker blocking with the EasyList, EasyPrivacy and uBlock Origin lists, switchable per site. Tracking tags (`utm_`, `fbclid`, …) taken off links, and Global Privacy Control sent. HTTPS-only mode with a warning page. Optional clearing of history, cache and cookies on exit. Private windows. |
+| 🔒 **Site panel** | Click the lock in the address bar: the connection, the site's camera, microphone, location and notification permissions, and a button that deletes its cookies and stored data. |
+| 🗂️ **Tabs your way** | Vertical or horizontal tabs, pinned tabs, named and colored tab groups, split view with a draggable divider, command palette, reopen closed tabs. |
 | 📖 **Reading** | Reader mode (F9) with font, size, width and light, dark or paper themes. Picture-in-picture for videos. |
 | 🌙 **Dark sites** | With a dark theme, pages that have no dark mode of their own are darkened, so a white search page no longer flashes at night. Off per site from the right-click menu. |
 | 🎨 **Looks** | System, Night, Day, Ocean, Forest, Ember and Sand themes, accent colors, compact density, new tab backgrounds (including your own image). |
@@ -85,7 +86,7 @@ Ad and tracker blocking is on in both.
 ## Getting started
 
 1. Download [Trim-Setup-0.2.1.exe](https://github.com/Cafu1107/trim-browser/releases/latest/download/Trim-Setup-0.2.1.exe) (Windows 10/11, 64-bit).
-2. Run it. If Windows shows "Windows protected your PC", click **More info → Run anyway** (see the FAQ).
+2. Run it. If Windows shows "Windows protected your PC", click **More info → Run anyway** (see the FAQ). It installs in a few seconds and opens Trim.
 3. Answer the setup screens, or press Enter on each one to take the suggested choice.
 
 Your profile (settings, history, bookmarks, session) is stored in `%APPDATA%\Trim`. Uninstalling keeps it.
@@ -143,7 +144,7 @@ git clone https://github.com/Cafu1107/trim-browser.git
 cd trim-browser
 npm install
 npm start
-npm test                     # translation check + 22 end-to-end scenarios
+npm test                     # translation check + 24 end-to-end scenarios
 npm run test:one -- split    # a single scenario
 npm run dist                 # installer in dist/
 ```
@@ -179,4 +180,4 @@ Bug reports and ideas are welcome in [Issues](https://github.com/Cafu1107/trim-b
 
 Bilgisayarına göre ayarlanan hafif bir masaüstü tarayıcı. İlk açılışta RAM ve işlemciye bakıp **Optimize** (boşta kalan sekmeleri 10 dakikada uyutur, sade arayüz) ya da **Gelişmiş** (dikey sekmeler, komut paleti, yüzen sayfa) modunu önerir; her ayar sonradan tek tek değiştirilebilir.
 
-Reklam ve izleyici engelleme, yalnızca HTTPS modu, sekme grupları, bölünmüş ekran, okuma modu, sitelere otomatik koyu mod, otomatik güncelleme, görev yöneticisi, temalar, Chrome/Edge/Brave'den yer imi aktarma ve gizli pencere içerir. Arayüz Türkçe, İngilizce, Almanca ve İspanyolca. [Kurulum dosyasını indir](https://github.com/Cafu1107/trim-browser/releases/latest/download/Trim-Setup-0.2.1.exe) (Windows 10/11, 64 bit). İmzasız olduğu için Windows "Bilgisayarınız korundu" uyarısı verirse **Ek bilgi → Yine de çalıştır**'a tıkla.
+Reklam ve izleyici engelleme, linklerden izleme eklerini temizleme, adres çubuğunda site paneli (izinler, site verilerini silme), yalnızca HTTPS modu, sabitlenmiş sekmeler, sekme grupları, bölünmüş ekran, okuma modu, sitelere otomatik koyu mod, otomatik güncelleme, görev yöneticisi, temalar, Chrome/Edge/Brave'den yer imi aktarma ve gizli pencere içerir. Arayüz Türkçe, İngilizce, Almanca ve İspanyolca. [Kurulum dosyasını indir](https://github.com/Cafu1107/trim-browser/releases/latest/download/Trim-Setup-0.2.1.exe) (Windows 10/11, 64 bit). İmzasız olduğu için Windows "Bilgisayarınız korundu" uyarısı verirse **Ek bilgi → Yine de çalıştır**'a tıkla.

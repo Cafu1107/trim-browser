@@ -1,12 +1,13 @@
 'use strict';
 // One request pipeline per profile session. Electron keeps a single listener per webRequest
-// event, so everything that looks at requests (ad blocking, HTTPS-only) runs here instead of
-// registering listeners of its own.
+// event, so everything that looks at requests (ad blocking, HTTPS-only, link cleaning, Global
+// Privacy Control) runs here instead of registering listeners of its own.
 const { ipcMain } = require('electron');
 const { Request } = require('@ghostery/adblocker');
 const adblock = require('./adblock');
 const { fallbackMatch, hostOf } = require('./trackers');
 const { siteOf } = require('./sites');
+const { cleanUrl } = require('./cleanurl');
 
 // Cosmetic filtering (hiding leftover ad boxes) runs from Ghostery's preload; uBlock scriptlets
 // from our own, which runs them before the page's scripts.
@@ -25,13 +26,20 @@ function httpsExempt(host) {
   return !host.includes('.') || LOCAL_SUFFIX.test(host) || host.startsWith('[') || /^\d+\.\d+\.\d+\.\d+$/.test(host);
 }
 const UPGRADE_TTL = 30_000; // how long a failure can still be tied to our upgrade
+const CLEAN_TTL = 5_000; // a site that puts the parameters straight back within this gets them
+// Global Privacy Control: the page can read the signal too (navigator.globalPrivacyControl).
+const GPC_SCRIPT = `try { Object.defineProperty(Navigator.prototype, 'globalPrivacyControl', { get() { return true; }, configurable: true, enumerable: true }); } catch (e) {}`;
 
 class Shield {
-  // enabled / httpsOnly: () => boolean (the settings); sites: Sites; onBlocked(webContentsId)
-  constructor(session, { enabled, httpsOnly, sites, onBlocked }) {
+  // enabled / httpsOnly / cleanLinks / gpc: () => boolean (the settings); sites: Sites;
+  // onBlocked(webContentsId)
+  constructor(session, { enabled, httpsOnly, cleanLinks = () => false, gpc = () => false, sites, onBlocked }) {
     this.session = session;
     this.enabled = enabled;
     this.httpsOnly = httpsOnly;
+    this.cleanLinks = cleanLinks;
+    this.gpc = gpc;
+    this.cleaned = new Map(); // webContentsId -> { url, at } of the last address we cleaned
     this.sites = sites;
     this.onBlocked = onBlocked;
     this.preloadIds = null;
@@ -40,29 +48,34 @@ class Shield {
     bySession.set(session, this);
     session.webRequest.onBeforeRequest({ urls: WEB_URLS }, (d, cb) => cb(this._request(d)));
     session.webRequest.onBeforeRedirect({ urls: WEB_URLS, types: ['mainFrame'] }, (d) => this._redirect(d));
+    session.webRequest.onBeforeSendHeaders({ urls: WEB_URLS }, (d, cb) => cb(this._sendHeaders(d)));
     session.webRequest.onHeadersReceived({ urls: WEB_URLS, types: ['mainFrame', 'subFrame'] }, (d, cb) => cb(this._headers(d)));
     setupIpc();
     this.sync();
   }
 
-  // Follows the setting and the engine: the cosmetic preload only runs while it can do something.
+  // Follows the settings and the engine: the preloads only run while they can do something.
+  // The scriptlet preload also carries the GPC signal, so it runs for either.
   sync() {
-    const want = this.enabled() && !!adblock.engine;
-    if (want && !this.preloadIds) {
-      this.preloadIds = [SCRIPTLET_PRELOAD, COSMETIC_PRELOAD].map((filePath) => this.session.registerPreloadScript({ type: 'frame', filePath }));
-    } else if (!want && this.preloadIds) {
-      this._unregister();
-    }
+    const blocking = this.enabled() && !!adblock.engine;
+    const want = [blocking || this.gpc() ? SCRIPTLET_PRELOAD : null, blocking ? COSMETIC_PRELOAD : null].filter(Boolean);
+    if (this.preloadIds && want.join() === this.preloadFiles.join()) return;
+    this._unregister();
+    if (!want.length) return;
+    this.preloadFiles = want;
+    this.preloadIds = want.map((filePath) => this.session.registerPreloadScript({ type: 'frame', filePath }));
   }
 
   _unregister() {
     for (const id of this.preloadIds || []) { try { this.session.unregisterPreloadScript(id); } catch { /* gone */ } }
     this.preloadIds = null;
+    this.preloadFiles = [];
   }
 
   dispose() {
     this.session.webRequest.onBeforeRequest(null);
     this.session.webRequest.onBeforeRedirect(null);
+    this.session.webRequest.onBeforeSendHeaders(null);
     this.session.webRequest.onHeadersReceived(null);
     this._unregister();
     bySession.delete(this.session);
@@ -83,7 +96,10 @@ class Shield {
   }
 
   _request(d) {
-    if (d.resourceType === 'mainFrame') return this._upgrade(d);
+    if (d.resourceType === 'mainFrame') {
+      const up = this._upgrade(d);
+      return up.redirectURL || up.cancel ? up : this._clean(d);
+    }
     const { top, source } = this._context(d);
     if (!this.activeFor(top)) return {};
     const engine = adblock.engine;
@@ -100,6 +116,29 @@ class Shield {
       return { cancel: true };
     }
     return {};
+  }
+
+  // ---------------------------------------------------------------- link cleaning
+
+  // Page loads drop tracking parameters (utm_*, fbclid, ...). Not for form posts, not on sites
+  // with blocking turned off, and not twice in a row: a site that sends the tab straight back
+  // to the address with the parameters needs them, so it gets them.
+  _clean(d) {
+    if (!this.cleanLinks() || (d.method && d.method !== 'GET') || !this.sites.shieldOn(siteOf(d.url))) return {};
+    const clean = cleanUrl(d.url);
+    if (!clean) return {};
+    const last = this.cleaned.get(d.webContentsId);
+    if (last && last.url === clean && Date.now() - last.at < CLEAN_TTL) return {};
+    this.cleaned.set(d.webContentsId, { url: clean, at: Date.now() });
+    return { redirectURL: clean };
+  }
+
+  // ---------------------------------------------------------------- Global Privacy Control
+
+  // Sec-GPC: 1 tells sites not to sell or share what they learn about the user.
+  _sendHeaders(d) {
+    if (!this.gpc()) return {};
+    return { requestHeaders: { ...d.requestHeaders, 'Sec-GPC': '1' } };
   }
 
   // ---------------------------------------------------------------- HTTPS-only
@@ -207,8 +246,10 @@ async function injectCosmetics(e, _claimedUrl, msg) {
 // Asked synchronously by preload/scriptlets.js as a page starts: the scriptlets for its URL, bundled.
 const testScriptlets = new Map(); // host -> code; tests only (see test/scenarios/adblock.js)
 function scriptletsFor(e) {
+  const shield = bySession.get(e.sender.session);
+  const gpc = shield && shield.gpc() && e.senderFrame === e.sender.mainFrame ? GPC_SCRIPT : '';
   const hit = cosmeticTarget(e);
-  if (!hit) return '';
+  if (!hit) return gpc;
   const { engine, url } = hit;
   const req = Request.fromRawDetails({ url, type: 'mainFrame' });
   const { active, scripts } = engine.getCosmeticsFilters({
@@ -222,9 +263,9 @@ function scriptletsFor(e) {
     getRulesFromDOM: false,
     callerContext: { frameId: e.frameId, processId: e.processId },
   });
-  if (active === false) return '';
+  if (active === false) return gpc;
   const extra = process.env.TRIM_TEST && testScriptlets.get(req.hostname);
-  return scriptletBundle(extra ? [...scripts, ...extra] : scripts);
+  return gpc + scriptletBundle(extra ? [...scripts, ...extra] : scripts);
 }
 
 // The engine hands out every uBlock scriptlet as a script of its own, each with its own copy of the

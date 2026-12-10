@@ -1,6 +1,6 @@
 'use strict';
-// Fresh profile: setup appears, every screen applies its choice at once, the start page address is
-// checked, Back works, and finishing reveals the browser with those settings.
+// Fresh profile: setup appears on a welcome screen, every screen applies its choice at once, the
+// start page address is checked, Back works, and finishing reveals the browser with those settings.
 const assert = (c, m) => { if (!c) throw new Error(`assert: ${m}`); };
 
 module.exports = async ({ api, wait, waitFor, ui, shot, log }) => {
@@ -10,7 +10,17 @@ module.exports = async ({ api, wait, waitFor, ui, shot, log }) => {
   const next = async (to) => { await click('.ob-start'); await waitFor(async () => (await step()) === to, `screen ${to}`); await wait(700); };
 
   await waitFor(() => ui('!document.getElementById("onboarding").hidden'), 'setup visible');
+  await waitFor(async () => (await step()) === 'welcome', 'welcome screen');
+  assert(await ui('!!document.querySelector("#onboarding .ob-lang select")'), 'language picker on the welcome screen');
+  assert(await ui('document.querySelectorAll("#onboarding .ob-facts li").length') >= 2, 'welcome facts');
+  assert(await ui('!document.querySelector("#onboarding .ob-progress")'), 'welcome is not a numbered step');
   await wait(1400);
+  await shot('00-setup-welcome');
+
+  // 1. mode
+  await next('mode');
+  assert(await ui('document.querySelectorAll("#onboarding .ob-progress li").length') === 6, 'six numbered steps');
+  await wait(800);
   await shot('01-onboarding');
   log('recommended/preselected:', await ui('document.querySelector(".ob-card.sel").dataset.mode'));
   await click('.ob-card[data-mode="advanced"]');

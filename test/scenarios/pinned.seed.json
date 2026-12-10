@@ -1,0 +1,14 @@
+{
+  "settings": { "onboarded": true, "language": "tr" },
+  "session": { "windows": [ {
+    "tabs": [
+      { "url": "trim://history/", "title": "Geçmiş", "pinned": true },
+      { "url": "trim://bookmarks/", "title": "Yer imleri" },
+      { "url": "trim://settings/", "title": "Ayarlar", "group": 3 },
+      { "url": "trim://tasks/", "title": "Görevler", "group": 3 },
+      { "url": "trim://newtab/", "title": "" }
+    ],
+    "groups": [ { "id": 3, "title": "İş", "color": "blue", "collapsed": false } ],
+    "active": 4
+  } ] }
+}

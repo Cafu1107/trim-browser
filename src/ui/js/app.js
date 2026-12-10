@@ -10,7 +10,7 @@
     zoom: $('#zoom-chip'), shield: $('#btn-shield'), shieldIco: $('.shield-ico'), shieldCount: $('#shield-count'),
     dl: $('#btn-downloads'), dlRing: $('#btn-downloads .ring circle'), menuBtn: $('#btn-menu'), privateChip: $('#private-chip'),
     layer: $('#layer'), scrim: $('#scrim'), hole: $('#hole'), holeInner: $('#hole-inner'),
-    suggest: $('#suggest'), menu: $('#menu'), shieldPop: $('#shield-pop'), dlPop: $('#downloads-pop'),
+    suggest: $('#suggest'), menu: $('#menu'), shieldPop: $('#shield-pop'), sitePop: $('#site-pop'), dlPop: $('#downloads-pop'),
     palette: $('#palette'), palInput: $('#pal-input'), palList: $('#pal-list'),
     findbar: $('#findbar'), findInput: $('#find-input'), findCount: $('#find-count'),
     reader: $('#btn-reader'), pip: $('#btn-pip'),
@@ -213,11 +213,13 @@
     el.classList.toggle('active', isActive);
     el.classList.toggle('sleeping', t.sleeping);
     el.classList.toggle('crashed', t.crashed);
+    el.classList.toggle('pinned', !!t.pinned);
+    el.classList.toggle('audible', !!t.audible && !t.muted);
     el.setAttribute('aria-selected', String(isActive));
     const title = tabTitle(t);
     const titleEl = el.children[1];
     if (titleEl.textContent !== title) titleEl.textContent = title;
-    const tip = t.sleeping ? `${title}\n${T('ui.sleepingTip')}` : title;
+    const tip = [title, t.pinned && T('ui.pinnedTip'), t.sleeping && T('ui.sleepingTip')].filter(Boolean).join('\n');
     if (el.title !== tip) el.title = tip;
     const k = favKey(t);
     if (el._fav !== k) { el._fav = k; el.children[0].innerHTML = favHtml(k); }
@@ -291,6 +293,7 @@
       if (g) el.dataset.color = g.color; else delete el.dataset.color;
       el.classList.toggle('grouped', !!g);
       el.classList.toggle('g-last', !!g && (!next || next.groupId !== g.id));
+      el.classList.toggle('p-last', !!t.pinned && !(next && next.pinned));
       el.classList.toggle('collapsed', !!g && !!g.collapsed && t.id !== S.activeId);
       el.classList.toggle('split-l', t.split === 'l');
       el.classList.toggle('split-r', t.split === 'r');
@@ -300,7 +303,7 @@
     for (const [id, el] of groupEls) if (!seenGroups.has(id)) { el.remove(); groupEls.delete(id); }
     if (Overlay.name === 'group' && grpEdit && !groupEls.has(grpEdit.id)) Overlay.close('group');
     if (box === els.tabs) {
-      for (const el of tabEls.values()) el.classList.toggle('narrow', el.getBoundingClientRect().width < 76);
+      for (const el of tabEls.values()) el.classList.toggle('narrow', !el.classList.contains('pinned') && el.getBoundingClientRect().width < 76);
     }
     const a = tabEls.get(S.activeId);
     if (a && activeChanged) a.scrollIntoView({ block: 'nearest', inline: 'nearest' });
@@ -317,7 +320,9 @@
     const id = Number(el.dataset.id);
     if (id !== S.activeId) gz.cmd('activate-tab', id);
     const vertical = el.parentElement === els.sideTabs;
-    drag = { id, el, box: el.parentElement, vertical, start: vertical ? e.clientY : e.clientX, pointerId: e.pointerId, moved: false, index: null };
+    // Pinned tabs in the sidebar are tiles in rows: they are dragged in both directions.
+    const grid = vertical && el.classList.contains('pinned');
+    drag = { id, el, box: el.parentElement, vertical, grid, pinned: el.classList.contains('pinned'), x: e.clientX, y: e.clientY, start: vertical ? e.clientY : e.clientX, pointerId: e.pointerId, moved: false, index: null };
     el.setPointerCapture(e.pointerId);
   }
 
@@ -325,23 +330,33 @@
     if (!drag || e.pointerId !== drag.pointerId) return;
     const pos = drag.vertical ? e.clientY : e.clientX;
     const d = pos - drag.start;
-    if (!drag.moved && Math.abs(d) < 6) return;
+    const dx = e.clientX - drag.x;
+    const dy = e.clientY - drag.y;
+    if (!drag.moved && (drag.grid ? Math.hypot(dx, dy) : Math.abs(d)) < 6) return;
     drag.moved = true;
     drag.el.classList.add('dragging');
-    drag.el.style.transform = drag.vertical ? `translateY(${d}px)` : `translateX(${d}px)`;
-    // Slots are counted over the visible tabs; tabs in collapsed groups are skipped.
-    const others = [...drag.box.querySelectorAll('.tab:not(.collapsed)')].filter((x) => x !== drag.el);
+    drag.el.style.transform = drag.grid ? `translate(${dx}px, ${dy}px)` : drag.vertical ? `translateY(${d}px)` : `translateX(${d}px)`;
+    // Slots are counted over the visible tabs; tabs in collapsed groups are skipped. Pinned tabs
+    // only trade places with pinned tabs, the others with the others.
+    const others = [...drag.box.querySelectorAll('.tab:not(.collapsed)')].filter((x) => x !== drag.el && x.classList.contains('pinned') === drag.pinned);
     const mid = (el) => { const r = el.getBoundingClientRect(); return drag.vertical ? r.top + r.height / 2 : r.left + r.width / 2; };
+    // a tile is before the pointer when it is on an earlier row, or on the pointer's row and left of it
+    const passed = (el) => {
+      if (!drag.grid) return pos > mid(el);
+      const r = el.getBoundingClientRect();
+      return e.clientY > r.bottom || (e.clientY >= r.top && e.clientX > r.left + r.width / 2);
+    };
     let idx = 0;
-    for (const o of others) if (pos > mid(o)) idx++;
+    for (const o of others) if (passed(o)) idx++;
     const order = S.tabs.filter((t) => t.id !== drag.id);
-    const index = idx < others.length ? order.findIndex((t) => t.id === Number(others[idx].dataset.id)) : order.length;
+    const firstUnpinned = order.findIndex((t) => !t.pinned);
+    const index = idx < others.length ? order.findIndex((t) => t.id === Number(others[idx].dataset.id)) : drag.pinned && firstUnpinned >= 0 ? firstUnpinned : order.length;
     // At a group's left edge the chip decides: past its middle joins the group, before it stays out.
     let group;
     let mark = idx < others.length ? others[idx] : null;
     const target = order[index];
     const before = order[index - 1];
-    if (target && target.groupId && (!before || before.groupId !== target.groupId)) {
+    if (!drag.pinned && target && target.groupId && (!before || before.groupId !== target.groupId)) {
       const chip = groupEls.get(target.groupId);
       if (chip && chip.offsetParent) {
         if (pos > mid(chip)) group = target.groupId;
@@ -384,7 +399,8 @@
     box.addEventListener('auxclick', (e) => {
       if (e.button !== 1 || !e.target.closest('.tab')) return;
       e.preventDefault();
-      gz.cmd('close-tab', tabIdOf(e.target));
+      // a pinned tab is not closed by a stray middle click
+      if (!e.target.closest('.tab').classList.contains('pinned')) gz.cmd('close-tab', tabIdOf(e.target));
     });
     box.addEventListener('contextmenu', (e) => {
       if (e.target.closest('.tgroup')) {
@@ -439,12 +455,17 @@
       else if (t.url.startsWith('http:')) { ic = 'warn'; cls = 'insecure'; tip = T('ui.insecure'); }
       else if (t.url) ic = 'globe';
     }
-    const k = ic + cls;
+    // a web page's lock (or warning) opens the site panel
+    const web = !omniFocused && !t.error && !t.reader && /^https?:/i.test(t.url);
+    const k = ic + cls + web;
     if (els.omniIcon._k !== k) {
       els.omniIcon._k = k;
       els.omniIcon.innerHTML = icon(ic);
       els.omniIcon.className = cls;
-      els.omniIcon.title = tip;
+      els.omniIcon.title = web ? `${tip}\n${T('si.openTip')}` : tip;
+      els.omniIcon.disabled = !web;
+      if (web) els.omniIcon.setAttribute('aria-label', `${tip}. ${T('si.openTip')}`);
+      else els.omniIcon.removeAttribute('aria-label');
     }
 
     els.zoom.hidden = t.zoom === 100;
@@ -758,6 +779,74 @@
     anchorBelow(els.shieldPop, els.shield, 290);
     Overlay.open('shield', { el: els.shieldPop });
   }
+  // site panel: who the page is, what it may do, its stored data
+  const PERM_UI = {
+    camera: ['camera', 'perm.nCamera'], microphone: ['mic', 'perm.nMicrophone'], geolocation: ['location', 'perm.nGeolocation'],
+    notifications: ['bell', 'perm.nNotifications'], clipboard: ['tab', 'perm.nClipboard'], midi: ['activity', 'perm.nMidi'],
+    idle: ['clock', 'perm.nIdle'], windows: ['window', 'perm.nWindows'], storage: ['cookie', 'perm.nStorage'], external: ['external', 'perm.nExternal'],
+  };
+  let siteClearArmed = null;
+  let siteOpenFor = '';
+  function siteHtml(d) {
+    const opt = (v, k, cur) => `<option value="${v}"${v === cur ? ' selected' : ''}>${T.html(k)}</option>`;
+    const rows = d.perms.filter((p) => PERM_UI[p.name]).map((p) => `<label class="si-row">${icon(PERM_UI[p.name][0])}<span>${T.html(PERM_UI[p.name][1])}</span>
+        <select data-perm="${p.name}">${opt('ask', 'set.siteAsk', p.value)}${opt('allow', 'set.siteAllow', p.value)}${opt('block', 'set.siteBlock', p.value)}</select></label>`).join('');
+    return `
+      <div class="si-head ${d.secure ? 'secure' : 'insecure'}">${icon(d.secure ? 'lock' : 'warn')}<div><b>${esc(d.host)}</b><span>${T.html(d.secure ? 'ui.secure' : 'ui.insecure')}</span></div></div>
+      <p class="si-note">${T.html(d.secure ? 'si.secureDesc' : 'si.insecureDesc')}</p>
+      <div class="si-sec"><div class="si-label">${T.html('si.perms')}</div>${rows}
+        <div class="si-reload" hidden><span>${T.html('si.reloadHint')}</span><button class="bp-btn" data-act="si-reload">${T.html('menu.reload')}</button></div></div>
+      <div class="si-sec si-data">${icon('cookie')}<span class="si-cookies" aria-live="polite">${d.cookies ? T.html('si.cookies', { n: fmt(d.cookies) }) : T.html('si.cookiesNone')}</span>
+        <button class="bp-btn" data-act="si-clear">${T.html('si.clear')}</button></div>
+      <button class="si-link" data-act="site-settings"><span>${T.html('si.settings')}</span>${icon('forward')}</button>`;
+  }
+  async function openSite() {
+    if (Overlay.name === 'site') { Overlay.close(); return; }
+    const d = await gz.query('site-info');
+    if (!d) return;
+    clearTimeout(siteClearArmed);
+    siteClearArmed = null;
+    siteOpenFor = d.site;
+    els.sitePop.innerHTML = siteHtml(d);
+    const r = els.omniIcon.getBoundingClientRect();
+    const left = Math.max(8, Math.min(window.innerWidth - 348, r.left - 10));
+    els.sitePop.style.top = `${els.omnibox.getBoundingClientRect().bottom + 6}px`;
+    els.sitePop.style.left = `${left}px`;
+    els.sitePop.style.setProperty('--origin', `${r.left + r.width / 2 - left}px top`);
+    Overlay.open('site', { el: els.sitePop });
+  }
+  els.omniIcon.addEventListener('click', () => openSite());
+  els.sitePop.addEventListener('change', async (e) => {
+    const sel = e.target.closest('select[data-perm]');
+    if (!sel) return;
+    await gz.query('site-perm', { name: sel.dataset.perm, value: sel.value });
+    // a page keeps what it already got (a running camera, say) until it loads again
+    els.sitePop.querySelector('.si-reload').hidden = false;
+  });
+  els.sitePop.addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-act]');
+    if (!b || b.disabled) return;
+    const act = b.dataset.act;
+    if (act === 'si-reload') { Overlay.close(); gz.cmd('reload'); }
+    else if (act === 'site-settings') { Overlay.close(); gz.cmd('site-settings'); }
+    else if (act === 'si-clear') {
+      // signing the user out of the site deserves a second click
+      if (!siteClearArmed) {
+        b.textContent = T('si.clearConfirm');
+        b.classList.add('danger');
+        siteClearArmed = setTimeout(() => { siteClearArmed = null; b.textContent = T('si.clear'); b.classList.remove('danger'); }, 4000);
+        return;
+      }
+      clearTimeout(siteClearArmed);
+      siteClearArmed = null;
+      b.disabled = true;
+      const r = await gz.query('site-clear');
+      b.classList.remove('danger');
+      b.textContent = T('si.clear');
+      els.sitePop.querySelector('.si-cookies').textContent = r ? T('si.cleared') : T('si.clearFailed');
+    }
+  });
+
   els.shieldPop.addEventListener('click', (e) => {
     if (e.target.closest('[data-act="toggle-blocking"]')) gz.cmd('toggle-blocking');
     else if (e.target.closest('[data-act="toggle-site-shield"]')) gz.cmd('toggle-site-shield');
@@ -1240,6 +1329,8 @@
     renderDownloadsButton();
     els.menuBtn.classList.toggle('has-update', !!(s.update && s.update.status === 'ready'));
     if (Overlay.name === 'shield') els.shieldPop.innerHTML = shieldHtml();
+    // the panel is about one site: another tab or another site closes it
+    if (Overlay.name === 'site' && (activeChanged || !s.siteShield || s.siteShield.site !== siteOpenFor)) Overlay.close('site');
     if (Overlay.name === 'downloads') els.dlPop.innerHTML = downloadsHtml();
     if (Overlay.name === 'menu') {
       const z = els.menu.querySelector('.zoom-val');

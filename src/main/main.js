@@ -28,6 +28,7 @@ const tasks = require('./tasks');
 const reader = require('./reader');
 const updater = require('./updater');
 const defaultBrowser = require('./defaultbrowser');
+const siteInfo = require('./siteinfo');
 const { pathToFileURL } = require('url');
 const themes = require('./themes');
 const { ENGINES, engine: searchEngineOf, resolveInput, searchUrl, looksLikeUrl, isInternal, setCustomSearch } = require('./url');
@@ -79,6 +80,8 @@ function createProfile(isPrivate) {
   profile.shield = new Shield(ses, {
     enabled: () => S().blockTrackers,
     httpsOnly: () => S().httpsOnly,
+    cleanLinks: () => S().cleanLinks,
+    gpc: () => S().gpc,
     sites: profile.sites,
     onBlocked: (wcId) => {
       for (const w of windowsOf(profile)) {
@@ -284,7 +287,7 @@ function broadcastSettings() {
 }
 
 function applySideEffects(key) {
-  if (key === 'blockTrackers') {
+  if (key === 'blockTrackers' || key === 'gpc') {
     for (const p of [normalProfile, privateProfile]) if (p) p.shield.sync();
   }
   if (key === 'tabLayout' || key === 'density') windows.forEach((w) => w.applyColors());
@@ -337,7 +340,16 @@ function info() {
     languages: i18n.LANGUAGES,
     looks: themes.catalog(),
     versions: { app: app.getVersion(), electron: process.versions.electron, chrome: process.versions.chrome },
+    install: installInfo(),
   };
+}
+
+// Where the installed app lives (shown on the first setup screen); nothing for a dev run.
+function installInfo() {
+  if (!app.isPackaged) return null;
+  const dir = path.dirname(app.getPath('exe'));
+  const local = process.env.LOCALAPPDATA || '';
+  return { dir, perUser: !!local && dir.toLowerCase().startsWith(local.toLowerCase()) };
 }
 
 const allTabs = () => windows.flatMap((w) => w.tabs.tabs);
@@ -694,6 +706,9 @@ function setupIpc() {
     if (kind === 'default-browser') return defaultBrowserState();
     if (kind === 'default-browser-set') return defaultBrowser.choose().then(defaultBrowserState);
     if (kind === 'import-sources') return importSources();
+    if (kind === 'site-info') return siteInfo.info(w);
+    if (kind === 'site-perm') return !!(arg && siteInfo.setPermission(w, arg.name, arg.value)) && siteInfo.info(w);
+    if (kind === 'site-clear') return siteInfo.clear(w);
     if (kind === 'import-bookmarks') {
       const src = Bookmarks.sources()[arg];
       return src ? bookmarks.importChromium(src.file, src.name) : { ok: false, count: 0 };

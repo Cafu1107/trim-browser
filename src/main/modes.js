@@ -32,6 +32,8 @@ const DEFAULT_SETTINGS = {
   ...PRESETS.optimize,
   blockTrackers: true,
   httpsOnly: true,
+  cleanLinks: true, // take utm_*, fbclid and the like off page addresses
+  gpc: true, // send Global Privacy Control (Sec-GPC: 1)
   clearHistoryOnExit: false,
   clearCacheOnExit: false,
   clearCookiesOnExit: false,
@@ -72,6 +74,8 @@ const SCHEMA = {
   newtabStyle: oneOf('minimal', 'rich'),
   blockTrackers: bool,
   httpsOnly: bool,
+  cleanLinks: bool,
+  gpc: bool,
   clearHistoryOnExit: bool,
   clearCacheOnExit: bool,
   clearCookiesOnExit: bool,

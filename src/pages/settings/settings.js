@@ -256,10 +256,11 @@
     setInterval(() => { if (!document.hidden) memory(); }, 2500);
   });
 
-  // trim://settings/#clear (Ctrl+Shift+Delete, history page link) points at "clear browsing data".
+  // trim://settings/#clear (Ctrl+Shift+Delete, history page link) points at "clear browsing data",
+  // #sites-row (the address bar's site panel) at the site permissions.
   function jump() {
-    if (location.hash !== '#clear') return;
-    const el = $('#clear');
+    if (location.hash !== '#clear' && location.hash !== '#sites-row') return;
+    const el = $(location.hash);
     el.scrollIntoView({ block: 'center' });
     el.classList.remove('flash');
     void el.offsetWidth;

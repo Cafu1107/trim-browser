@@ -56,6 +56,9 @@ module.exports = async ({ api, wait, waitFor, ui, page, shot, log }) => {
   api.setSetting('theme', 'dark');
   w.send('cmd', { name: 'onboarding' });
   await waitFor(() => ui('!!document.querySelector(".ob-start")'), 'onboarding shown');
+  // past the welcome screen to the two modes
+  await ui('document.querySelector("#onboarding .ob-start").click()');
+  await waitFor(() => ui('!!document.querySelector("#onboarding .ob-card")'), 'mode screen');
   await wait(2500);
   await shot('onboarding');
 };

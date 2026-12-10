@@ -119,7 +119,10 @@
         <div><dt data-t="b.update">List updates</dt><dd data-t="b.updateV">Daily, straight from uBlock Origin’s lists; parsed in a background thread so the window never stalls</dd></div>
         <div><dt data-t="b.site">Per site</dt><dd data-t="b.siteV">Blocking can be turned off for one site and stays off</dd></div>
         <div><dt data-t="b.https">HTTPS-only</dt><dd data-t="b.httpsV">On by default. Plain HTTP pages show a warning first</dd></div>
-        <div><dt data-t="b.perm">Permissions</dt><dd data-t="b.permV">Camera and microphone asked separately, remembered per site, listed in Settings</dd></div>
+        <div><dt data-t="b.perm">Permissions</dt><dd data-t="b.permV">Camera and microphone asked separately, remembered per site; the lock in the address bar shows and changes them</dd></div>
+        <div><dt data-t="b.site2">Site data</dt><dd data-t="b.site2V">The same panel deletes one site’s cookies and stored data</dd></div>
+        <div><dt data-t="b.links">Clean links</dt><dd data-t="b.linksV">Tracking tags (utm_, fbclid, gclid…) are taken off addresses before the page loads</dd></div>
+        <div><dt data-t="b.gpc">Global Privacy Control</dt><dd data-t="b.gpcV">Sent to every site: do not sell or share my data</dd></div>
         <div><dt data-t="b.exit">On exit</dt><dd data-t="b.exitV">Optionally clears history, cache and cookies</dd></div>
         <div><dt data-t="b.priv">Private windows</dt><dd data-t="b.privV">One in-memory session, wiped when the last private window closes</dd></div>
       </dl>
@@ -133,6 +136,7 @@
     </div>
     <div class="body">
       <dl class="rows">
+        <div><dt data-t="x.pin">Pinned tabs</dt><dd data-t="x.pinV">Icon only, always first, no close button</dd></div>
         <div><dt data-t="x.groups">Tab groups</dt><dd data-t="x.groupsV">Named, colored, collapsible; saved with the session</dd></div>
         <div><dt data-t="x.split">Split view</dt><dd data-t="x.splitV">Two tabs side by side with a draggable divider</dd></div>
         <div><dt data-t="x.layout">Layout</dt><dd data-t="x.layoutV">Vertical or along the top; <kbd>Ctrl Shift ,</kbd> switches</dd></div>
@@ -141,7 +145,7 @@
         <div><dt data-t="x.pip">Picture-in-picture</dt><dd data-t="x.pipV">For any page video</dd></div>
         <div><dt data-t="x.tasks">Task manager</dt><dd data-t="x.tasksV"><kbd>Shift Esc</kbd>. Memory and CPU for every process, and what lives in it</dd></div>
         <div><dt data-t="x.bm">Bookmarks</dt><dd data-t="x.bmV">Bar, folders, search; import from Chrome, Edge and Brave</dd></div>
-        <div><dt data-t="x.setup">Setup</dt><dd data-t="x.setupV">Mode, search engine (8, or your own), looks, protection level, start page, bookmark import, default browser</dd></div>
+        <div><dt data-t="x.setup">Setup</dt><dd data-t="x.setupV">One-click install with no questions, then a welcome screen and six steps: mode, search engine (8, or your own), looks, protection level, start page and bookmark import, default browser</dd></div>
         <div><dt data-t="x.upd">Updates</dt><dd data-t="x.updV">Downloaded from GitHub Releases in the background, installed on restart; can be turned off</dd></div>
       </dl>
       <figure class="fig">
@@ -236,14 +240,14 @@
   <section class="sheet" aria-labelledby="h-src">
     <div class="rail">
       <h2 id="h-src" data-t="h.src">Source</h2>
-      <p data-t="r.src">GPL-3.0. Twenty-two end-to-end tests drive the real app and take screenshots on every change.</p>
+      <p data-t="r.src">GPL-3.0. Twenty-four end-to-end tests drive the real app and take screenshots on every change.</p>
     </div>
     <div class="body">
 <pre class="code" aria-label="Build from source"><code>git clone https://github.com/Cafu1107/trim-browser.git
 cd trim-browser
 npm install
 npm start      <span class="dim"># run</span>
-npm test       <span class="dim"># translations + 18 scenarios</span>
+npm test       <span class="dim"># translations + 24 scenarios</span>
 npm run dist   <span class="dim"># installer in dist/</span></code></pre>
       <p class="after-code"><a class="link" href="https://github.com/Cafu1107/trim-browser" data-t="repo">Repository</a> <a class="link" href="https://github.com/Cafu1107/trim-browser/issues" data-t="issues">Report a problem</a></p>
     </div>

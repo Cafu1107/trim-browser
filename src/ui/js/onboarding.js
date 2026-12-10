@@ -1,5 +1,6 @@
 'use strict';
-// First-run setup. Screen 1 picks the mode (recommended one preselected); the next screens ask
+// First-run setup. The installer itself asks nothing (one click); Trim opens on a welcome screen
+// (language, where it was installed), then picks the mode (recommended one preselected) and asks
 // what a browser installer usually asks: search engine, looks, protection, what opens at start,
 // bookmarks to bring over, and the default browser. Every choice applies the moment it is made,
 // so "Skip setup" at any point keeps what was picked so far plus the defaults.
@@ -8,7 +9,7 @@
     optimize: { icon: 'zap', tag: 'ob.optTag', items: ['ob.opt1', 'ob.opt2', 'ob.opt3'] },
     advanced: { icon: 'layers', tag: 'ob.advTag', items: ['ob.adv1', 'ob.adv2', 'ob.adv3'] },
   };
-  const STEPS = ['mode', 'engine', 'look', 'privacy', 'start', 'done'];
+  const STEPS = ['welcome', 'mode', 'engine', 'look', 'privacy', 'start', 'done'];
   const ENGINE_IDS = ['google', 'duckduckgo', 'bing', 'brave', 'startpage', 'ecosia', 'qwant', 'yandex'];
   const THEMES = ['system', 'dark', 'light', 'ocean', 'forest', 'ember', 'sand'];
   const THEME_NAMES = { system: 'theme.system', dark: 'theme.dark', light: 'theme.light', ocean: 'theme.ocean', forest: 'theme.forest', ember: 'theme.ember', sand: 'theme.sand' };
@@ -16,9 +17,9 @@
   const ACCENT_NAMES = { theme: 'theme.accentTheme', indigo: 'theme.indigo', sky: 'theme.sky', mint: 'theme.mint', violet: 'theme.violet', rose: 'theme.rose', amber: 'theme.amber' };
   // Protection levels are bundles of existing settings.
   const LEVELS = {
-    off: { blockTrackers: false, httpsOnly: false, clearHistoryOnExit: false, clearCookiesOnExit: false },
-    balanced: { blockTrackers: true, httpsOnly: true, clearHistoryOnExit: false, clearCookiesOnExit: false },
-    strict: { blockTrackers: true, httpsOnly: true, clearHistoryOnExit: true, clearCookiesOnExit: true },
+    off: { blockTrackers: false, httpsOnly: false, cleanLinks: false, clearHistoryOnExit: false, clearCookiesOnExit: false },
+    balanced: { blockTrackers: true, httpsOnly: true, cleanLinks: true, clearHistoryOnExit: false, clearCookiesOnExit: false },
+    strict: { blockTrackers: true, httpsOnly: true, cleanLinks: true, clearHistoryOnExit: true, clearCookiesOnExit: true },
   };
   const ENGINE_DESC = { google: 'setup.engGoogle', duckduckgo: 'setup.engDuckduckgo', bing: 'setup.engBing', brave: 'setup.engBrave', startpage: 'setup.engStartpage', ecosia: 'setup.engEcosia', qwant: 'setup.engQwant', yandex: 'setup.engYandex' };
   const LEVEL_NAMES = { off: 'setup.lvOff', balanced: 'setup.lvBalanced', strict: 'setup.lvStrict' };
@@ -71,7 +72,7 @@
     const langs = (info && info.languages) || {};
     const opts = [['auto', T('set.languageAuto')], ...Object.entries(langs)]
       .map(([v, name]) => `<option value="${v}"${v === current ? ' selected' : ''}>${esc(name)}</option>`).join('');
-    return `<label class="ob-lang ob-in" style="--i:7">${icon('globe')}<span class="sr">${T.html('ob.language')}</span><select aria-label="${T.html('ob.language')}">${opts}</select></label>`;
+    return `<label class="ob-lang ob-in" style="--i:6">${icon('globe')}<span class="sr">${T.html('ob.language')}</span><select aria-label="${T.html('ob.language')}">${opts}</select></label>`;
   }
 
   // opts: { settings, set(key, value), applyMode(mode), done(), hidden(), setLanguage(v), query(kind, arg) }
@@ -111,7 +112,8 @@
     const set = (key, value) => { st[key] = value; };
 
     // ------------------------------------------------------------ screens
-    const progress = () => `<ol class="ob-progress ob-in" style="--i:0" aria-label="${esc(T('setup.step', { n: step + 1, total: STEPS.length }))}">${STEPS.map((_, i) => `<li class="${i < step ? 'past' : i === step ? 'now' : ''}"></li>`).join('')}</ol>`;
+    // the welcome screen is not a question, so it is not counted
+    const progress = () => `<ol class="ob-progress ob-in" style="--i:0" aria-label="${esc(T('setup.step', { n: step, total: STEPS.length - 1 }))}">${STEPS.slice(1).map((_, i) => `<li class="${i < step - 1 ? 'past' : i === step - 1 ? 'now' : ''}"></li>`).join('')}</ol>`;
     const header = (title, sub) => `${progress()}<h1 class="ob-title ob-in" style="--i:1">${T.html(title)}</h1><p class="ob-sub ob-in" style="--i:2">${T.html(sub)}</p>`;
     const actions = (nextLabel = 'setup.next') => `<div class="ob-actions ob-in" style="--i:6">
         <button class="ob-back">${icon('back')}<span>${T.html('setup.back')}</span></button>
@@ -122,20 +124,32 @@
     const seg = (group, value, on, label) => `<button class="${on ? 'on' : ''}" data-group="${group}" data-value="${value}" role="radio" aria-checked="${on}">${T.html(label)}</button>`;
 
     const SCREENS = {
+      welcome() {
+        const inst = info && info.install;
+        const facts = [
+          inst ? ['check', inst.perUser ? 'setup.welcomeInstalledUser' : 'setup.welcomeInstalled'] : null,
+          ['sliders', 'setup.welcomeChange'],
+          ['shield', 'setup.welcomeProtect'],
+        ].filter(Boolean);
+        return `<div class="ob-logo ob-logo-lg ob-in" style="--i:0">${LOGO}</div>
+          <h1 class="ob-title ob-in" style="--i:1">${T.html('ob.title')}</h1>
+          <p class="ob-sub ob-in" style="--i:2">${T.html('setup.welcomeSub')}</p>
+          <ul class="ob-facts ob-in" style="--i:3">${facts.map(([ic, k]) => `<li>${icon(ic)}<span>${T.html(k)}</span></li>`).join('')}</ul>
+          ${inst ? `<p class="ob-where ob-in" style="--i:4"><span>${T.html('setup.installFolder')}</span><code>${esc(inst.dir)}</code></p>` : ''}
+          <div class="ob-actions ob-in" style="--i:5">
+            <button class="ob-start">${T.html('setup.begin')} <kbd>Enter</kbd></button>
+            <button class="ob-skip ob-skip-all">${T.html('setup.skipAll')}</button>
+          </div>
+          ${languageSelect(info, s0.language || 'auto')}`;
+      },
       mode() {
         const reason = rec.reason ? T.html(rec.reason, { ram: rec.ram, cores: rec.cores }) : '';
-        return `<div class="ob-logo ob-in" style="--i:0">${LOGO}</div>
-          <h1 class="ob-title ob-in" style="--i:1">${T.html('ob.title')}</h1>
-          <p class="ob-sub ob-in" style="--i:2">${T.html('ob.sub')}</p>
+        return `${header('setup.modeTitle', 'setup.modeSub')}
           <div class="ob-cards has-sel" role="radiogroup" aria-label="${T.html('ui.mode')}">
             ${['optimize', 'advanced'].map((m, i) => card(m, i, m === rec.mode)).join('')}
           </div>
-          <div class="ob-actions ob-in" style="--i:5">
-            <button class="ob-start">${T.html('setup.next')} <kbd>Enter</kbd></button>
-            <button class="ob-skip ob-skip-all">${T.html('setup.skipAll')}</button>
-          </div>
-          <p class="ob-foot ob-in" style="--i:6">${reason ? `<b>${reason}</b> ` : ''}${T.html('ob.foot')}</p>
-          ${languageSelect(info, s0.language || 'auto')}`;
+          ${actions()}
+          <p class="ob-foot ob-in" style="--i:8">${reason ? `<b>${reason}</b> ` : ''}${T.html('ob.foot')}</p>`;
       },
       engine() {
         const names = (info && info.engines) || {};
@@ -225,6 +239,13 @@
 
     // ------------------------------------------------------------ behaviour per screen
     const AFTER = {
+      welcome() {
+        inner.querySelector('.ob-lang select').addEventListener('change', (e) => {
+          // The main process reloads the UI in the new language; setup comes back up.
+          document.removeEventListener('keydown', onKey, true);
+          if (opts.setLanguage) opts.setLanguage(e.target.value);
+        });
+      },
       mode() {
         const cards = [...inner.querySelectorAll('.ob-card')];
         const select = (mode) => {
@@ -237,11 +258,6 @@
         };
         select(st.mode);
         for (const c of cards) c.addEventListener('click', () => select(c.dataset.mode));
-        inner.querySelector('.ob-lang select').addEventListener('change', (e) => {
-          // The main process reloads the UI in the new language; setup comes back up.
-          document.removeEventListener('keydown', onKey, true);
-          if (opts.setLanguage) opts.setLanguage(e.target.value);
-        });
         AFTER.mode.select = select;
       },
       start() {
@@ -352,7 +368,7 @@
       if (AFTER[name]) AFTER[name]();
       // Screen readers start at the new screen's title; no button looks pressed by focus alone.
       const title = inner.querySelector('.ob-title');
-      if (title && name !== 'mode') { title.tabIndex = -1; title.focus({ preventScroll: true }); }
+      if (title && name !== 'welcome') { title.tabIndex = -1; title.focus({ preventScroll: true }); }
     }
 
     function next() {
@@ -374,9 +390,10 @@
       render();
     }
 
-    // Skipping keeps the choices made so far; on the first screen it takes the recommended mode.
+    // Skipping keeps the choices made so far; before the mode was confirmed it takes the selected
+    // (at first the recommended) one.
     function skipAll() {
-      if (step === 0) opts.applyMode(st.mode);
+      if (STEPS.indexOf('mode') >= step) opts.applyMode(st.mode);
       finish();
     }
 

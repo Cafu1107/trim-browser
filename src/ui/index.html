@@ -23,7 +23,7 @@
     <button id="btn-reload" class="icon-btn nodrag" data-i18n-aria="ui.reload"></button>
     <button id="btn-home" class="icon-btn nodrag" data-icon="home" data-i18n-title="ui.homeTip" data-i18n-aria="ui.home" hidden></button>
     <div id="omnibox" class="nodrag">
-      <span id="omni-icon" aria-hidden="true"></span>
+      <button id="omni-icon" type="button" tabindex="-1" disabled></button>
       <input id="address" type="text" spellcheck="false" autocomplete="off" data-i18n-ph="ui.addressPh" data-i18n-aria="ui.address">
       <button id="zoom-chip" class="chip" hidden data-i18n-title="ui.zoomReset"></button>
       <button id="btn-pip" class="chip" data-icon="pip" hidden data-i18n-title="ui.pipTip" data-i18n-aria="ui.pip"></button>
@@ -75,6 +75,7 @@
   <div id="suggest" class="pop" role="listbox" hidden></div>
   <div id="menu" class="pop pop-anim" role="menu" hidden></div>
   <div id="shield-pop" class="pop pop-anim" hidden></div>
+  <div id="site-pop" class="pop pop-anim" role="dialog" data-i18n-aria="si.title" hidden></div>
   <div id="downloads-pop" class="pop pop-anim" hidden></div>
   <div id="bm-pop" class="pop pop-anim" role="dialog" hidden>
     <div class="bp-head"><b id="bp-title"></b></div>

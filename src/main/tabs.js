@@ -67,10 +67,13 @@ class TabManager {
       crashed: false,
       lastActive: Date.now(),
       openerId: opts.openerId || null,
+      pinned: !!opts.pinned,
     };
-    const index = Number.isInteger(opts.index) ? this._safeIndex(Math.max(0, Math.min(opts.index, this.tabs.length))) : this.tabs.length;
+    const pc = this.pinnedCount();
+    let index = Number.isInteger(opts.index) ? this._safeIndex(Math.max(0, Math.min(opts.index, this.tabs.length))) : this.tabs.length;
+    index = tab.pinned ? Math.min(index, pc) : Math.max(index, pc);
     this.tabs.splice(index, 0, tab);
-    this._fitGroup(tab, opts.openerId ? this.get(opts.openerId) : null);
+    if (!tab.pinned) this._fitGroup(tab, opts.openerId ? this.get(opts.openerId) : null);
     if (opts.sleeping) tab.sleeping = true;
     else this._wake(tab);
     if (opts.activate !== false) this.activate(tab.id);
@@ -78,11 +81,45 @@ class TabManager {
     return tab;
   }
 
-  // Insert position for a tab opened from `opener`: after the opener and its other children.
+  // Insert position for a tab opened from `opener`: after the opener and its other children
+  // (tabs opened from a pinned tab go right after the pinned ones).
   childIndex(opener) {
-    let i = this.indexOf(opener) + 1;
+    let i = Math.max(this.indexOf(opener) + 1, this.pinnedCount());
     while (i < this.tabs.length && this.tabs[i].openerId === opener.id) i++;
     return i;
+  }
+
+  // ------------------------------------------------------------ pinned tabs
+  // Pinned tabs sit at the start of the strip, show only their icon and have no close button.
+  // They are never in a group or a split: pinning takes a tab out of both.
+  pinnedCount() {
+    let n = 0;
+    while (n < this.tabs.length && this.tabs[n].pinned) n++;
+    return n;
+  }
+
+  // Pin: to the end of the pinned tabs. Unpin: to the first place after them.
+  pin(id, on) {
+    const tab = this.get(id);
+    if (!tab || tab.pinned === !!on) return;
+    const wasSplit = !!tab.splitId;
+    this._unsplit(tab);
+    this.tabs.splice(this.indexOf(tab), 1);
+    tab.groupId = null;
+    tab.pinned = !!on;
+    this.tabs.splice(this.pinnedCount(), 0, tab);
+    this._prune();
+    if (wasSplit) this._show();
+    this.host.changed();
+  }
+
+  // Before a tab joins a group or a split it stops being pinned (it stays where it is: at the
+  // edge of the pinned tabs, which is where the unpinned ones start).
+  _unpinForMove(tab) {
+    if (!tab || !tab.pinned) return;
+    this.tabs.splice(this.indexOf(tab), 1);
+    tab.pinned = false;
+    this.tabs.splice(this.pinnedCount(), 0, tab);
   }
 
   _wake(tab) {
@@ -243,7 +280,7 @@ class TabManager {
     const i = this.indexOf(tab);
     const url = tab.displayUrl || tab.url;
     if (!url.startsWith(NEWTAB)) {
-      this.closed.push({ url, title: tab.title, favicon: tab.favicon, index: i, groupId: tab.groupId || null });
+      this.closed.push({ url, title: tab.title, favicon: tab.favicon, index: i, groupId: tab.groupId || null, pinned: !!tab.pinned });
       if (this.closed.length > 25) this.closed.shift();
     }
     const partner = this.partner(tab);
@@ -271,7 +308,7 @@ class TabManager {
   reopen() {
     const c = this.closed.pop();
     if (!c) return;
-    const t = this.create(c.url, { index: c.index, title: c.title, favicon: c.favicon, activate: false });
+    const t = this.create(c.url, { index: c.index, title: c.title, favicon: c.favicon, activate: false, pinned: c.pinned });
     // back into its group if that group is still there, next to it
     if (c.groupId && this._group(c.groupId) && !t.groupId) {
       const i = this.indexOf(t);
@@ -282,6 +319,7 @@ class TabManager {
 
   // `group` is the UI's hint at a group's edge: a group id to join it, null to stay out of it.
   // `index` counts the other tabs; a split pair moves as one.
+  // Pinned tabs move among the pinned ones; the others never go in front of them.
   move(id, index, group) {
     const tab = this.get(id);
     if (!tab) return;
@@ -290,7 +328,11 @@ class TabManager {
     let anchor = others[Math.max(0, index)];
     if (anchor && unit.includes(anchor)) anchor = others[others.indexOf(anchor) + 1];
     for (const t of unit) this.tabs.splice(this.indexOf(t), 1);
-    this.tabs.splice(this._safeIndex(anchor ? this.indexOf(anchor) : this.tabs.length), 0, ...unit);
+    const pc = this.pinnedCount();
+    let at = this._safeIndex(anchor ? this.indexOf(anchor) : this.tabs.length);
+    at = tab.pinned ? Math.min(at, pc) : Math.max(at, pc);
+    this.tabs.splice(at, 0, ...unit);
+    if (tab.pinned) { this.host.changed(); return; }
     this._fitUnit(unit, group);
     this._prune();
     this.host.changed();
@@ -360,6 +402,8 @@ class TabManager {
     const a = this.get(tabId);
     const b = this.get(otherId);
     if (!a || !b || a === b) return null;
+    this._unpinForMove(a);
+    this._unpinForMove(b);
     this._unsplit(a);
     this._unsplit(b);
     this.tabs.splice(this.indexOf(b), 1);
@@ -441,7 +485,7 @@ class TabManager {
 
   // Put `list` at `at`, but never inside another group's run or a split pair.
   _place(list, at) {
-    let i = Math.max(0, Math.min(at, this.tabs.length));
+    let i = Math.max(this.pinnedCount(), Math.min(at, this.tabs.length));
     const left = this.tabs[i - 1];
     const right = this.tabs[i];
     if (left && right && left.groupId && left.groupId === right.groupId) {
@@ -458,6 +502,7 @@ class TabManager {
   }
 
   newGroup(tabIds, opts = {}) {
+    for (const id of tabIds) this._unpinForMove(this.get(id));
     const list = this._units(tabIds);
     if (!list.length) return null;
     const used = new Set([...this.groups.values()].map((g) => g.color));
@@ -476,6 +521,7 @@ class TabManager {
   addToGroup(tabId, gid) {
     const t = this.get(tabId);
     if (!t || !this._group(gid) || t.groupId === gid) return;
+    this._unpinForMove(t);
     const unit = this.unit(t);
     for (const u of unit) this.tabs.splice(this.indexOf(u), 1);
     const run = this._runOf(gid);
@@ -680,6 +726,7 @@ class TabManager {
         muted: t.muted,
         blocked: t.blocked,
         crashed: t.crashed,
+        pinned: !!t.pinned,
         error: !!t.displayUrl && t.url.startsWith('trim://error'),
         reader: t.url.startsWith('trim://reader'),
         readerable: !!t.readerable,

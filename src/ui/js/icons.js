@@ -55,6 +55,12 @@
     swap: '<path d="M5 8h13.5M15 4.5 18.5 8 15 11.5M19 16H5.5M9 12.5 5.5 16 9 19.5"/>',
     group: '<rect x="3.5" y="8" width="12.5" height="11.5" rx="2"/><path d="M7.5 4.5h10.5a2.5 2.5 0 0 1 2.5 2.5v10"/>',
     ungroup: '<rect x="3.5" y="10.5" width="9" height="9" rx="2"/><rect x="11.5" y="4.5" width="9" height="9" rx="2"/>',
+    camera: '<rect x="3" y="7" width="12.5" height="10.5" rx="2"/><path d="m15.5 11 5-3v8.5l-5-3"/>',
+    mic: '<rect x="9" y="3.5" width="6" height="10.5" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5v3"/>',
+    location: '<path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.3"/>',
+    bell: '<path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15L6 16.5z"/><path d="M10 20.5a2 2 0 0 0 4 0"/>',
+    cookie: '<path d="M20.5 12.5a8.5 8.5 0 1 1-9-9 3 3 0 0 0 3.5 3.5 3 3 0 0 0 3.5 3.5 3 3 0 0 0 2 2z"/><path d="M9 10v.01M14.5 15v.01M9.5 15.5v.01"/>',
+    pin: '<path d="M9 4h6l-1 6 3.5 3.5h-11L10 10 9 4z"/><path d="M12 13.5v7"/>',
     logo: '<path d="M11 4.5A7.5 7.5 0 1 0 18.5 12H11V4.5z"/><path d="M14 2.2a7.5 7.5 0 0 1 7.5 7.5H14V2.2z" opacity=".55"/>',
   };
   window.icon = (name, cls = '') =>

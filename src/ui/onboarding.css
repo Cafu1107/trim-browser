@@ -200,7 +200,7 @@
   .ob-logo { display: none; }
 }
 
-/* ---------------------------------------------------------------- setup steps (2 to 6) */
+/* ---------------------------------------------------------------- setup steps */
 .ob-inner { max-height: calc(100vh - 56px); overflow-y: auto; overflow-x: hidden; padding: 6px 4px; scrollbar-width: thin; }
 .ob-inner:not(.ob-step-mode) { width: min(860px, calc(100vw - 48px)); }
 
@@ -208,7 +208,13 @@
 .ob-progress li { width: 22px; height: 4px; border-radius: 2px; background: rgba(255, 255, 255, 0.1); transition: background-color 240ms ease, width 240ms var(--ease-out); }
 .ob-progress li.past { background: rgba(143, 155, 255, 0.45); }
 .ob-progress li.now { width: 34px; background: var(--accent); }
-.ob-step-mode .ob-progress { display: none; }
+.ob-step-welcome { max-width: 600px; }
+.ob-logo-lg { width: 64px; height: 64px; }
+.ob-facts { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; text-align: left; }
+.ob-facts li { display: flex; align-items: flex-start; gap: 12px; color: var(--text-2); font-size: 14px; line-height: 1.45; }
+.ob-facts .i { width: 18px; height: 18px; flex: none; margin-top: 1px; color: var(--mint); }
+.ob-where { margin: 20px 0 0; display: flex; flex-direction: column; align-items: center; gap: 4px; color: var(--text-3); font-size: 12px; }
+.ob-where code { font: 12px/1.4 "Cascadia Mono", Consolas, monospace; color: var(--text-2); overflow-wrap: anywhere; user-select: text; }
 
 .ob-grid { display: grid; gap: 10px; width: 100%; }
 .ob-grid-3 { grid-template-columns: repeat(3, 1fr); }
@@ -346,9 +352,9 @@
 .ob-back { height: 42px; padding: 0 14px 0 10px; border-radius: 12px; display: flex; align-items: center; gap: 6px; color: var(--text-2); }
 .ob-back .i { width: 16px; height: 16px; }
 @media (hover: hover) and (pointer: fine) { .ob-back:hover { color: var(--text); background: rgba(255, 255, 255, 0.06); } }
-.ob-step-mode .ob-back { display: none; }
+.ob-step-welcome .ob-back { display: none; }
 .ob-skip-all { margin-top: 10px; height: 32px; font-size: 12.5px; color: var(--text-3); }
-.ob-step-mode .ob-skip-all { margin-top: 0; height: 42px; font-size: inherit; color: var(--text-2); }
+.ob-step-welcome .ob-skip-all { margin-top: 0; height: 42px; font-size: inherit; color: var(--text-2); }
 
 @media (max-width: 860px) {
   .ob-grid-4 { grid-template-columns: repeat(2, 1fr); }

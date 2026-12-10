@@ -307,7 +307,7 @@ class Window {
     return {
       bounds: this.bounds(),
       tabs: this.tabs.tabs.map((t) => ({
-        url: t.displayUrl || t.url, title: t.title, favicon: t.favicon, group: t.groupId || undefined,
+        url: t.displayUrl || t.url, title: t.title, favicon: t.favicon, group: t.groupId || undefined, pinned: t.pinned || undefined,
         split: this.tabs.unit(t)[0] === t && t.splitId ? this.tabs.splits.get(t.splitId).ratio : undefined,
       })),
       groups: this.tabs.groupsSnapshot(),
@@ -319,7 +319,7 @@ class Window {
     const list = (Array.isArray(data.tabs) ? data.tabs : []).filter((t) => t && typeof t.url === 'string' && t.url).slice(0, 300);
     if (!list.length && !extraUrls.length) { this.tabs.create(NEWTAB); return; }
     const active = extraUrls.length ? -1 : Math.min(Math.max(0, data.active | 0), list.length - 1);
-    const pairs = list.map((t, i) => [this.tabs.create(t.url, { sleeping: i !== active, activate: false, title: t.title, favicon: t.favicon }), t.group]);
+    const pairs = list.map((t, i) => [this.tabs.create(t.url, { sleeping: i !== active, activate: false, title: t.title, favicon: t.favicon, pinned: t.pinned === true }), t.pinned === true ? undefined : t.group]);
     const splits = [];
     list.forEach((t, i) => { if (typeof t.split === 'number' && list[i + 1] && list[i + 1].group === t.group) splits.push([pairs[i][0], t.split]); });
     this.tabs.restoreSplits(splits);
@@ -589,10 +589,14 @@ class Window {
     if (!t) return;
     const i = tabs.indexOf(t);
     const tr = this.core.t;
-    const closeMany = (list) => list.forEach((x) => tabs.close(x.id));
+    // "Close other / to the right" leave pinned tabs open.
+    const closeMany = (list) => list.filter((x) => !x.pinned).forEach((x) => tabs.close(x.id));
+    const others = tabs.tabs.filter((x) => x !== t && !x.pinned);
+    const right = tabs.tabs.slice(i + 1).filter((x) => !x.pinned);
     Menu.buildFromTemplate([
       { label: tr('menu.newTabRight'), click: () => { tabs.create(NEWTAB, { index: i + 1 }); this.focusAddress(); } },
       { type: 'separator' },
+      { label: t.pinned ? tr('menu.unpin') : tr('menu.pin'), click: () => tabs.pin(t.id, !t.pinned) },
       { label: tr('menu.reload'), click: () => tabs.reload(t) },
       { label: tr('menu.duplicate'), click: () => tabs.create(t.displayUrl || t.url, { index: i + 1 }) },
       { label: t.muted ? tr('menu.unmute') : tr('menu.mute'), enabled: !!t.view, click: () => tabs.setMuted(t, !t.muted) },
@@ -603,8 +607,8 @@ class Window {
       ...this.splitItems(t),
       { type: 'separator' },
       { label: tr('menu.close'), accelerator: 'CmdOrCtrl+W', click: () => tabs.close(id) },
-      { label: tr('menu.closeOthers'), enabled: tabs.tabs.length > 1, click: () => { tabs.activate(t.id); closeMany(tabs.tabs.filter((x) => x !== t)); } },
-      { label: tr('menu.closeRight'), enabled: i < tabs.tabs.length - 1, click: () => closeMany(tabs.tabs.slice(i + 1)) },
+      { label: tr('menu.closeOthers'), enabled: others.length > 0, click: () => { tabs.activate(t.id); closeMany(others); } },
+      { label: tr('menu.closeRight'), enabled: right.length > 0, click: () => closeMany(right) },
       { type: 'separator' },
       { label: tr('menu.reopenClosed'), accelerator: 'CmdOrCtrl+Shift+T', enabled: tabs.closed.length > 0, click: () => tabs.reopen() },
     ]).popup({ window: this.win });
@@ -656,6 +660,7 @@ class Window {
       'group-close': (id) => tabs.closeGroup(id),
       'tab-menu': (id) => this.tabMenu(id),
       'mute-tab': (id) => { const t = tabs.get(id); if (t) tabs.setMuted(t, !t.muted); },
+      'pin-tab': (id) => { const t = (typeof id === 'number' && tabs.get(id)) || tabs.active; if (t) tabs.pin(t.id, !t.pinned); },
       navigate: (a) => {
         const t = (a && a.id && tabs.get(a.id)) || tabs.active;
         const url = resolveInput(a && a.input, S().searchEngine);
@@ -687,6 +692,7 @@ class Window {
       'downloads-clear': () => this.profile.downloads.clearFinished(),
       settings: () => this.openInternal('trim://settings/'),
       'clear-data': () => this.openInternal('trim://settings/#clear'),
+      'site-settings': () => this.openInternal('trim://settings/#sites-row'),
       history: () => this.openInternal('trim://history/'),
       'task-manager': () => this.openInternal('trim://tasks/'),
       reader: () => this.toggleReader(),
