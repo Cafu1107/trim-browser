@@ -688,6 +688,7 @@ class Window {
       'zoom-reset': () => tabs.zoom(tabs.active, 0),
       palette: () => { if (S().commandPalette) this.send('cmd', { name: 'palette' }); },
       downloads: () => this.send('cmd', { name: 'downloads' }),
+      screenshot: () => { if (this.tabs.activeView()) this.send('cmd', { name: 'screenshot' }); },
       download: (a) => a && this.profile.downloads.action(a.id, a.action),
       'downloads-clear': () => this.profile.downloads.clearFinished(),
       settings: () => this.openInternal('trim://settings/'),

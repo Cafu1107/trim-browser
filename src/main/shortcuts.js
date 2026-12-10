@@ -35,6 +35,7 @@ function matchShortcut(input) {
       case 'KeyD': return shift ? null : ['bookmark-page'];
       case 'Delete': return shift ? ['clear-data'] : null;
       case 'KeyI': return shift ? ['devtools'] : null;
+      case 'KeyS': return shift ? ['screenshot'] : null;
       case 'KeyB': return shift ? ['toggle-bookmarks-bar'] : null;
       default: {
         const m = /^Digit([1-9])$/.exec(code);

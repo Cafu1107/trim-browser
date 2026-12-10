@@ -16,6 +16,7 @@
     reader: $('#btn-reader'), pip: $('#btn-pip'),
     star: $('#btn-star'), bmbar: $('#bmbar'), bmItems: $('#bm-items'), bmMore: $('#bm-more'),
     bmPop: $('#bm-pop'), bpTitle: $('#bp-title'), bpName: $('#bp-name'), bpFolder: $('#bp-folder'), bpFolderRow: $('#bp-folder-row'),
+    shot: $('#shot'), shotImg: $('#shot-img'), shotSel: $('#shot-sel'), toast: $('#toast'), toastText: $('#toast .toast-text'), toastAct: $('#toast .toast-act'),
     grpPop: $('#grp-pop'), gpName: $('#gp-name'), gpColors: $('#gp-colors'),
     split: $('#split'), spRing: $('#sp-ring'), spDiv: $('#sp-div'),
   };
@@ -722,6 +723,7 @@
         <button class="icon-btn" data-act="fullscreen" title="${tip('ui.fullscreenTip')}">${icon('expand')}</button>
       </div>
       ${mi('print', 'print', T('ui.print'), 'Ctrl+P')}
+      ${mi('screenshot', 'crop', T('ui.screenshot'), 'Ctrl+Shift+S', !t)}
       <div class="msep"></div>
       <div class="seg" role="radiogroup" aria-label="${tip('ui.mode')}">${seg('optimize', 'zap')}${seg('advanced', 'layers')}</div>
       ${st.mode === 'custom' ? `<div class="seg-note">${tip('ui.customActive')}</div>` : ''}
@@ -944,6 +946,7 @@
     { id: 'zoom-out', key: 'cmd.zoomOut', icon: 'minus', kbd: 'Ctrl+-' },
     { id: 'zoom-reset', key: 'cmd.zoomReset', icon: 'search', kbd: 'Ctrl+0' },
     { id: 'print', key: 'cmd.print', icon: 'print', kbd: 'Ctrl+P' },
+    { id: 'screenshot', key: 'cmd.screenshot', icon: 'crop', kbd: 'Ctrl+Shift+S' },
     { id: 'fullscreen', key: 'cmd.fullscreen', icon: 'expand', kbd: 'F11' },
     { id: 'task-manager', key: 'cmd.taskManager', icon: 'activity', kbd: 'Shift+Esc' },
     { id: 'devtools', key: 'cmd.devtools', icon: 'code', kbd: 'F12' },
@@ -1291,6 +1294,115 @@
     if (was === 'palette') gz.cmd('focus-page');
   });
 
+  // ------------------------------------------------------------ screenshot (Ctrl+Shift+S)
+  // The page is frozen into an image laid exactly over it: dragging picks an area, the bar takes
+  // the visible part or the whole page. The result goes to the clipboard and a toast offers to
+  // save it.
+  const shot = { busy: false, taking: false, drag: null };
+  async function startShot() {
+    if (shot.busy || Overlay.name === 'onboarding' || Overlay.name === 'shot') return;
+    shot.busy = true;
+    const r = await gz.query('shot-start').catch(() => null);
+    shot.busy = false;
+    if (!r) { showToast(T('shot.failed')); return; }
+    const { x, y, width, height } = r.rect;
+    Object.assign(els.shot.style, { left: `${x}px`, top: `${y}px`, width: `${width}px`, height: `${height}px` });
+    els.shotImg.src = r.src;
+    els.shotSel.hidden = true;
+    els.shot.classList.remove('selecting');
+    Overlay.open('shot', {
+      el: els.shot,
+      animate: false,
+      onClose: () => {
+        if (!shot.taking) { gz.query('shot-cancel'); gz.cmd('focus-page'); }
+        shot.drag = null;
+        els.shotImg.removeAttribute('src');
+      },
+    });
+  }
+
+  async function takeShot(mode, rect) {
+    shot.taking = true;
+    Overlay.close('shot');
+    shot.taking = false;
+    const size = await gz.query('shot-take', { mode, rect }).catch(() => null);
+    if (!size) { showToast(T('shot.failed')); return; }
+    showToast(T('shot.copied'), { label: T('shot.save'), run: saveShot });
+  }
+
+  async function saveShot() {
+    const r = await gz.query('shot-save').catch(() => null);
+    if (!r) { showToast(T('shot.failed')); return; }
+    showToast(T('shot.saved'), { label: T('shot.reveal'), run: () => { gz.query('shot-reveal'); hideToast(); } });
+  }
+
+  const clampTo = (v, max) => Math.max(0, Math.min(max, v));
+  els.shot.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0 || e.target.closest('.shot-bar')) return;
+    e.preventDefault();
+    const b = els.shot.getBoundingClientRect();
+    shot.drag = { id: e.pointerId, b, x0: clampTo(e.clientX - b.left, b.width), y0: clampTo(e.clientY - b.top, b.height), r: null };
+    els.shot.setPointerCapture(e.pointerId);
+    els.shot.classList.add('selecting');
+  });
+  // The area runs from where the button went down to where the pointer is now.
+  const shotRect = (d, e) => {
+    const x = clampTo(e.clientX - d.b.left, d.b.width);
+    const y = clampTo(e.clientY - d.b.top, d.b.height);
+    return { x: Math.min(x, d.x0), y: Math.min(y, d.y0), width: Math.abs(x - d.x0), height: Math.abs(y - d.y0) };
+  };
+  els.shot.addEventListener('pointermove', (e) => {
+    const d = shot.drag;
+    if (!d || e.pointerId !== d.id) return;
+    const r = shotRect(d, e);
+    Object.assign(els.shotSel.style, { left: `${r.x}px`, top: `${r.y}px`, width: `${r.width}px`, height: `${r.height}px` });
+    els.shotSel.hidden = false;
+  });
+  const endShotDrag = (e) => {
+    const d = shot.drag;
+    if (!d || e.pointerId !== d.id) return;
+    shot.drag = null;
+    els.shot.classList.remove('selecting');
+    const r = shotRect(d, e);
+    if (e.type === 'pointerup' && r.width >= 4 && r.height >= 4) takeShot('area', r);
+    else els.shotSel.hidden = true;
+  };
+  els.shot.addEventListener('pointerup', endShotDrag);
+  els.shot.addEventListener('pointercancel', endShotDrag);
+  els.shot.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-shot]');
+    if (!b) return;
+    if (b.dataset.shot === 'cancel') Overlay.close('shot');
+    else takeShot(b.dataset.shot);
+  });
+
+  // ------------------------------------------------------------ toast
+  // A short note at the bottom of the page area with at most one action. Clicks on the page
+  // still go through (and dismiss it).
+  let toastTimer = 0;
+  function hideToast() {
+    clearTimeout(toastTimer);
+    if (Overlay.name !== 'toast') return;
+    Overlay.close('toast');
+    gz.cmd('focus-page');
+  }
+  function showToast(text, action = null) {
+    clearTimeout(toastTimer);
+    els.toastText.textContent = text;
+    els.toastAct.hidden = !action;
+    if (action) {
+      els.toastAct.textContent = action.label;
+      els.toastAct.onclick = action.run;
+    }
+    Overlay.open('toast', { el: els.toast, passthrough: true });
+    const r = els.holeInner.getBoundingClientRect();
+    els.toast.style.left = `${Math.round(r.left + (r.width - els.toast.offsetWidth) / 2)}px`;
+    els.toast.style.top = `${Math.round(r.bottom - els.toast.offsetHeight - 18)}px`;
+    toastTimer = setTimeout(hideToast, 5000);
+  }
+  els.toast.addEventListener('pointerenter', () => clearTimeout(toastTimer));
+  els.toast.addEventListener('pointerleave', () => { clearTimeout(toastTimer); toastTimer = setTimeout(hideToast, 2500); });
+
   // ------------------------------------------------------------ main-process events
   gz.on('cmd', (c) => {
     const { name } = c;
@@ -1306,6 +1418,7 @@
     else if (name === 'onboarding') startOnboarding();
     else if (name === 'bookmark-edit') openBookmarkEdit(c);
     else if (name === 'group-edit') openGroupEdit(c);
+    else if (name === 'screenshot') startShot();
   });
 
   function render(s) {

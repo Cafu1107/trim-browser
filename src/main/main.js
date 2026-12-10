@@ -21,6 +21,7 @@ const { Sites, siteOf } = require('./sites');
 const adblock = require('./adblock');
 const { Downloads } = require('./downloads');
 const signin = require('./signin');
+const { Screenshots } = require('./screenshot');
 const permissions = require('./permissions');
 const i18n = require('./i18n');
 const { Window } = require('./window');
@@ -712,6 +713,14 @@ function setupIpc() {
     if (kind === 'site-info') return siteInfo.info(w);
     if (kind === 'site-perm') return !!(arg && siteInfo.setPermission(w, arg.name, arg.value)) && siteInfo.info(w);
     if (kind === 'site-clear') return siteInfo.clear(w);
+    if (kind.startsWith('shot-')) {
+      const shots = w.shots || (w.shots = new Screenshots());
+      if (kind === 'shot-start') return shots.start(w);
+      if (kind === 'shot-take') return shots.take(arg || {});
+      if (kind === 'shot-cancel') return shots.cancel();
+      if (kind === 'shot-save') return shots.save();
+      if (kind === 'shot-reveal') return shots.reveal();
+    }
     if (kind === 'import-bookmarks') {
       const src = Bookmarks.sources()[arg];
       return src ? bookmarks.importChromium(src.file, src.name) : { ok: false, count: 0 };
