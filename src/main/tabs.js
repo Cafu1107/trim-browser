@@ -186,6 +186,8 @@ class TabManager {
       if (!details.isMainFrame || details.isSameDocument) return;
       tab.blocked = 0;
       tab.readerable = false;
+      tab.lang = '';
+      if (host.navigating) host.navigating(tab);
       tab.playing = false;
       tab.hasVideo = false;
       this._look(tab, details.url);
@@ -730,6 +732,8 @@ class TabManager {
         error: !!t.displayUrl && t.url.startsWith('trim://error'),
         reader: t.url.startsWith('trim://reader'),
         readerable: !!t.readerable,
+        lang: t.lang || '',
+        translation: t.translation || null,
         pipable: !!(t.playing && t.hasVideo && t.view),
         zoom: wc ? Math.round(wc.getZoomFactor() * 100) : 100,
         canGoBack: wc ? wc.navigationHistory.canGoBack() : false,

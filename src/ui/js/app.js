@@ -13,7 +13,7 @@
     suggest: $('#suggest'), menu: $('#menu'), shieldPop: $('#shield-pop'), sitePop: $('#site-pop'), dlPop: $('#downloads-pop'),
     palette: $('#palette'), palInput: $('#pal-input'), palList: $('#pal-list'),
     findbar: $('#findbar'), findInput: $('#find-input'), findCount: $('#find-count'),
-    reader: $('#btn-reader'), pip: $('#btn-pip'),
+    reader: $('#btn-reader'), pip: $('#btn-pip'), translate: $('#btn-translate'), tlPop: $('#tl-pop'),
     star: $('#btn-star'), bmbar: $('#bmbar'), bmItems: $('#bm-items'), bmMore: $('#bm-more'),
     bmPop: $('#bm-pop'), bpTitle: $('#bp-title'), bpName: $('#bp-name'), bpFolder: $('#bp-folder'), bpFolderRow: $('#bp-folder-row'),
     shot: $('#shot'), shotImg: $('#shot-img'), shotSel: $('#shot-sel'), toast: $('#toast'), toastText: $('#toast .toast-text'), toastAct: $('#toast .toast-act'),
@@ -486,6 +486,10 @@
     els.reader.classList.toggle('on', !!t.reader);
     els.reader.title = T(t.reader ? 'ui.readerExitTip' : 'ui.readerTip');
     els.pip.hidden = !t.pipable;
+    els.translate.hidden = !translateOffered(t);
+    els.translate.classList.toggle('on', !!t.translation);
+    els.translate.title = t.translation ? T('tl.done', { from: langName(t.translation.from || t.lang), to: langName(t.translation.to) }) : T('ui.translate');
+    if (Overlay.name === 'translate') renderTranslate();
     els.shield.classList.toggle('off', !on);
     els.shield.classList.toggle('active', on && t.blocked > 0);
     els.shieldCount.textContent = on && t.blocked ? (t.blocked > 99 ? '99+' : String(t.blocked)) : '';
@@ -507,6 +511,7 @@
   els.shield.addEventListener('click', () => openShield());
   els.reader.addEventListener('click', () => gz.cmd('reader'));
   els.pip.addEventListener('click', () => gz.cmd('pip'));
+  els.translate.addEventListener('click', () => openTranslate());
   els.star.addEventListener('click', () => {
     if (Overlay.name === 'bookmark') Overlay.close();
     else gz.cmd('bookmark-page', 'click');
@@ -724,6 +729,7 @@
       </div>
       ${mi('print', 'print', T('ui.print'), 'Ctrl+P')}
       ${mi('screenshot', 'crop', T('ui.screenshot'), 'Ctrl+Shift+S', !t)}
+      ${mi('translate', 'translate', T('ui.translate'), '', !(t && /^https?:/i.test(t.url)))}
       <div class="msep"></div>
       <div class="seg" role="radiogroup" aria-label="${tip('ui.mode')}">${seg('optimize', 'zap')}${seg('advanced', 'layers')}</div>
       ${st.mode === 'custom' ? `<div class="seg-note">${tip('ui.customActive')}</div>` : ''}
@@ -753,6 +759,7 @@
     if (act === 'apply-mode') gz.cmd('apply-mode', b.dataset.mode);
     else if (act === 'downloads') openDownloads();
     else if (act === 'palette') openPalette();
+    else if (act === 'translate') openTranslate();
     else gz.cmd(act);
   });
 
@@ -947,6 +954,7 @@
     { id: 'zoom-reset', key: 'cmd.zoomReset', icon: 'search', kbd: 'Ctrl+0' },
     { id: 'print', key: 'cmd.print', icon: 'print', kbd: 'Ctrl+P' },
     { id: 'screenshot', key: 'cmd.screenshot', icon: 'crop', kbd: 'Ctrl+Shift+S' },
+    { id: 'translate', key: 'cmd.translate', icon: 'translate', when: () => { const t = active(); return !!(t && /^https?:/i.test(t.url)); } },
     { id: 'fullscreen', key: 'cmd.fullscreen', icon: 'expand', kbd: 'F11' },
     { id: 'task-manager', key: 'cmd.taskManager', icon: 'activity', kbd: 'Shift+Esc' },
     { id: 'devtools', key: 'cmd.devtools', icon: 'code', kbd: 'F12' },
@@ -1374,6 +1382,70 @@
     if (!b) return;
     if (b.dataset.shot === 'cancel') Overlay.close('shot');
     else takeShot(b.dataset.shot);
+  });
+
+  // ------------------------------------------------------------ translate
+  // Target languages, mirrored from src/main/translate.js (LANGS).
+  const TL_LANGS = ['tr', 'en', 'de', 'es', 'fr', 'it', 'pt', 'nl', 'pl', 'ru', 'uk', 'ar', 'fa', 'el', 'sv', 'az', 'ja', 'ko', 'zh-CN', 'zh-TW', 'hi'];
+  function langName(code) {
+    if (!code) return '';
+    try {
+      const n = new Intl.DisplayNames([T.lang], { type: 'language' }).of(code) || code;
+      return n.charAt(0).toLocaleUpperCase(T.lang) + n.slice(1);
+    } catch { return code; }
+  }
+  const sameLang = (a, b) => a === b || (!a.startsWith('zh') && a.split('-')[0] === b.split('-')[0]);
+  // The button shows on web pages that say they are in another language, and on translated ones.
+  function translateOffered(t) {
+    if (!t || !/^https?:/i.test(t.url) || t.reader) return false;
+    if (t.translation) return true;
+    return !!(S.settings.translateOffer && t.lang && !sameLang(t.lang, S.translateTo));
+  }
+
+  function renderTranslate() {
+    const t = active();
+    if (!t || !/^https?:/i.test(t.url)) { Overlay.close('translate'); return; }
+    const tr = t.translation;
+    const to = tr ? tr.to : S.translateTo;
+    const opts = TL_LANGS.map((c) => `<option value="${c}"${c === to ? ' selected' : ''}>${esc(langName(c))}</option>`).join('');
+    let status = '';
+    let action = `<button class="bp-btn primary" data-act="tl-go">${T.html('tl.go')}</button>`;
+    if (tr && tr.state === 'working') action = `<button class="bp-btn primary" disabled>${T.html('tl.working')}</button>`;
+    else if (tr && tr.state === 'done') {
+      status = `<p class="tl-status">${esc(T('tl.done', { from: langName(tr.from || t.lang) || '?', to: langName(tr.to) }))}</p>`;
+      action = `<button class="bp-btn" data-act="tl-original">${T.html('tl.original')}</button>`;
+    } else if (tr && tr.state === 'error') status = `<p class="tl-status err">${T.html('tl.failed')}</p>`;
+    els.tlPop.innerHTML = `
+      <div class="tl-head">${icon('translate')}<div><b>${T.html('tl.title')}</b>
+        <span>${t.lang ? esc(T('tl.pageIs', { lang: langName(t.lang) })) : T.html('tl.unknown')}</span></div></div>
+      <label class="tl-row"><span>${T.html('tl.to')}</span><select data-act="tl-to"${tr ? ' disabled' : ''}>${opts}</select></label>
+      ${status}
+      <div class="tl-acts">${action}</div>
+      <p class="tl-note">${T.html('tl.privacy')}</p>`;
+  }
+  function openTranslate() {
+    if (Overlay.name === 'translate') { Overlay.close(); return; }
+    const t = active();
+    if (!t || !/^https?:/i.test(t.url)) return;
+    renderTranslate();
+    const anchor = els.translate.hidden ? els.omnibox : els.translate;
+    const r = anchor.getBoundingClientRect();
+    const w = 300;
+    const left = Math.max(8, Math.min(window.innerWidth - w - 8, r.right - w));
+    els.tlPop.style.top = `${els.omnibox.getBoundingClientRect().bottom + 6}px`;
+    els.tlPop.style.left = `${left}px`;
+    els.tlPop.style.setProperty('--origin', `${r.left + r.width / 2 - left}px top`);
+    Overlay.open('translate', { el: els.tlPop });
+  }
+  els.tlPop.addEventListener('click', (e) => {
+    const b = e.target.closest('button[data-act]');
+    if (!b || b.disabled) return;
+    if (b.dataset.act === 'tl-go') gz.cmd('translate', els.tlPop.querySelector('select').value);
+    else if (b.dataset.act === 'tl-original') { gz.cmd('translate-restore'); Overlay.close('translate'); }
+  });
+  els.tlPop.addEventListener('change', (e) => {
+    // the chosen language becomes the default for every page
+    if (e.target.matches('select[data-act="tl-to"]')) gz.cmd('set', { key: 'translateTo', value: e.target.value });
   });
 
   // ------------------------------------------------------------ toast

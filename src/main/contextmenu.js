@@ -7,7 +7,7 @@ function truncate(s, n) {
 }
 
 // Native right-click menu for web pages.
-function showContextMenu({ win, wc, params, t, openTab, openSplit, openPrivate, search, pip, reader, darkSite }) {
+function showContextMenu({ win, wc, params, t, openTab, openSplit, openPrivate, search, pip, reader, darkSite, translate }) {
   const p = params;
   const items = [];
   const sep = () => { if (items.length && items[items.length - 1].type !== 'separator') items.push({ type: 'separator' }); };
@@ -71,6 +71,7 @@ function showContextMenu({ win, wc, params, t, openTab, openSplit, openPrivate, 
       { label: t('ctx.reload'), accelerator: 'CmdOrCtrl+R', click: () => wc.reload() },
       { type: 'separator' },
       ...(reader ? [{ label: t('ctx.reader'), accelerator: 'F9', click: reader }] : []),
+      ...(translate ? [{ label: translate.label, click: translate.run }] : []),
       { label: t('ctx.print'), accelerator: 'CmdOrCtrl+P', click: () => wc.print() },
     );
     if (darkSite) items.push({ type: 'separator' }, { label: t('ctx.darkSite'), type: 'checkbox', checked: darkSite.on, click: darkSite.toggle });

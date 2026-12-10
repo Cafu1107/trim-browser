@@ -2,6 +2,7 @@
 // Experience modes are just presets of individual settings. Any setting can be changed later;
 // when the settings stop matching a preset the mode becomes "custom".
 const os = require('os');
+const { LANGS } = require('./translate');
 const themes = require('./themes');
 const { ENGINES, validCustomSearch, validHomePage } = require('./url');
 
@@ -51,6 +52,8 @@ const DEFAULT_SETTINGS = {
   showHome: false,
   showShield: true,
   darkSites: true, // with a dark theme, darken sites that have no dark mode of their own
+  translateOffer: true, // translate button in the address bar on pages in another language
+  translateTo: '', // '' = the UI language
   autoUpdate: true, // check GitHub Releases for a new version every few hours (installed app only)
   alwaysShowDownloads: false,
   bookmarksBar: false,
@@ -92,6 +95,8 @@ const SCHEMA = {
   showHome: bool,
   showShield: bool,
   darkSites: bool,
+  translateOffer: bool,
+  translateTo: (v) => v === '' || LANGS.includes(v),
   autoUpdate: bool,
   alwaysShowDownloads: bool,
   bookmarksBar: bool,

@@ -22,7 +22,7 @@ module.exports = async ({ api, wait, waitFor, page, shot, log, run }) => {
   try {
     await go('https://accounts.google.com/signin/v2/identifier?hl=en&flowName=GlifWebSignIn', 3000);
     await waitFor(() => page('!!document.querySelector("input[name=identifier], #identifierId, input[type=email]")'), 'email field', 20000);
-    log('sign-in page sees:', await page('navigator.userAgent + " | brands " + JSON.stringify(navigator.userAgentData && navigator.userAgentData.brands)'));
+    log('sign-in page sees:', await page('[navigator.userAgent, "userAgentData" in navigator, JSON.stringify(navigator.vendor), "chrome" in window].join(" | ")'));
     await gesture(`(() => { const i = document.querySelector('input[name=identifier], #identifierId, input[type=email]'); i.focus(); document.execCommand('insertText', false, 'trim.browser.check.2026@gmail.com'); })()`);
     await wait(500);
     await gesture(`(() => { const b = [...document.querySelectorAll('button')].find((x) => /next/i.test(x.textContent)); if (b) b.click(); return !!b; })()`);
@@ -38,6 +38,7 @@ module.exports = async ({ api, wait, waitFor, page, shot, log, run }) => {
     results.uaRestored = /Chrome\//.test(back) && !/Firefox/.test(back);
   } catch (e) { log('google error', e.message, await page('location.href + " | " + document.body.innerText.slice(0, 300)').catch(() => '')); results.google = 'error'; await shot('real-google'); }
 
+  if (process.env.ONLY_GOOGLE) { log('RESULTS', JSON.stringify(results)); return; } // ONLY_GOOGLE=1: just the sign-in check
   // 2. YouTube video into fullscreen through the player's own button.
   try {
     await go('https://www.youtube.com/watch?v=aqz-KE-bpKQ', 6000);
@@ -85,6 +86,20 @@ module.exports = async ({ api, wait, waitFor, page, shot, log, run }) => {
     results.permission = asked.length === 3 && geo === 1 && note === 'denied' && cam === 'NotAllowedError';
   } catch (e) { log('permission error', e.message); results.permission = 'error'; }
   finally { dialog.showMessageBox = real; }
+
+  // 5. Translating a real English article into Turkish through Google Translate.
+  try {
+    await go('https://en.wikipedia.org/wiki/Hot_air_balloon', 1500);
+    await waitFor(() => api.tabs.active.lang === 'en', 'English detected', 10000);
+    const before = await page('document.querySelector("#mw-content-text p:not(.mw-empty-elt)").textContent.slice(0, 120)');
+    run('translate', 'tr');
+    await waitFor(() => api.tabs.active.translation && api.tabs.active.translation.state !== 'working', 'translation finished', 40000);
+    const after = await page('document.querySelector("#mw-content-text p:not(.mw-empty-elt)").textContent.slice(0, 120)');
+    log('translate', api.tabs.active.translation.state, '|', before, '=>', after);
+    results.translate = api.tabs.active.translation.state === 'done' && after !== before;
+    await shot('real-translate');
+    run('translate-restore');
+  } catch (e) { log('translate error', e.message); results.translate = 'error'; }
 
   log('RESULTS', JSON.stringify(results));
 };

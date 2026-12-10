@@ -7,10 +7,17 @@ const { TabManager } = require('./tabs');
 const { showContextMenu } = require('./contextmenu');
 const { matchShortcut } = require('./shortcuts');
 const reader = require('./reader');
+const i18n = require('./i18n');
+const { Translator, detect: detectLang, normLang } = require('./translate');
 const { NEWTAB, resolveInput, searchUrl } = require('./url');
 const { siteOf } = require('./sites');
 
 const SRC = path.join(__dirname, '..');
+
+// "tr" -> "Türkçe" in the UI language (lowercase first letter kept as the language writes it).
+function langName(code) {
+  try { return new Intl.DisplayNames([i18n.language], { type: 'language' }).of(code) || code; } catch { return code; }
+}
 const ICON = path.join(SRC, '..', 'assets', process.platform === 'win32' ? 'icon.ico' : 'icon.png');
 
 // Split view geometry: two halves with a gap for the divider; panes sit inside their half
@@ -48,6 +55,7 @@ class Window {
     this.discardSession = false;
     this.lastFocus = Date.now();
     this._createNative(opts.bounds);
+    this.translator = new Translator({ fetcher: (u, o) => this.profile.session.fetch(u, o), changed: () => this.changed() });
     this.tabs = new TabManager(this._host());
     if (opts.restore) this._restore(opts.restore, opts.urls || []);
     else if (opts.urls && opts.urls.length) opts.urls.forEach((u) => this.tabs.create(u));
@@ -55,6 +63,9 @@ class Window {
   }
 
   get S() { return this.core.settings(); }
+
+  // The language pages are translated into: the setting, else the UI language.
+  translateTarget() { return this.S.translateTo || normLang(i18n.language) || 'en'; }
 
   // ------------------------------------------------------------ native window
   // Must match --tabstrip-h / --toolbar-h in ui.css: the title bar buttons sit in that row.
@@ -268,6 +279,7 @@ class Window {
       bookmarks: this.bookmarkState(),
       siteShield: this.siteShield(),
       update: this.core.update(),
+      translateTo: this.translateTarget(),
     };
   }
 
@@ -364,6 +376,11 @@ class Window {
           pip: (point, frame) => reader.pip(tab.view && tab.view.webContents, point, frame),
           reader: tab.readerable ? () => { this.tabs.activate(tab.id); this.toggleReader(); } : null,
           darkSite: this.darkSiteChoice(tab),
+          translate: /^https?:/i.test(tab.url) ? {
+            on: !!tab.translation,
+            label: this.core.t(tab.translation ? 'ctx.translateOff' : 'ctx.translate', { lang: langName(this.translateTarget()) }),
+            run: () => (tab.translation ? this.translator.stop(tab, { restore: true }) : this.translator.translate(tab, this.translateTarget())),
+          } : null,
         });
       },
       mediaStarted: (tab) => {
@@ -378,12 +395,18 @@ class Window {
       loaded: (tab) => {
         const wc = tab.view && tab.view.webContents;
         if (!wc || !/^https?:/i.test(wc.getURL())) return;
+        detectLang(wc).then((l) => {
+          if (!tab.view || tab.view.webContents !== wc || tab.lang === l) return;
+          tab.lang = l;
+          this.changed();
+        });
         reader.readerable(wc).then((v) => {
           if (!tab.view || tab.view.webContents !== wc || tab.readerable === !!v) return;
           tab.readerable = !!v;
           this.changed();
         });
       },
+      navigating: (tab) => this.translator.stop(tab),
       lastTabClosed: () => {
         this.discardSession = true;
         if (this.win) this.win.close();
@@ -713,6 +736,8 @@ class Window {
         else v.webContents.openDevTools({ mode: 'detach' });
       },
       print: () => { const v = tabs.activeView(); if (v) v.webContents.print(); },
+      translate: (to) => { const t = tabs.active; if (t) this.translator.translate(t, typeof to === 'string' && to ? to : this.translateTarget()); },
+      'translate-restore': () => { const t = tabs.active; if (t) this.translator.stop(t, { restore: true }); },
       fullscreen: () => this.win.setFullScreen(!this.win.isFullScreen()),
       overlay: (open) => this.setOverlay(open),
       insets: (v) => this.setInsets(v),
