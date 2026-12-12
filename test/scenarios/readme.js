@@ -52,8 +52,25 @@ module.exports = async ({ api, wait, waitFor, ui, page, shot, log }) => {
   await open('trim://settings/');
   await shot('settings');
 
-  // 6. onboarding (shown again over the window)
+  // 5b. password manager: a few made-up sign-ins (this throwaway profile only), one weak, two reused
   api.setSetting('theme', 'dark');
+  await api.vault.ready;
+  const fake = [
+    ['https://github.com', 'alex.dev', 'k7#Vq2-mWz9.LpR4tYx8'],
+    ['https://www.reddit.com', 'alex_reads', 'summer2019'],
+    ['https://discord.com', 'alex@example.com', 'Nf4!pQ8-zK2.wR7mXc1e'],
+    ['https://mail.proton.me', 'alex@proton.me', 'Tr0ub4dor-&3-horse-staple'],
+    ['https://store.steampowered.com', 'alexplays', 'Nf4!pQ8-zK2.wR7mXc1e'],
+    ['https://www.figma.com', 'alex@example.com', 'u9=Hc3.Ve6-sQ1#bLm5p'],
+  ];
+  for (const [o, u, p] of fake) await api.vault.save(o, u, p);
+  await open('trim://passwords/');
+  await waitFor(() => page('document.querySelectorAll(".entry").length === 6'), 'passwords listed');
+  await page(`document.querySelector('.entry:nth-child(2) [data-a=reveal]').click()`);
+  await wait(600);
+  await shot('passwords');
+
+  // 6. onboarding (shown again over the window)
   w.send('cmd', { name: 'onboarding' });
   await waitFor(() => ui('!!document.querySelector(".ob-start")'), 'onboarding shown');
   // past the welcome screen to the two modes

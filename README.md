@@ -10,9 +10,9 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Cafu1107/trim-browser/releases/latest/download/Trim-Setup-0.2.1.exe"><img src="https://img.shields.io/badge/Download_for_Windows-Trim_0.2.1-8f9bff?style=for-the-badge&logo=windows&logoColor=white" alt="Download Trim for Windows"></a>
+  <a href="https://github.com/Cafu1107/trim-browser/releases/latest/download/Trim-Setup-0.3.0.exe"><img src="https://img.shields.io/badge/Download_for_Windows-Trim_0.3.0-8f9bff?style=for-the-badge&logo=windows&logoColor=white" alt="Download Trim for Windows"></a>
   <br>
-  <a href="https://cafu1107.github.io/trim-browser/">Website</a> · <a href="https://github.com/Cafu1107/trim-browser/releases/tag/v0.2.1">Release notes</a>
+  <a href="https://cafu1107.github.io/trim-browser/">Website</a> · <a href="https://github.com/Cafu1107/trim-browser/releases/tag/v0.3.0">Release notes</a>
 </p>
 
 <p align="center">
@@ -29,14 +29,15 @@
 
 ## Setup
 
-The installer asks nothing: one click installs Trim for your Windows account (no administrator rights) and opens it. Trim greets you with a welcome screen (language, install folder), then walks through six short screens, and each choice applies as you make it:
+The installer asks nothing: one click installs Trim for your Windows account (no administrator rights) and opens it. Trim greets you with a welcome screen (language, install folder), then walks through seven short screens, and each choice applies as you make it:
 
 1. **Mode**: Optimize or Advanced (below), suggested from your RAM and CPU.
 2. **Search engine**: Google, DuckDuckGo, Bing, Brave Search, Startpage, Ecosia, Qwant or Yandex. Settings also takes your own (any https address with `%s`).
 3. **Looks**: theme, accent color, tabs on top or on the side, density, dark sites.
-4. **Protection**: Off, Balanced (ads and trackers blocked, HTTPS-only) or Strict (also clears history and cookies on quit).
-5. **On start**: where you left off, a new tab, or a page of your choice. Bookmarks can be imported from Chrome, Edge or Brave here.
-6. **Default browser**: one button registers Trim and opens Windows' Default apps page to confirm it.
+4. **Protection**: Off, Balanced (ads and trackers blocked, HTTPS-only) or Strict (also blocks third-party cookies and clears history and cookies on quit).
+5. **Passwords**: Trim's own password manager, or Proton Pass or Bitwarden (their store page opens after setup; nothing installs by itself).
+6. **On start**: where you left off, a new tab, or a page of your choice. Bookmarks can be imported from Chrome, Edge or Brave here.
+7. **Default browser**: one button registers Trim and opens Windows' Default apps page to confirm it.
 
 "Skip setup" keeps what you picked so far. Settings → About → "Run setup again" brings it back.
 
@@ -60,10 +61,13 @@ Ad and tracker blocking is on in both.
 | | |
 |---|---|
 | ⚡ **Light on resources** | Idle tabs are unloaded to free memory; restored sessions open asleep. A task manager (Shift+Esc) shows the memory and CPU of every process. |
-| 🛡️ **Private by default** | Ad and tracker blocking with the EasyList, EasyPrivacy and uBlock Origin lists, switchable per site. Tracking tags (`utm_`, `fbclid`, …) taken off links, and Global Privacy Control sent. HTTPS-only mode with a warning page. Optional clearing of history, cache and cookies on exit. Private windows. |
+| 🛡️ **Private by default** | Ad and tracker blocking with the EasyList, EasyPrivacy and uBlock Origin lists, switchable per site. Tracking tags (`utm_`, `fbclid`, …) taken off links, and Global Privacy Control sent. HTTPS-only mode with a warning page. Secure DNS (DNS over HTTPS: automatic, Cloudflare, Quad9, Google or AdGuard), WebRTC IP protection, optional blocking of third-party cookies. Optional clearing of history, cache and cookies on exit. Private windows. |
+| 🔑 **Passwords** | A built-in password manager: offers to save after you sign in, fills a site's saved sign-in, suggests strong passwords, and checks for weak, reused and leaked ones (Have I Been Pwned, k-anonymity, only when you ask). Encrypted with your Windows account (DPAPI) and kept on this computer. CSV import and export for Chrome, Edge, Firefox, Bitwarden and Proton Pass. |
+| 🧩 **Chrome extensions** | Install from the Chrome Web Store (Trim lists what an extension can do and asks first). Toolbar buttons and popups; tested with Bitwarden, Proton Pass and Dark Reader. |
 | 🔒 **Site panel** | Click the lock in the address bar: the connection, the site's camera, microphone, location and notification permissions, and a button that deletes its cookies and stored data. |
 | 🗂️ **Tabs your way** | Vertical or horizontal tabs, pinned tabs, named and colored tab groups, split view with a draggable divider, command palette, reopen closed tabs. |
-| 📖 **Reading** | Reader mode (F9) with font, size, width and light, dark or paper themes. Picture-in-picture for videos. |
+| 📖 **Reading** | Reader mode (F9) with font, size, width and light, dark or paper themes. Picture-in-picture for videos. Page translation on request (Google Translate). |
+| 🧰 **Tools** | Screenshots of an area, the visible part or the whole page (Ctrl+Shift+S). Tab search (Ctrl+Shift+A). A calculator in the address bar, and site search shortcuts such as `@yt cats` or `@w Istanbul`. Save page as HTML or MHTML, view page source. |
 | 🌙 **Dark sites** | With a dark theme, pages that have no dark mode of their own are darkened, so a white search page no longer flashes at night. Off per site from the right-click menu. |
 | 🎨 **Looks** | System, Night, Day, Ocean, Forest, Ember and Sand themes, accent colors, compact density, new tab backgrounds (including your own image). |
 | 🔖 **History and bookmarks** | Searchable history, bookmarks bar and folders, import from Chrome, Edge and Brave. |
@@ -78,14 +82,12 @@ Ad and tracker blocking is on in both.
 | First run: pick a mode | Blocking stats and a per-site switch |
 | <img src="docs/screenshots/reader.png" alt="Reader mode showing a Wikipedia article about hot air balloons"> | <img src="docs/screenshots/newtab.png" alt="New tab page in the Ocean theme with the aurora background"> |
 | Reader mode | New tab, Ocean theme |
-
-<p align="center">
-  <img src="docs/screenshots/settings.png" width="70%" alt="Settings page in the Day theme with mode, performance and theme sections">
-</p>
+| <img src="docs/screenshots/passwords.png" alt="The passwords page listing six saved sign-ins with weak and reused tags"> | <img src="docs/screenshots/settings.png" alt="Settings page in the Day theme with mode, performance and theme sections"> |
+| Passwords, with weak and reused ones marked | Settings, Day theme |
 
 ## Getting started
 
-1. Download [Trim-Setup-0.2.1.exe](https://github.com/Cafu1107/trim-browser/releases/latest/download/Trim-Setup-0.2.1.exe) (Windows 10/11, 64-bit).
+1. Download [Trim-Setup-0.3.0.exe](https://github.com/Cafu1107/trim-browser/releases/latest/download/Trim-Setup-0.3.0.exe) (Windows 10/11, 64-bit).
 2. Run it. If Windows shows "Windows protected your PC", click **More info → Run anyway** (see the FAQ). It installs in a few seconds and opens Trim.
 3. Answer the setup screens, or press Enter on each one to take the suggested choice.
 
@@ -102,6 +104,7 @@ Your profile (settings, history, bookmarks, session) is stored in `%APPDATA%\Tri
 | Ctrl+Tab, Ctrl+1…9 | Switch tabs |
 | Ctrl+L, Alt+D, F6 | Address bar |
 | Ctrl+K | Command palette |
+| Ctrl+Shift+A | Search open tabs |
 | Ctrl+F | Find in page |
 | Ctrl+D | Bookmark this page |
 | Ctrl+Shift+B | Bookmarks bar |
@@ -112,6 +115,7 @@ Your profile (settings, history, bookmarks, session) is stored in `%APPDATA%\Tri
 | Ctrl+, | Settings |
 | Ctrl+Shift+, | Switch between vertical and horizontal tabs |
 | Ctrl+Shift+Del | Clear browsing data |
+| Ctrl+Shift+S | Screenshot |
 | Ctrl + / − / 0 | Zoom |
 | F11 / F12 | Full screen / developer tools |
 
@@ -126,7 +130,10 @@ The installer is not code-signed yet (a certificate costs money), so SmartScreen
 Not yet. They need Widevine DRM, which plain Electron does not include.
 
 **Can I install Chrome extensions?**
-No. Ad blocking is built in instead.
+Yes, from the Chrome Web Store, in normal windows. Most extensions work; ones that need APIs Electron lacks may not. Ad blocking is built in, so you don't need one for that.
+
+**Where are my passwords stored?**
+In `%APPDATA%\Trim\passwords.json`, each password encrypted with Windows (DPAPI): only your Windows account on this computer can read them. Nothing is synced or sent anywhere. To move them, use Export on the Passwords page and delete the file afterwards.
 
 **Is it lighter than Chrome?**
 Trim uses Chromium too, so a page costs about the same. The savings come from sleeping tabs, sessions that restore asleep and blocked ads. Settings shows how much memory Trim uses and how many tabs are asleep.
@@ -144,7 +151,7 @@ git clone https://github.com/Cafu1107/trim-browser.git
 cd trim-browser
 npm install
 npm start
-npm test                     # translation check + 24 end-to-end scenarios
+npm test                     # translation check + 30 end-to-end scenarios
 npm run test:one -- split    # a single scenario
 npm run dist                 # installer in dist/
 ```
@@ -159,7 +166,7 @@ The scenarios in `test/scenarios/` drive the real app against a throwaway profil
 ```
 src/main/     app core, windows, tabs, ad blocking, permissions, settings
 src/ui/       browser interface (tabs, address bar, menus, onboarding)
-src/pages/    trim:// pages: new tab, settings, history, bookmarks, reader, task manager
+src/pages/    trim:// pages: new tab, settings, history, bookmarks, passwords, reader, task manager
 src/preload/  bridges between pages and the app
 src/i18n/     en, tr, de, es
 ```
@@ -180,4 +187,4 @@ Bug reports and ideas are welcome in [Issues](https://github.com/Cafu1107/trim-b
 
 Bilgisayarına göre ayarlanan hafif bir masaüstü tarayıcı. İlk açılışta RAM ve işlemciye bakıp **Optimize** (boşta kalan sekmeleri 10 dakikada uyutur, sade arayüz) ya da **Gelişmiş** (dikey sekmeler, komut paleti, yüzen sayfa) modunu önerir; her ayar sonradan tek tek değiştirilebilir.
 
-Reklam ve izleyici engelleme, linklerden izleme eklerini temizleme, adres çubuğunda site paneli (izinler, site verilerini silme), yalnızca HTTPS modu, sabitlenmiş sekmeler, sekme grupları, bölünmüş ekran, okuma modu, sitelere otomatik koyu mod, otomatik güncelleme, görev yöneticisi, temalar, Chrome/Edge/Brave'den yer imi aktarma ve gizli pencere içerir. Arayüz Türkçe, İngilizce, Almanca ve İspanyolca. [Kurulum dosyasını indir](https://github.com/Cafu1107/trim-browser/releases/latest/download/Trim-Setup-0.2.1.exe) (Windows 10/11, 64 bit). İmzasız olduğu için Windows "Bilgisayarınız korundu" uyarısı verirse **Ek bilgi → Yine de çalıştır**'a tıkla.
+Reklam ve izleyici engelleme, kendi şifre yöneticisi (kaydetme, otomatik doldurma, güçlü şifre önerisi, sızıntı kontrolü; Windows ile şifreli, yalnızca bu bilgisayarda), Chrome Web Mağazası'ndan eklenti kurma, güvenli DNS (DNS over HTTPS), WebRTC IP koruması, üçüncü taraf çerez engelleme, linklerden izleme eklerini temizleme, adres çubuğunda site paneli (izinler, site verilerini silme), yalnızca HTTPS modu, ekran görüntüsü, sayfa çevirisi, sekmelerde arama, adres çubuğunda hesap makinesi ve `@yt` gibi site arama kısayolları, sabitlenmiş sekmeler, sekme grupları, bölünmüş ekran, okuma modu, sitelere otomatik koyu mod, otomatik güncelleme, görev yöneticisi, temalar, Chrome/Edge/Brave'den yer imi aktarma ve gizli pencere içerir. Arayüz Türkçe, İngilizce, Almanca ve İspanyolca. [Kurulum dosyasını indir](https://github.com/Cafu1107/trim-browser/releases/latest/download/Trim-Setup-0.3.0.exe) (Windows 10/11, 64 bit). İmzasız olduğu için Windows "Bilgisayarınız korundu" uyarısı verirse **Ek bilgi → Yine de çalıştır**'a tıkla.

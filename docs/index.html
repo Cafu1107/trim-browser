@@ -27,7 +27,7 @@
     <svg class="mark" viewBox="0 0 56 56" aria-hidden="true"><path d="M26 8A20 20 0 1 0 46 28H26Z"/><path class="cut" d="M31 3A20 20 0 0 1 51 23H31Z"/></svg>
     <span>Trim</span>
   </a>
-  <p class="doc-id"><span data-t="docid">Product datasheet</span> · Rev. 0.2.1</p>
+  <p class="doc-id"><span data-t="docid">Product datasheet</span> · Rev. 0.3.0</p>
   <nav class="top-nav" aria-label="Site">
     <div class="lang" role="group" aria-label="Language">
       <button type="button" data-lang="en" aria-pressed="true">EN</button>
@@ -43,15 +43,15 @@
       <h1 id="title">Trim</h1>
       <p class="lede" data-t="lede">A desktop browser with less in it. Ads are stopped before they load, tabs you have stopped looking at give their memory back, and every part of the window can be switched off.</p>
       <div class="actions">
-        <a class="btn" href="https://github.com/Cafu1107/trim-browser/releases/download/v0.2.1/Trim-Setup-0.2.1.exe" data-t="download">Download for Windows</a>
-        <a class="link" href="https://github.com/Cafu1107/trim-browser/releases/tag/v0.2.1" data-t="notes">Release notes</a>
+        <a class="btn" href="https://github.com/Cafu1107/trim-browser/releases/download/v0.3.0/Trim-Setup-0.3.0.exe" data-t="download">Download for Windows</a>
+        <a class="link" href="https://github.com/Cafu1107/trim-browser/releases/tag/v0.3.0" data-t="notes">Release notes</a>
       </div>
       <p class="fine" data-t="fine">Free and open source. The installer is not code-signed yet, so Windows may ask you to confirm. <a href="#limits">Why</a></p>
     </div>
 
     <dl class="spec" aria-label="Specification">
-      <div><dt data-t="s.version">Version</dt><dd>0.2.1</dd></div>
-      <div><dt data-t="s.date">Released</dt><dd data-t="s.dateV">9 Dec 2026</dd></div>
+      <div><dt data-t="s.version">Version</dt><dd>0.3.0</dd></div>
+      <div><dt data-t="s.date">Released</dt><dd data-t="s.dateV">13 Dec 2026</dd></div>
       <div><dt data-t="s.os">Runs on</dt><dd data-t="s.osV">Windows 10 / 11, 64-bit</dd></div>
       <div><dt data-t="s.size">Installer</dt><dd>122 MB</dd></div>
       <div><dt data-t="s.engine">Engine</dt><dd>Chromium 156 <span class="dim">(Electron 45)</span></dd></div>
@@ -125,6 +125,9 @@
         <div><dt data-t="b.gpc">Global Privacy Control</dt><dd data-t="b.gpcV">Sent to every site: do not sell or share my data</dd></div>
         <div><dt data-t="b.exit">On exit</dt><dd data-t="b.exitV">Optionally clears history, cache and cookies</dd></div>
         <div><dt data-t="b.priv">Private windows</dt><dd data-t="b.privV">One in-memory session, wiped when the last private window closes</dd></div>
+        <div><dt data-t="b.dns">Secure DNS</dt><dd data-t="b.dnsV">Addresses are looked up over HTTPS (Cloudflare, Quad9, Google or AdGuard), so the network cannot read or change them</dd></div>
+        <div><dt data-t="b.rtc">WebRTC</dt><dd data-t="b.rtcV">Video calls cannot reveal your local IP address</dd></div>
+        <div><dt data-t="b.3p">Third-party cookies</dt><dd data-t="b.3pV">Can be blocked everywhere; on in the Strict protection level</dd></div>
       </dl>
     </div>
   </section>
@@ -144,8 +147,12 @@
         <div><dt data-t="x.dark">Dark sites</dt><dd data-t="x.darkV">With a dark theme, pages without a dark mode of their own are darkened; off per site</dd></div>
         <div><dt data-t="x.pip">Picture-in-picture</dt><dd data-t="x.pipV">For any page video</dd></div>
         <div><dt data-t="x.tasks">Task manager</dt><dd data-t="x.tasksV"><kbd>Shift Esc</kbd>. Memory and CPU for every process, and what lives in it</dd></div>
+        <div><dt data-t="x.pw">Passwords</dt><dd data-t="x.pwV">Saves sign-ins on HTTPS sites, encrypted with Windows; fills them in, makes strong ones, flags weak, reused and leaked passwords. Imports and exports Chrome CSV</dd></div>
+        <div><dt data-t="x.ext">Extensions</dt><dd data-t="x.extV">From the Chrome Web Store, with a list of what each one can do before it installs; toolbar buttons and popups</dd></div>
+        <div><dt data-t="x.tools">Address bar</dt><dd data-t="x.toolsV">Answers sums as you type (<code>12*7+3</code>) and searches a site with a keyword (<code>yt</code>, <code>w</code>, <code>gh</code>…; type <code>@</code> for the list)</dd></div>
+        <div><dt data-t="x.page">Page tools</dt><dd data-t="x.pageV">Save page, view source, screenshot, translate, and tab search with <kbd>Ctrl Shift A</kbd></dd></div>
         <div><dt data-t="x.bm">Bookmarks</dt><dd data-t="x.bmV">Bar, folders, search; import from Chrome, Edge and Brave</dd></div>
-        <div><dt data-t="x.setup">Setup</dt><dd data-t="x.setupV">One-click install with no questions, then a welcome screen and six steps: mode, search engine (8, or your own), looks, protection level, start page and bookmark import, default browser</dd></div>
+        <div><dt data-t="x.setup">Setup</dt><dd data-t="x.setupV">One-click install with no questions, then a welcome screen and seven steps: mode, search engine (8, or your own), looks, protection level, passwords, start page and bookmark import, default browser</dd></div>
         <div><dt data-t="x.upd">Updates</dt><dd data-t="x.updV">Downloaded from GitHub Releases in the background, installed on restart; can be turned off</dd></div>
       </dl>
       <figure class="fig">
@@ -216,6 +223,7 @@
         <div><dt><kbd>Ctrl J</kbd></dt><dd data-t="k.j">Downloads</dd></div>
         <div><dt><kbd>F9</kbd></dt><dd data-t="k.f9">Reader mode</dd></div>
         <div><dt><kbd>Shift Esc</kbd></dt><dd data-t="k.esc">Task manager</dd></div>
+        <div><dt><kbd>Ctrl Shift A</kbd></dt><dd data-t="k.a">Search open tabs</dd></div>
         <div><dt><kbd>Ctrl Shift Del</kbd></dt><dd data-t="k.del">Clear browsing data</dd></div>
       </dl>
     </div>
@@ -230,7 +238,7 @@
       <dl class="rows limits">
         <div><dt data-t="l.sign">Unsigned installer</dt><dd data-t="l.signV">Windows SmartScreen does not know the file yet. Choose <b>More info</b>, then <b>Run anyway</b>. Every release is built from a tagged commit in the public repository.</dd></div>
         <div><dt data-t="l.drm">Netflix, Disney+, Spotify</dt><dd data-t="l.drmV">Do not play. They need Widevine DRM, which plain Electron does not include.</dd></div>
-        <div><dt data-t="l.ext">Chrome extensions</dt><dd data-t="l.extV">Not supported. Ad blocking is built in instead.</dd></div>
+        <div><dt data-t="l.ext">Chrome extensions</dt><dd data-t="l.extV">Most work. Ones that need Chrome APIs Electron lacks (sync, some side panels) may not, and they stay out of private windows.</dd></div>
         <div><dt data-t="l.mem">Memory per page</dt><dd data-t="l.memV">About the same as Chrome, because the engine is Chromium. The savings come from sleeping tabs, sessions that restore asleep, and ads that never load.</dd></div>
         <div><dt data-t="l.os">macOS, Linux</dt><dd data-t="l.osV">Electron runs there, but Trim is only built and tested on Windows.</dd></div>
       </dl>
@@ -255,8 +263,8 @@ npm run dist   <span class="dim"># installer in dist/</span></code></pre>
 </main>
 
 <footer class="foot">
-  <p>Trim 0.2.1 · GPL-3.0 · <span data-t="foot">This page loads nothing from other servers: no scripts, fonts or trackers.</span></p>
-  <a class="btn btn-quiet" href="https://github.com/Cafu1107/trim-browser/releases/download/v0.2.1/Trim-Setup-0.2.1.exe" data-t="download2">Download Trim 0.2.1</a>
+  <p>Trim 0.3.0 · GPL-3.0 · <span data-t="foot">This page loads nothing from other servers: no scripts, fonts or trackers.</span></p>
+  <a class="btn btn-quiet" href="https://github.com/Cafu1107/trim-browser/releases/download/v0.3.0/Trim-Setup-0.3.0.exe" data-t="download2">Download Trim 0.3.0</a>
 </footer>
 </body>
 </html>

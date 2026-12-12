@@ -21,6 +21,9 @@ function originOf(url) {
   try { return new URL(url).origin; } catch { return ''; }
 }
 
+// "https://www.reddit.com" sorts as "reddit.com"
+const siteKey = (origin) => origin.replace(/^[a-z]+:\/\/(www\.)?/i, '');
+
 const str = (v) => (typeof v === 'string' && v.length <= MAX ? v : null);
 
 // ------------------------------------------------------------ generator
@@ -166,7 +169,7 @@ class Vault {
       entries: this.entries.map((e) => {
         const p = plain.get(e.id) || '';
         return { id: e.id, origin: e.origin, username: e.username, created: e.created, updated: e.updated, used: e.used, weak: weak(p), reused: (count.get(p) || 0) > 1 };
-      }).sort((a, b) => a.origin.localeCompare(b.origin) || a.username.localeCompare(b.username)),
+      }).sort((a, b) => siteKey(a.origin).localeCompare(siteKey(b.origin)) || a.username.localeCompare(b.username)),
     };
   }
 

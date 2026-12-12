@@ -31,7 +31,7 @@ module.exports = async ({ api, wait, waitFor, ui, page, shot, log }) => {
   assert(!api.setSetting('accent', 'red'), 'invalid accent rejected');
   api.setSetting('accent', '#123456');
   await waitFor(async () => (await cssVar(page, '--accent')) === '#123456', 'custom accent on page');
-  assert(await cssVar(ui, '--accent-ink') === '#ffffff', 'dark accent gets light ink');
+  await waitFor(async () => (await cssVar(ui, '--accent-ink')) === '#ffffff', 'dark accent gets light ink');
   api.setSetting('accent', 'theme');
 
   // density + toolbar buttons
