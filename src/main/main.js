@@ -3,7 +3,7 @@
 // and trim:// pages. Everything about a single window lives in window.js.
 const path = require('path');
 const fs = require('fs');
-const { app, BaseWindow, session, protocol, ipcMain, Menu, nativeTheme } = require('electron');
+const { app, BaseWindow, session, protocol, ipcMain, Menu, nativeTheme, webContents } = require('electron');
 
 if (process.env.TRIM_PROFILE) app.setPath('userData', path.resolve(process.env.TRIM_PROFILE));
 // Own taskbar identity, so Windows groups Trim's windows apart from other Electron apps.
@@ -13,6 +13,13 @@ if (process.platform === 'win32' && !process.env.TRIM_TEST) app.setAppUserModelI
 if (process.env.TRIM_TEST) app.commandLine.appendSwitch('disable-features', 'CalculateNativeWinOcclusion');
 // Tests serve local "sites" under *.trim.test (filter lists skip localhost and bare IPs).
 if (process.env.TRIM_TEST) app.commandLine.appendSwitch('host-resolver-rules', 'MAP *.trim.test 127.0.0.1');
+// Blocking third-party cookies is a Chromium switch, so it is read before the app starts and a
+// change takes effect at the next start. Same behaviour as Chrome's "Block third-party cookies":
+// cross-site frames and requests get no cookies (partitioned CHIPS cookies still work).
+const startedWith = (() => {
+  try { return JSON.parse(fs.readFileSync(path.join(app.getPath('userData'), 'settings.json'), 'utf8')) || {}; } catch { return {}; }
+})();
+if (startedWith.blockThirdPartyCookies === true) app.commandLine.appendSwitch('test-third-party-cookie-phaseout');
 
 const modes = require('./modes');
 const { createStores } = require('./store');
@@ -304,6 +311,8 @@ function applySideEffects(key) {
   if (key === 'floating') windows.forEach((w) => w.applyRadius());
   if (key === 'darkSites') windows.forEach((w) => w.tabs.refreshDark());
   if (key === 'autoUpdate') updater.schedule(S().autoUpdate);
+  if (key === 'secureDns') applySecureDns();
+  if (key === 'webrtcProtect') for (const wc of webContents.getAllWebContents()) applyWebrtc(wc);
   if (key === 'customSearch') {
     setCustomSearch(S().customSearch);
     if (!S().customSearch && S().searchEngine === 'custom') S().searchEngine = 'google';
@@ -349,6 +358,8 @@ function info() {
     looks: themes.catalog(),
     versions: { app: app.getVersion(), electron: process.versions.electron, chrome: process.versions.chrome },
     install: installInfo(),
+    // the third-party cookie switch this run started with (a change needs a restart)
+    thirdPartyBlocked: startedWith.blockThirdPartyCookies === true,
   };
 }
 
@@ -612,6 +623,7 @@ function pageInvoke({ w, tab }, cmd, arg) {
     case 'settings': return { settings: publicSettings(), info: info(), stats: stats(), private: w.private, adblock: adblock.status(), update: updater.status() };
     case 'update-check': return updater.check();
     case 'update-install': return updater.install();
+    case 'restart': if (!process.env.TRIM_TEST) { app.relaunch(); app.quit(); } return true;
     case 'adblock-update': return adblock.load(true).then(() => adblock.status());
     case 'set': return setSetting(arg && arg.key, arg && arg.value) && publicSettings();
     case 'apply-mode': return applyMode(arg) && publicSettings();
@@ -810,8 +822,32 @@ async function i18nScript() {
   });
 }
 
+// DNS over HTTPS. 'auto' is Chrome's default: the system's DNS server over HTTPS when it
+// offers that, plain DNS otherwise. A named provider is used for every lookup (no fallback).
+const DOH = {
+  cloudflare: ['https://chrome.cloudflare-dns.com/dns-query'],
+  quad9: ['https://dns.quad9.net/dns-query'],
+  google: ['https://dns.google/dns-query{?dns}'],
+  adguard: ['https://dns.adguard-dns.com/dns-query{?dns}'],
+};
+function applySecureDns() {
+  const v = S().secureDns;
+  try {
+    if (DOH[v]) app.configureHostResolver({ secureDnsMode: 'secure', secureDnsServers: DOH[v] });
+    else app.configureHostResolver({ secureDnsMode: v === 'off' ? 'off' : 'automatic', secureDnsServers: [] });
+  } catch (e) { console.error('dns:', e.message); }
+}
+
+// WebRTC (video calls) normally lists every network address of the computer to the page,
+// including local ones. Protected: only the address the default route uses (calls still work).
+function applyWebrtc(wc) {
+  if (wc.isDestroyed()) return;
+  try { wc.setWebRTCIPHandlingPolicy(S().webrtcProtect ? 'default_public_interface_only' : 'default'); } catch { /* not a page */ }
+}
+
 function hardenWebContents(_e, wc) {
   wc.on('will-attach-webview', (ev) => ev.preventDefault());
+  applyWebrtc(wc);
   if (wc.getType() === 'window') {
     // Popup windows: anything they open becomes a tab in a window of the same profile,
     // so a private popup never leaks into a normal window.
@@ -857,6 +893,7 @@ async function start() {
   if (S().restoreSession === false) S().startup = 'newtab';
   delete S().restoreSession;
   setCustomSearch(S().customSearch);
+  applySecureDns();
   i18n.setLanguage(S().language);
   applyNativeTheme();
   nativeTheme.on('updated', () => { if (stores && S().theme === 'system') broadcastTheme(); });

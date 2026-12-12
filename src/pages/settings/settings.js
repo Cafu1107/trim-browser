@@ -52,7 +52,9 @@
       else if (el.classList.contains('seg')) for (const b of el.children) b.setAttribute('aria-checked', String(b.dataset.value === v));
       else if (el.tagName === 'SELECT') el.value = String(v);
     }
+    if (startInfo) $('#tp-note').hidden = !!s.blockThirdPartyCookies === startInfo.thirdPartyBlocked;
   }
+  let startInfo = null;
 
   const set = (key, value) => api.invoke('set', { key, value }).then((s) => { if (s) { settings = s; render(); } return !!s; });
 
@@ -172,6 +174,7 @@
     $('#lists-note').textContent = text;
     $('#lists-update').disabled = busy;
   }
+  $('#restart-btn').addEventListener('click', () => api.invoke('restart'));
   $('#lists-update').addEventListener('click', () => {
     lists({ state: 'updating' });
     api.invoke('adblock-update').then(lists);
@@ -275,6 +278,7 @@
     loadSites();
     loadExtensions();
     looks = info.looks;
+    startInfo = info;
     const opt = (v, label) => `<option value="${v}">${String(label).replace(/[<>&"]/g, '')}</option>`;
     $('#engine').innerHTML = Object.entries(info.engines).map(([k, v]) => opt(k, v)).join('') + opt('custom', T('set.engineCustom'));
     $('#language').innerHTML = opt('auto', T('set.languageAuto')) + Object.entries(info.languages).map(([k, v]) => opt(k, v)).join('');

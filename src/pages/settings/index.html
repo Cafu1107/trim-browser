@@ -136,6 +136,25 @@
       <button class="switch" data-key="gpc" role="switch" aria-label="{{set.gpc}}"></button>
     </div>
     <div class="row">
+      <div><b>{{set.thirdParty}}</b><span>{{set.thirdPartyDesc}}</span><span class="restart-note" id="tp-note" hidden>{{set.restartNeeded}} <button class="link" id="restart-btn" type="button">{{set.restartNow}}</button></span></div>
+      <button class="switch" data-key="blockThirdPartyCookies" role="switch" aria-label="{{set.thirdParty}}"></button>
+    </div>
+    <div class="row">
+      <div><b>{{set.secureDns}}</b><span>{{set.secureDnsDesc}}</span></div>
+      <select data-key="secureDns" aria-label="{{set.secureDns}}" id="secure-dns">
+        <option value="auto">{{set.dnsAuto}}</option>
+        <option value="cloudflare">Cloudflare (1.1.1.1)</option>
+        <option value="quad9">Quad9 (9.9.9.9)</option>
+        <option value="google">Google (8.8.8.8)</option>
+        <option value="adguard">AdGuard DNS</option>
+        <option value="off">{{set.dnsOff}}</option>
+      </select>
+    </div>
+    <div class="row">
+      <div><b>{{set.webrtc}}</b><span>{{set.webrtcDesc}}</span></div>
+      <button class="switch" data-key="webrtcProtect" role="switch" aria-label="{{set.webrtc}}"></button>
+    </div>
+    <div class="row">
       <div><b>{{set.translateOffer}}</b><span>{{set.translateOfferDesc}}</span></div>
       <button class="switch" data-key="translateOffer" role="switch" aria-label="{{set.translateOffer}}"></button>
     </div>

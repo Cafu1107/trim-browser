@@ -17,14 +17,14 @@
   const ACCENT_NAMES = { theme: 'theme.accentTheme', indigo: 'theme.indigo', sky: 'theme.sky', mint: 'theme.mint', violet: 'theme.violet', rose: 'theme.rose', amber: 'theme.amber' };
   // Protection levels are bundles of existing settings.
   const LEVELS = {
-    off: { blockTrackers: false, httpsOnly: false, cleanLinks: false, clearHistoryOnExit: false, clearCookiesOnExit: false },
-    balanced: { blockTrackers: true, httpsOnly: true, cleanLinks: true, clearHistoryOnExit: false, clearCookiesOnExit: false },
-    strict: { blockTrackers: true, httpsOnly: true, cleanLinks: true, clearHistoryOnExit: true, clearCookiesOnExit: true },
+    off: { blockTrackers: false, httpsOnly: false, cleanLinks: false, clearHistoryOnExit: false, clearCookiesOnExit: false, blockThirdPartyCookies: false },
+    balanced: { blockTrackers: true, httpsOnly: true, cleanLinks: true, clearHistoryOnExit: false, clearCookiesOnExit: false, blockThirdPartyCookies: false },
+    strict: { blockTrackers: true, httpsOnly: true, cleanLinks: true, clearHistoryOnExit: true, clearCookiesOnExit: true, blockThirdPartyCookies: true },
   };
   const ENGINE_DESC = { google: 'setup.engGoogle', duckduckgo: 'setup.engDuckduckgo', bing: 'setup.engBing', brave: 'setup.engBrave', startpage: 'setup.engStartpage', ecosia: 'setup.engEcosia', qwant: 'setup.engQwant', yandex: 'setup.engYandex' };
   const LEVEL_NAMES = { off: 'setup.lvOff', balanced: 'setup.lvBalanced', strict: 'setup.lvStrict' };
   const STARTUP = { session: ['reload', 'setup.stSession', 'setup.stSessionDesc'], newtab: ['plus', 'setup.stNewtab', 'setup.stNewtabDesc'], home: ['home', 'setup.stHome', 'setup.stHomeDesc'] };
-  const LEVEL_ITEMS = { off: ['setup.lvO1', 'setup.lvO2'], balanced: ['setup.lvB1', 'setup.lvB2'], strict: ['setup.lvS1', 'setup.lvS2'] };
+  const LEVEL_ITEMS = { off: ['setup.lvO1', 'setup.lvO2'], balanced: ['setup.lvB1', 'setup.lvB2'], strict: ['setup.lvS1', 'setup.lvS3', 'setup.lvS2'] };
 
   // The mark: a disc with one quarter trimmed off, in the logo's flat violet (the only place the
   // violet appears). On first run the quarter slides away.
