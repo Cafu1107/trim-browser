@@ -3,7 +3,7 @@
 // and trim:// pages. Everything about a single window lives in window.js.
 const path = require('path');
 const fs = require('fs');
-const { app, BaseWindow, session, protocol, ipcMain, Menu, nativeTheme, webContents } = require('electron');
+const { app, BaseWindow, session, protocol, ipcMain, Menu, nativeTheme, webContents, dialog, net } = require('electron');
 
 if (process.env.TRIM_PROFILE) app.setPath('userData', path.resolve(process.env.TRIM_PROFILE));
 // Own taskbar identity, so Windows groups Trim's windows apart from other Electron apps.
@@ -31,6 +31,8 @@ const signin = require('./signin');
 const { Screenshots } = require('./screenshot');
 const { Extensions } = require('./extensions');
 const permissions = require('./permissions');
+const passwords = require('./passwords');
+const PASSWORD_PRELOAD = path.join(__dirname, '..', 'preload', 'passwords.js');
 const i18n = require('./i18n');
 const { Window } = require('./window');
 const { Bookmarks } = require('./bookmarks');
@@ -60,6 +62,7 @@ signin.install();
 let stores = null;
 let bookmarks = null;
 let normalProfile = null;
+let vault = null; // the password manager (passwords.js)
 let privateProfile = null;
 let privateSeq = 0;
 const windows = [];
@@ -81,6 +84,7 @@ function createProfile(isPrivate) {
   const partition = isPrivate ? `trim-private-${++privateSeq}` : 'persist:trim';
   const ses = session.fromPartition(partition);
   ses.protocol.handle('trim', (req) => serveInternal(req, isPrivate));
+  ses.registerPreloadScript({ type: 'frame', filePath: PASSWORD_PRELOAD });
   setSpellcheck(ses);
 
   const profile = { private: isPrivate, partition, session: ses };
@@ -601,6 +605,30 @@ function run(name, arg) {
   else runApp(name, arg, null);
 }
 
+// ---------------------------------------------------------------- passwords: import / export
+// A CSV from Chrome, Edge, Firefox, Bitwarden, Proton Pass… (url, username, password columns).
+async function importPasswords(w) {
+  const r = await dialog.showOpenDialog(w.win, { title: i18n.t('pw.importTitle'), properties: ['openFile'], filters: [{ name: 'CSV', extensions: ['csv'] }] });
+  if (r.canceled || !r.filePaths[0]) return null;
+  const file = r.filePaths[0];
+  if ((await fs.promises.stat(file)).size > 5 * 1024 * 1024) return { ok: false };
+  return vault.importCsv(await fs.promises.readFile(file, 'utf8'));
+}
+
+// The export is plain text: say so before writing it.
+async function exportPasswords(w) {
+  const t = i18n.t;
+  const { response } = await dialog.showMessageBox(w.win, {
+    type: 'warning', title: t('pw.exportWarnTitle'), message: t('pw.exportWarnTitle'), detail: t('pw.exportWarn'),
+    buttons: [t('pw.exportBtn'), t('pw.cancel')], defaultId: 1, cancelId: 1, noLink: true,
+  });
+  if (response !== 0) return null;
+  const r = await dialog.showSaveDialog(w.win, { defaultPath: path.join(app.getPath('documents'), 'Trim Passwords.csv'), filters: [{ name: 'CSV', extensions: ['csv'] }] });
+  if (r.canceled || !r.filePath) return null;
+  await fs.promises.writeFile(r.filePath, await vault.exportCsv(), { encoding: 'utf8', mode: 0o600 });
+  return path.basename(r.filePath);
+}
+
 // ---------------------------------------------------------------- IPC
 
 function windowOfUI(wc) {
@@ -666,6 +694,19 @@ function pageInvoke({ w, tab }, cmd, arg) {
       return stores.historyIndex.remove(urls);
     }
     case 'history-clear': return clearData({ history: true });
+    case 'pw-list': return vault.list();
+    case 'pw-reveal': return vault.password(Number(arg));
+    case 'pw-copy': return vault.password(Number(arg)).then((p) => p != null && passwords.copySecret(p).then(() => true));
+    case 'pw-edit': {
+      const a = arg || {};
+      if (typeof a.username !== 'string' || typeof a.password !== 'string' || a.username.length > 1000 || a.password.length > 1000 || !a.password) return false;
+      return vault.edit(Number(a.id), { username: a.username, password: a.password });
+    }
+    case 'pw-remove': return vault.remove(Number(arg));
+    case 'pw-unnever': if (typeof arg === 'string') vault.setNever(arg, false); return true;
+    case 'pw-import': return importPasswords(w);
+    case 'pw-export': return exportPasswords(w);
+    case 'pw-check': return vault.leakCheck((u, o) => net.fetch(u, o));
     case 'tasks': return tasks.snapshot(windows.filter((x) => x.win && !x.closing));
     case 'task-sleep': return sleepTabs(tabIds(arg));
     case 'task-close': return closeTabs(tabIds(arg));
@@ -732,6 +773,8 @@ function setupIpc() {
     if (kind === 'site-info') return siteInfo.info(w);
     if (kind === 'site-perm') return !!(arg && siteInfo.setPermission(w, arg.name, arg.value)) && siteInfo.info(w);
     if (kind === 'site-clear') return siteInfo.clear(w);
+    if (kind === 'pw-site') return w.passwordSite();
+    if (kind === 'pw-generate') return passwords.generate();
     if (kind.startsWith('shot-')) {
       const shots = w.shots || (w.shots = new Screenshots());
       if (kind === 'shot-start') return shots.start(w);
@@ -868,6 +911,7 @@ const core = {
   get stores() { return stores; },
   get history() { return stores.historyIndex; },
   get bookmarks() { return bookmarks; },
+  get vault() { return vault; },
   t: (key, vars) => i18n.t(key, vars),
   colors,
   theme,
@@ -899,6 +943,14 @@ async function start() {
   nativeTheme.on('updated', () => { if (stores && S().theme === 'system') broadcastTheme(); });
   app.on('web-contents-created', hardenWebContents);
   setupIpc();
+  vault = new passwords.Vault(stores.passwords);
+  vault.onChange(() => {
+    for (const w of windows) {
+      w.changed();
+      w.tabs.forEachInternal((wc) => wc.send('page:event', 'passwords', null));
+    }
+  });
+  passwords.install({ vault, settings: S, find: (wc) => { for (const w of windows) { const tab = w.tabOf(wc); if (tab) return { w, tab }; } return null; } });
   normalProfile = createProfile(false);
   // Chrome extensions (normal windows only); loading them doesn't hold up the first window.
   normalProfile.extensions = new Extensions(normalProfile, {
@@ -971,6 +1023,7 @@ module.exports = {
   get tabs() { const w = current(); return w && w.tabs; },
   get stores() { return stores; },
   get bookmarks() { return bookmarks; },
+  get vault() { return vault; },
   updater,
   settings: () => S(),
 };

@@ -186,6 +186,22 @@
     </div>
   </section>
 
+  <section id="passwords">
+    <h2>{{pw.title}}</h2>
+    <div class="row">
+      <div><b>{{set.passwordSave}}</b><span>{{set.passwordSaveDesc}}</span></div>
+      <button class="switch" data-key="passwordSave" role="switch" aria-label="{{set.passwordSave}}"></button>
+    </div>
+    <div class="row">
+      <div><b>{{set.passwordAutofill}}</b><span>{{set.passwordAutofillDesc}}</span></div>
+      <button class="switch" data-key="passwordAutofill" role="switch" aria-label="{{set.passwordAutofill}}"></button>
+    </div>
+    <div class="row">
+      <div><b>{{pw.manage}}</b><span>{{set.passwordsManageDesc}}</span></div>
+      <a class="btn" href="trim://passwords/">{{pw.open}}</a>
+    </div>
+  </section>
+
   <section id="extensions">
     <h2>{{set.extensions}}</h2>
     <div class="row col">

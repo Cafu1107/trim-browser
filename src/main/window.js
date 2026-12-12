@@ -12,6 +12,7 @@ const { Translator, detect: detectLang, normLang } = require('./translate');
 const { STORE: EXT_STORE } = require('./extensions');
 const { NEWTAB, resolveInput, searchUrl } = require('./url');
 const { siteOf } = require('./sites');
+const passwords = require('./passwords');
 
 const SRC = path.join(__dirname, '..');
 
@@ -314,6 +315,71 @@ class Window {
     return { starred: hit ? hit.id : null, bar };
   }
 
+  // ------------------------------------------------------------ passwords
+  // A sign-in was submitted that isn't saved yet: show the offer (it waits a few minutes, so
+  // the page can finish navigating after the submit).
+  passwordOffer(tab) {
+    clearTimeout(tab.pwTimer);
+    tab.pwTimer = setTimeout(() => { tab.pwPending = null; this.changed(); }, 5 * 60000);
+    this.changed();
+    if (tab.id === this.tabs.activeId) this.send('cmd', { name: 'pw-offer' });
+  }
+
+  // What the key button's panel shows for the active tab.
+  passwordSite() {
+    const t = this.tabs.active;
+    const vault = this.core.vault;
+    const url = t && t.view ? t.view.webContents.getURL() : '';
+    if (!t || !passwords.trustworthy(url)) return null;
+    const origin = passwords.originOf(url);
+    const p = t.pwPending;
+    return {
+      origin,
+      available: vault.available(),
+      private: this.private,
+      list: vault.forOrigin(origin),
+      form: !!(t.pwInfo && t.pwInfo.origin === origin),
+      signup: !!(t.pwInfo && t.pwInfo.signup),
+      pending: p ? { origin: p.origin, username: p.username, kind: p.kind, length: p.password.length } : null,
+    };
+  }
+
+  // answer: 'save' | { username } (save under an edited user name) | 'never' | 'dismiss'
+  async passwordAnswer(t, answer) {
+    const p = t && t.pwPending;
+    if (!p) return;
+    clearTimeout(t.pwTimer);
+    t.pwPending = null;
+    const vault = this.core.vault;
+    if (answer === 'save' || (answer && typeof answer === 'object')) {
+      const username = answer && typeof answer.username === 'string' ? answer.username.trim().slice(0, 1000) : p.username;
+      await vault.save(p.origin, username, p.password);
+    } else if (answer === 'never') vault.setNever(p.origin, true);
+    if (t.pwInfo && t.pwInfo.origin === p.origin) t.pwInfo.saved = vault.forOrigin(p.origin).length;
+    this.changed();
+  }
+
+  async passwordFill(t, id) {
+    const vault = this.core.vault;
+    const e = vault.byId(id);
+    const wc = t && t.view && t.view.webContents;
+    if (!e || !wc || passwords.originOf(wc.getURL()) !== e.origin) return;
+    const password = await vault.password(id);
+    if (password == null || wc.isDestroyed() || passwords.originOf(wc.getURL()) !== e.origin) return;
+    vault.used(id);
+    wc.send('trim:pw-fill', { origin: e.origin, username: e.username, password });
+    wc.focus();
+  }
+
+  passwordGenerate(t, password) {
+    const wc = t && t.view && t.view.webContents;
+    if (!wc || typeof password !== 'string' || !password) return;
+    const origin = passwords.originOf(wc.getURL());
+    wc.send('trim:pw-generated', { origin, password });
+    passwords.copySecret(password);
+    wc.focus();
+  }
+
   changed() {
     if (this.pushQueued) return;
     this.pushQueued = true;
@@ -387,6 +453,10 @@ class Window {
           reader: tab.readerable ? () => { this.tabs.activate(tab.id); this.toggleReader(); } : null,
           darkSite: this.darkSiteChoice(tab),
           extensionItems: this.profile.extensions ? this.profile.extensions.contextMenuItems(tab.view.webContents, params) : [],
+          password: params.formControlType === 'input-password' && passwords.trustworthy(tab.view.webContents.getURL()) ? {
+            generate: () => this.passwordGenerate(tab, passwords.generate()),
+            saved: () => { this.tabs.activate(tab.id); this.send('cmd', { name: 'pw-open' }); },
+          } : null,
           translate: /^https?:/i.test(tab.url) ? {
             on: !!tab.translation,
             label: this.core.t(tab.translation ? 'ctx.translateOff' : 'ctx.translate', { lang: langName(this.translateTarget()) }),
@@ -755,6 +825,13 @@ class Window {
       'translate-restore': () => { const t = tabs.active; if (t) this.translator.stop(t, { restore: true }); },
       'ext-action': (a) => { const x = this.profile.extensions; if (x && a && typeof a.id === 'string') x.activate(this, a); },
       'ext-store': () => this.tabs.create(EXT_STORE),
+      'pw-save': (username) => this.passwordAnswer(tabs.active, typeof username === 'string' ? { username } : 'save'),
+      'pw-never': () => this.passwordAnswer(tabs.active, 'never'),
+      'pw-dismiss': () => this.passwordAnswer(tabs.active, 'dismiss'),
+      'pw-fill': (id) => this.passwordFill(tabs.active, Number(id)),
+      'pw-copy': (id) => this.core.vault.password(Number(id)).then((p) => p != null && passwords.copySecret(p)),
+      'pw-use-generated': (pw) => this.passwordGenerate(tabs.active, pw),
+      passwords: () => this.openInternal('trim://passwords/'),
       fullscreen: () => this.win.setFullScreen(!this.win.isFullScreen()),
       overlay: (open) => this.setOverlay(open),
       insets: (v) => this.setInsets(v),

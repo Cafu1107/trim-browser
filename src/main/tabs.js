@@ -191,6 +191,7 @@ class TabManager {
       tab.blocked = 0;
       tab.readerable = false;
       tab.lang = '';
+      tab.pwInfo = null; // the new page asks again if it has a password field
       if (host.navigating) host.navigating(tab);
       tab.playing = false;
       tab.hasVideo = false;
@@ -739,6 +740,8 @@ class TabManager {
         readerable: !!t.readerable,
         lang: t.lang || '',
         translation: t.translation || null,
+        // password manager: saved sign-ins for this page, a sign-in waiting to be saved
+        pw: t.pwInfo || t.pwPending ? { saved: t.pwInfo ? t.pwInfo.saved : 0, form: !!t.pwInfo, offer: !!t.pwPending } : null,
         pipable: !!(t.playing && t.hasVideo && t.view),
         zoom: wc ? Math.round(wc.getZoomFactor() * 100) : 100,
         canGoBack: wc ? wc.navigationHistory.canGoBack() : false,

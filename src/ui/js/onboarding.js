@@ -9,7 +9,14 @@
     optimize: { icon: 'zap', tag: 'ob.optTag', items: ['ob.opt1', 'ob.opt2', 'ob.opt3'] },
     advanced: { icon: 'layers', tag: 'ob.advTag', items: ['ob.adv1', 'ob.adv2', 'ob.adv3'] },
   };
-  const STEPS = ['welcome', 'mode', 'engine', 'look', 'privacy', 'start', 'done'];
+  const STEPS = ['welcome', 'mode', 'engine', 'look', 'privacy', 'passwords', 'start', 'done'];
+  // Password managers offered in setup. The extensions are never installed by themselves: their
+  // Chrome Web Store page opens after setup and the user adds them there.
+  const PWM = {
+    trim: { icon: 'key', name: 'setup.pwTrim', desc: 'setup.pwTrimDesc' },
+    proton: { icon: 'shield', name: 'Proton Pass', desc: 'setup.pwProtonDesc', store: 'https://chromewebstore.google.com/detail/ghmbeldphafepmbegfdlkpapadhbakde' },
+    bitwarden: { icon: 'lock', name: 'Bitwarden', desc: 'setup.pwBitwardenDesc', store: 'https://chromewebstore.google.com/detail/nngceckbapebfimnlniiiahkandclblb' },
+  };
   const ENGINE_IDS = ['google', 'duckduckgo', 'bing', 'brave', 'startpage', 'ecosia', 'qwant', 'yandex'];
   const THEMES = ['system', 'dark', 'light', 'ocean', 'forest', 'ember', 'sand'];
   const THEME_NAMES = { system: 'theme.system', dark: 'theme.dark', light: 'theme.light', ocean: 'theme.ocean', forest: 'theme.forest', ember: 'theme.ember', sand: 'theme.sand' };
@@ -92,6 +99,7 @@
       startup: s0.startup || 'session',
       homePage: s0.homePage || '',
       bookmarksBar: !!s0.bookmarksBar,
+      pwm: 'trim',
     };
     let step = 0;
     let done = false;
@@ -192,6 +200,15 @@
               `${lv === 'balanced' ? `<span class="ob-badge">${T.html('ob.recommended')}</span>` : ''}<span class="ob-opt-name">${icon(lv === 'off' ? 'shieldOff' : 'shield')}${T.html(LEVEL_NAMES[lv])}</span>
                <ul>${LEVEL_ITEMS[lv].map((k) => `<li>${T.html(k)}</li>`).join('')}</ul>`, `ob-level ob-level-${lv}`)).join('')}
           </div>
+          ${actions()}`;
+      },
+      passwords() {
+        return `${header('setup.pwTitle', 'setup.pwSub')}
+          <div class="ob-grid ob-grid-3 ob-in" style="--i:3" role="radiogroup" aria-label="${T.html('setup.pwTitle')}">
+            ${Object.entries(PWM).map(([v, m]) => radio('pwm', v, st.pwm === v,
+              `${v === 'trim' ? `<span class="ob-badge">${T.html('ob.recommended')}</span>` : ''}<span class="ob-opt-name">${icon(m.icon)}${m.name.includes('.') ? T.html(m.name) : esc(m.name)}</span><span class="ob-opt-desc">${T.html(m.desc)}</span>`)).join('')}
+          </div>
+          <p class="ob-sub ob-in ob-pw-note" style="--i:4">${T.html(st.pwm === 'trim' ? 'setup.pwNoteTrim' : 'setup.pwNoteExt')}</p>
           ${actions()}`;
       },
       start() {
@@ -314,7 +331,13 @@
       else if (group === 'accent') { set('accent', value); opts.set('accent', value); }
       else if (group === 'tabLayout') { set('tabLayout', value); opts.set('tabLayout', value); }
       else if (group === 'density') { set('density', value); opts.set('density', value); }
-      else if (group === 'level') {
+      else if (group === 'pwm') {
+        set('pwm', value);
+        opts.set('passwordSave', value === 'trim');
+        opts.set('passwordAutofill', value === 'trim');
+        const note = inner.querySelector('.ob-pw-note');
+        if (note) note.textContent = T(value === 'trim' ? 'setup.pwNoteTrim' : 'setup.pwNoteExt');
+      } else if (group === 'level') {
         set('level', value);
         for (const [k, v] of Object.entries(LEVELS[value])) opts.set(k, v);
       } else if (group === 'startup') {
@@ -403,6 +426,7 @@
       clearInterval(pollDefault);
       document.removeEventListener('keydown', onKey, true);
       opts.done(); // the browser is ready underneath while the curtain is still up
+      if (PWM[st.pwm] && PWM[st.pwm].store && opts.openUrl) opts.openUrl(PWM[st.pwm].store);
       setTimeout(() => {
         el.classList.add('leaving');
         let ended = false;

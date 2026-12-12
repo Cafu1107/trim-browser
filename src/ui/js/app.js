@@ -14,7 +14,7 @@
     palette: $('#palette'), palInput: $('#pal-input'), palList: $('#pal-list'),
     findbar: $('#findbar'), findInput: $('#find-input'), findCount: $('#find-count'),
     extActions: $('#ext-actions'),
-    reader: $('#btn-reader'), pip: $('#btn-pip'), translate: $('#btn-translate'), tlPop: $('#tl-pop'),
+    reader: $('#btn-reader'), pip: $('#btn-pip'), translate: $('#btn-translate'), tlPop: $('#tl-pop'), key: $('#btn-key'), pwPop: $('#pw-pop'),
     star: $('#btn-star'), bmbar: $('#bmbar'), bmItems: $('#bm-items'), bmMore: $('#bm-more'),
     bmPop: $('#bm-pop'), bpTitle: $('#bp-title'), bpName: $('#bp-name'), bpFolder: $('#bp-folder'), bpFolderRow: $('#bp-folder-row'),
     shot: $('#shot'), shotImg: $('#shot-img'), shotSel: $('#shot-sel'), toast: $('#toast'), toastText: $('#toast .toast-text'), toastAct: $('#toast .toast-act'),
@@ -185,6 +185,7 @@
     if (t.url.startsWith('trim://history')) return 'H';
     if (t.url.startsWith('trim://bookmarks')) return 'B';
     if (t.url.startsWith('trim://tasks')) return 'K';
+    if (t.url.startsWith('trim://passwords')) return 'P';
     if (t.url.startsWith('trim://')) return 'N';
     return t.favicon || 'G';
   }
@@ -193,6 +194,7 @@
     if (k === 'E') return icon('warn');
     if (k === 'S') return icon('sliders');
     if (k === 'H') return icon('clock');
+    if (k === 'P') return icon('key');
     if (k === 'B') return icon('star');
     if (k === 'K') return icon('activity');
     if (k === 'R') return icon('book');
@@ -491,6 +493,8 @@
     els.translate.classList.toggle('on', !!t.translation);
     els.translate.title = t.translation ? T('tl.done', { from: langName(t.translation.from || t.lang), to: langName(t.translation.to) }) : T('ui.translate');
     if (Overlay.name === 'translate') renderTranslate();
+    els.key.hidden = !(t.pw && (t.pw.saved || t.pw.offer || t.pw.form)) || t.url.startsWith('trim://');
+    els.key.classList.toggle('on', !!(t.pw && t.pw.offer));
     els.shield.classList.toggle('off', !on);
     els.shield.classList.toggle('active', on && t.blocked > 0);
     els.shieldCount.textContent = on && t.blocked ? (t.blocked > 99 ? '99+' : String(t.blocked)) : '';
@@ -513,6 +517,7 @@
   els.reader.addEventListener('click', () => gz.cmd('reader'));
   els.pip.addEventListener('click', () => gz.cmd('pip'));
   els.translate.addEventListener('click', () => openTranslate());
+  els.key.addEventListener('click', () => openPasswords(false));
   els.star.addEventListener('click', () => {
     if (Overlay.name === 'bookmark') Overlay.close();
     else gz.cmd('bookmark-page', 'click');
@@ -1475,6 +1480,72 @@
     if (e.target.matches('select[data-act="tl-to"]')) gz.cmd('set', { key: 'translateTo', value: e.target.value });
   });
 
+  // ------------------------------------------------------------ passwords
+  // The key button: save a sign-in that was just submitted, or fill / copy / generate for the
+  // page. Passwords themselves never come to this layer, except a freshly generated one.
+  let pw = null; // { data from 'pw-site', gen }
+  const hostOf = (o) => { try { return new URL(o).host; } catch { return o; } };
+  function renderPasswords() {
+    const d = pw.data;
+    const head = (title, origin) => `<div class="tl-head">${icon('key')}<div><b>${T.html(title)}</b><span>${esc(hostOf(origin))}</span></div></div>`;
+    if (d.pending) {
+      const p = d.pending;
+      els.pwPop.innerHTML = `${head(p.kind === 'update' ? 'pw.updateTitle' : 'pw.saveTitle', p.origin)}
+        <label class="pw-field"><span>${T.html('pw.username')}</span><input type="text" data-act="pw-user" value="${esc(p.username)}" spellcheck="false" autocomplete="off"></label>
+        <div class="pw-field"><span>${T.html('pw.password')}</span><code class="pw-dots">${'•'.repeat(Math.min(p.length, 18))}</code></div>
+        ${d.available ? '' : `<p class="tl-status err">${T.html('pw.unavailable')}</p>`}
+        <div class="pw-acts"><button class="bp-btn" data-act="pw-never">${T.html('pw.never')}</button><span></span>
+          <button class="bp-btn" data-act="pw-dismiss">${T.html('pw.notNow')}</button>
+          <button class="bp-btn primary" data-act="pw-save"${d.available ? '' : ' disabled'}>${T.html(p.kind === 'update' ? 'pw.update' : 'pw.save')}</button></div>`;
+      return;
+    }
+    const rows = d.list.map((e) => `<li><span class="pw-user" title="${esc(e.username)}">${e.username ? esc(e.username) : `<i>${T.html('pw.noUser')}</i>`}</span>
+      <button class="bp-btn" data-act="pw-fill" data-id="${e.id}"${d.form ? '' : ' disabled'}>${T.html('pw.fill')}</button>
+      <button class="icon-btn" data-act="pw-copy" data-id="${e.id}" title="${esc(T('pw.copy'))}" aria-label="${esc(T('pw.copy'))}">${icon('copy')}</button></li>`).join('');
+    let gen = '';
+    if (d.form && !d.private) {
+      gen = pw.gen
+        ? `<div class="pw-gen"><code>${esc(pw.gen)}</code><div class="pw-acts"><button class="bp-btn" data-act="pw-gen">${T.html('pw.another')}</button><span></span><button class="bp-btn primary" data-act="pw-gen-use">${T.html('pw.useGenerated')}</button></div><p class="tl-note">${T.html('pw.genNote')}</p></div>`
+        : `<button class="bp-btn pw-gen-btn" data-act="pw-gen">${icon('dice')}${T.html('pw.generate')}</button>`;
+    }
+    els.pwPop.innerHTML = `${head('pw.title', d.origin)}
+      ${rows ? `<ul class="pw-list">${rows}</ul>` : `<p class="pw-empty">${T.html(d.form ? 'pw.noneForm' : 'pw.none')}</p>`}
+      ${gen}
+      <button class="pw-link" data-act="pw-manage">${T.html('pw.manage')}</button>`;
+  }
+  async function openPasswords(auto) {
+    if (Overlay.name === 'passwords' && !auto) { Overlay.close(); return; }
+    const data = await gz.query('pw-site');
+    if (!data) return;
+    if (auto && !data.pending && Overlay.name && Overlay.name !== 'passwords') return; // don't cover something the user opened
+    pw = { data, gen: null };
+    renderPasswords();
+    const anchor = els.key.hidden ? els.omnibox : els.key;
+    const r = anchor.getBoundingClientRect();
+    const w = 320;
+    const left = Math.max(8, Math.min(window.innerWidth - w - 8, r.right - w));
+    els.pwPop.style.top = `${els.omnibox.getBoundingClientRect().bottom + 6}px`;
+    els.pwPop.style.left = `${left}px`;
+    els.pwPop.style.setProperty('--origin', `${r.left + r.width / 2 - left}px top`);
+    Overlay.open('passwords', { el: els.pwPop, onClose: () => { pw = null; } });
+    if (!auto) { const first = els.pwPop.querySelector('button.primary, button[data-act="pw-fill"]'); if (first) first.focus(); }
+  }
+  els.pwPop.addEventListener('click', async (e) => {
+    const b = e.target.closest('button[data-act]');
+    if (!b || b.disabled || !pw) return;
+    const act = b.dataset.act;
+    if (act === 'pw-save') {
+      const input = els.pwPop.querySelector('input[data-act="pw-user"]');
+      const user = input ? input.value.trim() : '';
+      gz.cmd('pw-save', pw.data.pending && user !== pw.data.pending.username ? user : undefined);
+      Overlay.close('passwords');
+      showToast(T('pw.saved'));
+    } else if (act === 'pw-never' || act === 'pw-dismiss') { gz.cmd(act); Overlay.close('passwords'); } else if (act === 'pw-fill') { gz.cmd('pw-fill', Number(b.dataset.id)); Overlay.close('passwords'); } else if (act === 'pw-copy') { gz.cmd('pw-copy', Number(b.dataset.id)); Overlay.close('passwords'); showToast(T('pw.copied')); } else if (act === 'pw-gen') { pw.gen = await gz.query('pw-generate'); if (pw) renderPasswords(); } else if (act === 'pw-gen-use') { gz.cmd('pw-use-generated', pw.gen); Overlay.close('passwords'); showToast(T('pw.genUsed')); } else if (act === 'pw-manage') { gz.cmd('passwords'); Overlay.close('passwords'); }
+  });
+  els.pwPop.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && e.target.matches('input[data-act="pw-user"]')) { e.preventDefault(); els.pwPop.querySelector('button[data-act="pw-save"]').click(); }
+  });
+
   // ------------------------------------------------------------ toast
   // A short note at the bottom of the page area with at most one action. Clicks on the page
   // still go through (and dismiss it).
@@ -1518,6 +1589,7 @@
     else if (name === 'bookmark-edit') openBookmarkEdit(c);
     else if (name === 'group-edit') openGroupEdit(c);
     else if (name === 'screenshot') startShot();
+    else if (name === 'pw-offer' || name === 'pw-open') openPasswords(true);
   });
 
   function render(s) {
@@ -1566,6 +1638,7 @@
       set: (key, value) => gz.cmd('set', { key, value }),
       applyMode: (mode) => gz.cmd('apply-mode', mode),
       done: () => gz.cmd('onboarding-done', null),
+      openUrl: (url) => gz.cmd('new-tab', { url }),
       query: (kind, arg) => gz.query(kind, arg),
       setLanguage: (value) => gz.cmd('set', { key: 'language', value }),
       hidden: () => {

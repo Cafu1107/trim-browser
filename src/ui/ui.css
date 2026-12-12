@@ -761,3 +761,36 @@ body.private .private-chip {
   position: absolute; right: 1px; bottom: 2px; min-width: 14px; height: 13px; padding: 0 3px; border-radius: 4px;
   background: var(--accent); color: #fff; font-size: 9.5px; font-weight: 700; line-height: 13px; text-align: center; pointer-events: none;
 }
+
+/* passwords */
+.chip.key.on { color: var(--accent); }
+#pw-pop { width: 320px; padding: 14px; display: flex; flex-direction: column; gap: 12px; }
+.pw-field { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 13px; }
+.pw-field > span { color: var(--text-2); flex: none; }
+.pw-field input {
+  flex: 1; min-width: 0; height: 30px; padding: 0 9px; border-radius: 8px;
+  background: var(--raise-2); color: var(--text); border: 0; box-shadow: inset 0 0 0 1px var(--line-2); font: inherit;
+}
+.pw-field input:focus-visible { outline: none; box-shadow: inset 0 0 0 1.5px var(--accent); }
+.pw-dots { letter-spacing: 1px; color: var(--text-2); }
+.pw-acts { display: flex; align-items: center; gap: 6px; }
+.pw-acts > span { flex: 1; }
+.pw-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; max-height: 240px; overflow: auto; }
+.pw-list li { display: flex; align-items: center; gap: 6px; padding: 4px 4px 4px 8px; border-radius: 8px; }
+.pw-list li:hover { background: var(--raise-2); }
+.pw-user { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
+.pw-user i { color: var(--text-2); }
+.pw-list .icon-btn { width: 30px; height: 30px; }
+.pw-empty { margin: 0; font-size: 13px; color: var(--text-2); }
+.pw-gen { display: flex; flex-direction: column; gap: 10px; }
+.pw-gen code {
+  display: block; padding: 9px 10px; border-radius: 8px; background: var(--raise-2); box-shadow: inset 0 0 0 1px var(--line-2);
+  font: 13px/1.3 ui-monospace, "Cascadia Mono", Consolas, monospace; word-break: break-all; user-select: all;
+}
+.pw-gen-btn { align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; }
+.pw-gen-btn .i { width: 16px; height: 16px; }
+.pw-link {
+  align-self: flex-start; padding: 0; border: 0; background: none; font: inherit; font-size: 12.5px;
+  color: var(--text-2); text-decoration: underline; text-underline-offset: 2px; cursor: pointer;
+}
+.pw-link:hover { color: var(--text); }

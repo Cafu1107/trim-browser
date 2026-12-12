@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="{{lang}}" data-scheme="{{scheme}}">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'">
+<title>{{pw.pageTitle}}</title>
+<link rel="stylesheet" href="/_shared/base.css">
+<link rel="stylesheet" href="passwords.css">
+{{themeStyle}}
+<script src="/_shared/i18n.js"></script>
+<script src="/_shared/icons.js"></script>
+</head>
+<body class="lp">
+<main class="wrap">
+  <header class="lp-top">
+    <h1>{{pw.pageTitle}}</h1>
+    <label class="search"><span data-icon="search"></span><input id="q" type="search" placeholder="{{pw.search}}" aria-label="{{pw.search}}" spellcheck="false" autocomplete="off"></label>
+  </header>
+  <p class="lead">{{pw.pageLead}}</p>
+  <div class="lp-tools">
+    <div class="filters" role="radiogroup" aria-label="{{pw.filter}}">
+      <button class="chip-f" data-f="all" role="radio" aria-checked="true">{{pw.fAll}} <span id="n-all"></span></button>
+      <button class="chip-f" data-f="weak" role="radio" aria-checked="false">{{pw.fWeak}} <span id="n-weak"></span></button>
+      <button class="chip-f" data-f="reused" role="radio" aria-checked="false">{{pw.fReused}} <span id="n-reused"></span></button>
+      <button class="chip-f" data-f="leaked" role="radio" aria-checked="false" id="f-leaked" hidden>{{pw.fLeaked}} <span id="n-leaked"></span></button>
+    </div>
+    <span class="grow"></span>
+    <button class="btn sm" id="check"><span data-icon="shield"></span>{{pw.check}}</button>
+    <button class="btn sm" id="import"><span data-icon="import"></span>{{pw.import}}</button>
+    <button class="btn sm" id="export"><span data-icon="download"></span>{{pw.export}}</button>
+  </div>
+  <p class="msg" id="msg" aria-live="polite"></p>
+  <div id="list" class="card"></div>
+  <section id="never-sec" hidden>
+    <h2>{{pw.neverTitle}}</h2>
+    <div id="never" class="card"></div>
+  </section>
+  <p class="foot">{{pw.foot}} <a href="trim://settings/#passwords">{{pw.settings}}</a></p>
+</main>
+<script src="passwords.js"></script>
+</body>
+</html>

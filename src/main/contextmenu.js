@@ -7,7 +7,7 @@ function truncate(s, n) {
 }
 
 // Native right-click menu for web pages.
-function showContextMenu({ win, wc, params, t, openTab, openSplit, openPrivate, search, pip, reader, darkSite, translate, extensionItems = [] }) {
+function showContextMenu({ win, wc, params, t, openTab, openSplit, openPrivate, search, pip, reader, darkSite, translate, password, extensionItems = [] }) {
   const p = params;
   const items = [];
   const sep = () => { if (items.length && items[items.length - 1].type !== 'separator') items.push({ type: 'separator' }); };
@@ -40,6 +40,14 @@ function showContextMenu({ win, wc, params, t, openTab, openSplit, openPrivate, 
   } else if (p.mediaType === 'video' || p.mediaType === 'audio') {
     if (p.mediaType === 'video' && pip) items.push({ label: t('ctx.pip'), click: () => pip({ x: p.x, y: p.y }, p.frame) });
     if (p.srcURL && /^https?:/i.test(p.srcURL)) items.push({ label: t('ctx.saveMedia'), click: () => wc.downloadURL(p.srcURL) });
+    sep();
+  }
+
+  if (password) {
+    items.push(
+      { label: t('ctx.pwGenerate'), click: password.generate },
+      { label: t('ctx.pwSaved'), click: password.saved },
+    );
     sep();
   }
 

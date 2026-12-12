@@ -19,7 +19,7 @@ module.exports = async ({ api, wait, waitFor, ui, shot, log }) => {
 
   // 1. mode
   await next('mode');
-  assert(await ui('document.querySelectorAll("#onboarding .ob-progress li").length') === 6, 'six numbered steps');
+  assert(await ui('document.querySelectorAll("#onboarding .ob-progress li").length') === 7, 'seven numbered steps');
   await wait(800);
   await shot('01-onboarding');
   log('recommended/preselected:', await ui('document.querySelector(".ob-card.sel").dataset.mode'));
@@ -55,6 +55,14 @@ module.exports = async ({ api, wait, waitFor, ui, shot, log }) => {
   await click('[data-group="level"][data-value="balanced"]');
   await waitFor(() => !S().clearCookiesOnExit && S().blockTrackers, 'balanced');
 
+  // 4b. passwords: an extension turns Trim's own offers off; its store page opens at the end
+  await next('passwords');
+  assert(S().passwordSave && S().passwordAutofill, 'Trim by default');
+  await click('[data-group="pwm"][data-value="bitwarden"]');
+  await waitFor(() => !S().passwordSave && !S().passwordAutofill, 'extension chosen');
+  await shot('06b-setup-passwords');
+  await click('[data-group="pwm"][data-value="proton"]');
+
   // 5. start: a start page needs a real address
   await next('start');
   await click('[data-group="startup"][data-value="home"]');
@@ -84,5 +92,7 @@ module.exports = async ({ api, wait, waitFor, ui, shot, log }) => {
   await waitFor(() => ui('document.getElementById("onboarding").hidden'), 'setup hidden');
   await wait(800);
   assert(S().onboarded && S().theme === 'ocean' && S().searchEngine === 'duckduckgo', 'all kept after finishing');
+  await waitFor(() => api.tabs.tabs.some((t) => t.url.includes('ghmbeldphafepmbegfdlkpapadhbakde')), 'Proton Pass store page opened', 5000);
+  assert(!S().passwordSave, 'save offers off with an extension');
   await shot('03-browser-after-setup');
 };

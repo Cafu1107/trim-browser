@@ -38,6 +38,8 @@ const DEFAULT_SETTINGS = {
   secureDns: 'auto', // DNS over HTTPS: auto (the system's DNS if it supports it) | a provider | off
   webrtcProtect: true, // WebRTC may not reveal local network addresses
   blockThirdPartyCookies: false, // takes effect at the next start (a Chromium switch)
+  passwordSave: true, // offer to save passwords after signing in (Trim's own password manager)
+  passwordAutofill: true, // fill a site's only saved sign-in when its form appears
   clearHistoryOnExit: false,
   clearCacheOnExit: false,
   clearCookiesOnExit: false,
@@ -85,6 +87,8 @@ const SCHEMA = {
   secureDns: oneOf('auto', 'cloudflare', 'quad9', 'google', 'adguard', 'off'),
   webrtcProtect: bool,
   blockThirdPartyCookies: bool,
+  passwordSave: bool,
+  passwordAutofill: bool,
   clearHistoryOnExit: bool,
   clearCacheOnExit: bool,
   clearCookiesOnExit: bool,
