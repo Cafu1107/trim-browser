@@ -50,6 +50,8 @@ module.exports = async ({ api, wait, waitFor, page, shot, log, run }) => {
         r.layout = await popup.webContents.executeJavaScript(`(() => { const h = document.documentElement, b = document.body, cs = (e) => { const c = getComputedStyle(e); return [c.width, c.height, c.minWidth, c.minHeight, c.position, c.overflow].join(' '); };
           const kid = b.firstElementChild; return { html: cs(h), body: cs(b), kid: kid ? kid.tagName + '#' + kid.id + ' ' + cs(kid) : '', scroll: [h.scrollWidth, h.scrollHeight], inner: [innerWidth, innerHeight], cls: h.className + ' / ' + b.className,
           rules: [...document.styleSheets].flatMap((ss) => { try { return [...ss.cssRules]; } catch { return []; } }).map((r) => r.cssText).filter((t) => /^(html|body|:root|#app|\\.popup|[^{]*popup)[^{]*\\{[^}]*(width|height)/i.test(t)).slice(0, 12) }; })()`).catch((e) => e.message);
+        r.vars = await popup.webContents.executeJavaScript(`(() => { const h = document.documentElement; return { inline: h.style.cssText, bodyInline: document.body.style.cssText, pw: getComputedStyle(h).getPropertyValue('--popup-width'), ph: getComputedStyle(h).getPropertyValue('--popup-height') }; })()`).catch((e) => e.message);
+        if (process.env.KEEP_EXT) fs.cpSync(path.join(x.dir, id), path.join(process.env.KEEP_EXT, id), { recursive: true });
         r.popupText = (await popup.webContents.executeJavaScript('document.body ? document.body.innerText.slice(0, 160) : ""').catch(() => '')).replace(/\s+/g, ' ');
         popup.close();
       } else r.popup = false;

@@ -98,6 +98,7 @@ class Extensions {
     // profile's partition in the URL; trim://settings lives in the profile's session.
     ElectronChromeExtensions.handleCRXProtocol(ses);
     ElectronChromeExtensions.handleCRXProtocol(session.defaultSession);
+    this.ext.on('browser-action-popup-created', (popup) => this._fitPopup(popup));
     // repaint the toolbar when an extension changes its button (badge, icon, title)
     this.ext.api.browserAction.observers.add({ isDestroyed: () => false, send: () => this.changed() });
     ses.extensions.on('extension-loaded', () => this.changed());
@@ -114,6 +115,31 @@ class Extensions {
     for (const w of this.windows()) w.tabs.tabs.forEach((t) => t.view && this.addTab(t.view.webContents, w.win));
     for (const w of this.windows()) if (w.tabs.active && w.tabs.active.view) this.selectTab(w.tabs.active.view.webContents);
     this.changed();
+  }
+
+  // The library sizes popups from the page's preferred size. Two things broke popups that
+  // follow their window instead (Proton Pass writes the window width into --popup-width on
+  // resize): after loading, the library shrinks the window to 25x25 (the page then measured
+  // the OS minimum, 32px), and before the first size arrives the window is 800x600 (the page
+  // then reported that back). So: skip the shrink, give the window an odd starting size, and
+  // when the page reports exactly that size again, keep the real size and let the page measure
+  // again with a resize event.
+  _fitPopup(popup) {
+    const win = popup.browserWindow;
+    if (!win || win.isDestroyed()) return;
+    const START = { width: 797, height: 597 };
+    win.setBounds({ ...win.getBounds(), ...START });
+    const set = popup.setSize.bind(popup);
+    let sized = false;
+    popup.setSize = (rect) => {
+      if (!rect || (rect.width === 25 && rect.height === 25)) return;
+      if (sized && rect.width === START.width && rect.height === START.height) {
+        if (!win.isDestroyed()) win.webContents.executeJavaScript('dispatchEvent(new Event("resize"))').catch(() => {});
+        return;
+      }
+      sized = true;
+      set(rect);
+    };
   }
 
   async _confirm({ localizedName, manifest, icon, browserWindow }) {
