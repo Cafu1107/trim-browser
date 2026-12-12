@@ -22,17 +22,35 @@ class JsonStore {
     this._timer = setTimeout(() => this.flush(), delay);
   }
 
-  flush() {
+  // On Windows the rename can fail for a moment (EPERM/EBUSY) while an antivirus or the search
+  // indexer holds the file open: try again shortly, and on the last try (or when the app is
+  // quitting, final=true) write the file in place rather than lose the change.
+  flush(final = false) {
     clearTimeout(this._timer);
     if (!this._dirty) return;
     this._dirty = false;
+    const json = JSON.stringify(this.data);
+    const tmp = `${this.file}.tmp`;
     try {
       fs.mkdirSync(path.dirname(this.file), { recursive: true });
-      const tmp = `${this.file}.tmp`;
-      fs.writeFileSync(tmp, JSON.stringify(this.data));
+      fs.writeFileSync(tmp, json);
       fs.renameSync(tmp, this.file);
+      this._retries = 0;
     } catch (err) {
-      console.error('[store] write failed', this.file, err.message);
+      const busy = /^(EPERM|EBUSY|EACCES)$/.test(err.code);
+      if (busy && !final && (this._retries || 0) < 5) {
+        this._retries = (this._retries || 0) + 1;
+        this._dirty = true;
+        this._timer = setTimeout(() => this.flush(), 150 * this._retries);
+        return;
+      }
+      try {
+        fs.writeFileSync(this.file, json);
+        this._retries = 0;
+        try { fs.unlinkSync(tmp); } catch { /* not there */ }
+      } catch (err2) {
+        console.error('[store] write failed', this.file, err2.message);
+      }
     }
   }
 }
@@ -152,8 +170,9 @@ function createStores(defaultSettings) {
     sites: new JsonStore('sites', { shieldOff: [] }),
   };
   stores.historyIndex = new History(stores.history);
+  // Called while quitting: no retry timers then, write in place if the rename fails.
   stores.flushAll = () => {
-    for (const k of ['settings', 'session', 'history', 'stats', 'bookmarks', 'sites']) stores[k].flush();
+    for (const k of ['settings', 'session', 'history', 'stats', 'bookmarks', 'sites']) stores[k].flush(true);
   };
   return stores;
 }

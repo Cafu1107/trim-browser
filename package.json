@@ -14,7 +14,7 @@
     "pack": "electron-builder --win --dir"
   },
   "devDependencies": {
-    "electron": "^45.6.1",
+    "electron": "^45.7.0",
     "electron-builder": "^26.18.0"
   },
   "license": "GPL-3.0-only",
@@ -76,5 +76,8 @@
         "releaseType": "release"
       }
     ]
+  },
+  "overrides": {
+    "adm-zip": "^0.6.1"
   }
 }
