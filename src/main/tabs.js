@@ -198,11 +198,15 @@ class TabManager {
       this._look(tab, details.url);
     });
 
-    wc.on('did-navigate', (_e, url) => {
+    wc.on('did-navigate', (_e, navUrl) => {
+      // view-source pages report the page's own address; the tab keeps the view-source: one
+      // (so reload and the address bar stay on the source) and history doesn't count it
+      const source = wc.getURL().startsWith('view-source:');
+      const url = source ? wc.getURL() : navUrl;
       tab.url = url;
       const target = targetOf(url);
       tab.displayUrl = target;
-      if (!target && !isInternal(url)) host.visited(url, '', null);
+      if (!target && !source && !isInternal(url)) host.visited(url, '', null);
       changed();
     });
 

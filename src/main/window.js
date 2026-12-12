@@ -2,7 +2,7 @@
 // One browser window: native window, the UI layer view, its tabs and window-level commands.
 // App-wide things (settings, stores, profiles, other windows) live in `core` (main.js).
 const path = require('path');
-const { BaseWindow, WebContentsView, Menu, screen } = require('electron');
+const { BaseWindow, WebContentsView, Menu, screen, dialog, app, clipboard } = require('electron');
 const { TabManager } = require('./tabs');
 const { showContextMenu } = require('./contextmenu');
 const { matchShortcut } = require('./shortcuts');
@@ -315,6 +315,27 @@ class Window {
     return { starred: hit ? hit.id : null, bar };
   }
 
+  // ------------------------------------------------------------ save page / view source
+  // "Save page as": .html saves the page with its files in a folder next to it, .mhtml one file.
+  async savePage(t) {
+    const wc = t && t.view && t.view.webContents;
+    if (!wc || !/^https?:/i.test(wc.getURL())) return;
+    const name = (wc.getTitle() || 'page').replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80) || 'page';
+    const r = await dialog.showSaveDialog(this.win, {
+      defaultPath: path.join(app.getPath('downloads'), `${name}.html`),
+      filters: [{ name: this.core.t('ui.savePageComplete'), extensions: ['html', 'htm'] }, { name: this.core.t('ui.savePageSingle'), extensions: ['mhtml'] }],
+    });
+    if (r.canceled || !r.filePath || wc.isDestroyed()) return;
+    const type = /\.mhtml$/i.test(r.filePath) ? 'MHTML' : 'HTMLComplete';
+    try { await wc.savePage(r.filePath, type); } catch (e) { console.error('save page:', e.message); }
+  }
+
+  viewSource(t) {
+    const url = t && (t.displayUrl || t.url);
+    if (!url || !/^https?:/i.test(url)) return;
+    this.tabs.create(`view-source:${url}`, { index: this.tabs.childIndex(t), openerId: t.id });
+  }
+
   // ------------------------------------------------------------ passwords
   // A sign-in was submitted that isn't saved yet: show the offer (it waits a few minutes, so
   // the page can finish navigating after the submit).
@@ -453,6 +474,8 @@ class Window {
           reader: tab.readerable ? () => { this.tabs.activate(tab.id); this.toggleReader(); } : null,
           darkSite: this.darkSiteChoice(tab),
           extensionItems: this.profile.extensions ? this.profile.extensions.contextMenuItems(tab.view.webContents, params) : [],
+          savePage: /^https?:/i.test(tab.url) ? () => this.savePage(tab) : null,
+          viewSource: /^https?:/i.test(tab.url) ? () => this.viewSource(tab) : null,
           password: params.formControlType === 'input-password' && passwords.trustworthy(tab.view.webContents.getURL()) ? {
             generate: () => this.passwordGenerate(tab, passwords.generate()),
             saved: () => { this.tabs.activate(tab.id); this.send('cmd', { name: 'pw-open' }); },
@@ -825,6 +848,10 @@ class Window {
       'translate-restore': () => { const t = tabs.active; if (t) this.translator.stop(t, { restore: true }); },
       'ext-action': (a) => { const x = this.profile.extensions; if (x && a && typeof a.id === 'string') x.activate(this, a); },
       'ext-store': () => this.tabs.create(EXT_STORE),
+      'tab-search': () => this.send('cmd', { name: 'tab-search' }),
+      'save-page': () => this.savePage(tabs.active),
+      'view-source': () => this.viewSource(tabs.active),
+      'copy-text': (v) => { if (typeof v === 'string' && v.length <= 1000) clipboard.writeText(v); },
       'pw-save': (username) => this.passwordAnswer(tabs.active, typeof username === 'string' ? { username } : 'save'),
       'pw-never': () => this.passwordAnswer(tabs.active, 'never'),
       'pw-dismiss': () => this.passwordAnswer(tabs.active, 'dismiss'),

@@ -580,8 +580,18 @@
     // Suggestions may lag one keystroke behind; typed text wins for url/search rows.
     if (item && (item.kind === 'url' || item.kind === 'search') && item.title !== text) item = null;
     closeSuggest();
+    if (item && item.kind === 'keyword') {
+      // "@yt" picked: keep typing after it
+      els.address.value = `${item.title} `;
+      els.address.focus();
+      querySuggest(els.address.value);
+      return;
+    }
     if (item && item.kind === 'tab') gz.cmd('activate-tab', item.tabId);
-    else {
+    else if (item && item.kind === 'calc') {
+      gz.cmd('copy-text', item.value);
+      showToast(T('ui.calcCopied', { v: item.value }));
+    } else {
       const input = item ? item.url : text;
       if (!input) return;
       gz.cmd(newTab ? 'new-tab' : 'navigate', newTab ? { url: input } : { input });
@@ -603,6 +613,8 @@
   function sgIcon(it) {
     if (it.kind === 'search') return `<span class="sg-ico">${icon('search')}</span>`;
     if (it.kind === 'tab') return `<span class="sg-ico">${icon('tab')}</span>`;
+    if (it.kind === 'calc') return `<span class="sg-ico">${icon('calc')}</span>`;
+    if (it.kind === 'keyword') return `<span class="sg-ico">${icon('search')}</span>`;
     if (it.favicon) return `<span class="sg-ico"><img src="${esc(it.favicon)}" alt=""></span>`;
     return `<span class="sg-ico">${icon(it.kind === 'history' ? 'clock' : it.kind === 'bookmark' ? 'star' : 'globe')}</span>`;
   }
@@ -615,7 +627,7 @@
       const title = it.kind === 'history' ? (it.title || display(it.url)) : it.title || display(it.url);
       const url = it.kind === 'history' || it.kind === 'tab' || it.kind === 'bookmark' ? `<span class="sg-url">${esc(display(it.url))}</span>` : '';
       const star = it.kind === 'bookmark' && it.favicon ? `<span class="sg-star">${icon('starFill')}</span>` : '';
-      const tag = it.kind === 'search' ? esc(T('ui.searchWith', { engine: it.engine })) : it.kind === 'tab' ? esc(T('ui.switchToTab')) : it.kind === 'url' ? esc(T('ui.go')) : '';
+      const tag = it.kind === 'search' || it.kind === 'keyword' ? esc(T('ui.searchWith', { engine: it.engine })) : it.kind === 'tab' ? esc(T('ui.switchToTab')) : it.kind === 'url' ? esc(T('ui.go')) : it.kind === 'calc' ? esc(T('ui.calcCopy')) : '';
       return `<div class="sg${i === sugSel ? ' sel' : ''}" data-i="${i}" role="option">${sgIcon(it)}<span class="sg-title">${esc(title)}</span>${star}${url}${tag ? `<span class="sg-tag">${tag}</span>` : ''}</div>`;
     }).join('');
     if (Overlay.name !== 'suggest') Overlay.open('suggest', { el: els.suggest, passthrough: true });
@@ -719,9 +731,11 @@
       ${mi('new-window', 'window', T('ui.newWindow'), 'Ctrl+N')}
       ${mi('new-private-window', 'incognito', T('ui.newPrivateWindow'), 'Ctrl+Shift+N')}
       ${mi('reopen-tab', 'reload', T('ui.reopenTab'), 'Ctrl+Shift+T', !S.canReopen)}
+      ${mi('tab-search', 'find', T('ui.tabSearch'), 'Ctrl+Shift+A')}
       <div class="msep"></div>
       ${mi('history', 'clock', T('ui.history'), 'Ctrl+H')}
       ${mi('bookmarks', 'star', T('ui.bookmarks'), 'Ctrl+Shift+O')}
+      ${mi('passwords', 'key', T('pw.title'))}
       ${mi('downloads', 'download', T('ui.downloads'), 'Ctrl+J')}
       ${mi('find', 'find', T('ui.find'), 'Ctrl+F')}
       ${mi('reader', 'book', t && t.reader ? T('ui.readerExit') : T('ui.reader'), 'F9', !(t && (t.readerable || t.reader)))}
@@ -734,6 +748,7 @@
         <button class="icon-btn" data-act="fullscreen" title="${tip('ui.fullscreenTip')}">${icon('expand')}</button>
       </div>
       ${mi('print', 'print', T('ui.print'), 'Ctrl+P')}
+      ${mi('save-page', 'download', T('ui.savePage'), '', !(t && /^https?:/i.test(t.url)))}
       ${mi('screenshot', 'crop', T('ui.screenshot'), 'Ctrl+Shift+S', !t)}
       ${mi('translate', 'translate', T('ui.translate'), '', !(t && /^https?:/i.test(t.url)))}
       <div class="msep"></div>
@@ -746,6 +761,7 @@
       ${mi('settings', 'sliders', T('ui.settings'), 'Ctrl+,')}
       <div class="msep"></div>
       ${mi('task-manager', 'activity', T('ui.taskManager'), 'Shift+Esc')}
+      ${mi('view-source', 'code', T('ui.viewSource'), '', !(t && /^https?:/i.test(t.url)))}
       ${mi('devtools', 'code', T('ui.devtools'), 'F12')}
       ${mi('quit', 'power', T('ui.quit'))}`;
   }
@@ -986,6 +1002,10 @@
     { id: 'ext-store', key: 'cmd.extStore', icon: 'puzzle', when: () => !!S.extensions },
     { id: 'extensions', key: 'cmd.extensions', icon: 'puzzle', when: () => !!S.extensions },
     { id: 'screenshot', key: 'cmd.screenshot', icon: 'crop', kbd: 'Ctrl+Shift+S' },
+    { id: 'tab-search', key: 'ui.tabSearch', icon: 'find', kbd: 'Ctrl+Shift+A' },
+    { id: 'passwords', key: 'pw.manage', icon: 'key' },
+    { id: 'save-page', key: 'ui.savePage', icon: 'download', when: () => { const t = active(); return !!(t && /^https?:/i.test(t.url)); } },
+    { id: 'view-source', key: 'ui.viewSource', icon: 'code', when: () => { const t = active(); return !!(t && /^https?:/i.test(t.url)); } },
     { id: 'translate', key: 'cmd.translate', icon: 'translate', when: () => { const t = active(); return !!(t && /^https?:/i.test(t.url)); } },
     { id: 'fullscreen', key: 'cmd.fullscreen', icon: 'expand', kbd: 'F11' },
     { id: 'task-manager', key: 'cmd.taskManager', icon: 'activity', kbd: 'Shift+Esc' },
@@ -993,8 +1013,11 @@
   ];
   const pal = { items: [], sel: 0, seq: 0, tabs: [] };
 
-  async function openPalette() {
-    if (Overlay.name === 'palette') { Overlay.close(); return; }
+  // mode 'tabs': tab search (Ctrl+Shift+A), only the open tabs; works without the palette setting.
+  async function openPalette(mode = 'all') {
+    if (Overlay.name === 'palette' && pal.mode === mode) { Overlay.close(); return; }
+    pal.mode = mode;
+    els.palInput.placeholder = T(mode === 'tabs' ? 'pal.tabSearchPh' : 'pal.placeholder');
     els.palInput.value = '';
     pal.sel = 0;
     pal.tabs = [];
@@ -1014,6 +1037,12 @@
     const q = els.palInput.value.trim();
     const seq = ++pal.seq;
     const items = [];
+    if (pal.mode === 'tabs') {
+      pal.tabs.filter((t) => !q || matches(q, `${t.title} ${t.url}`)).slice(0, 60)
+        .forEach((t) => items.push({ group: T('pal.tabs'), kind: 'tab', id: t.id, label: t.title || display(t.url) || T('ui.newTab'), sub: display(t.url), favicon: t.favicon, icon: 'tab', active: t.active }));
+      drawPalette(items);
+      return;
+    }
     if (q) items.push({ group: '', kind: 'go', label: T(looksUrl(q) ? 'pal.go' : 'pal.search', { q }), icon: looksUrl(q) ? 'globe' : 'search', input: q });
     pal.tabs.filter((t) => !q || matches(q, `${t.title} ${t.url}`)).slice(0, q ? 6 : 8)
       .forEach((t) => items.push({ group: T('pal.tabs'), kind: 'tab', id: t.id, label: t.title || display(t.url) || T('ui.newTab'), sub: display(t.url), favicon: t.favicon, icon: 'tab', active: t.active }));
@@ -1061,7 +1090,7 @@
     else if (it.kind === 'history') gz.cmd('navigate', { input: it.url });
     else if (it.kind === 'tab') gz.cmd('activate-tab', it.id);
     else if (it.id === 'downloads') openDownloads();
-    else { gz.cmd(it.id, it.arg); if (!/^(find|new-tab|new-window|new-private-window|close-window|bookmark-page|tab-group|split-toggle)$/.test(it.id)) gz.cmd('focus-page'); }
+    else { gz.cmd(it.id, it.arg); if (!/^(find|new-tab|new-window|new-private-window|close-window|bookmark-page|tab-group|split-toggle|tab-search|save-page)$/.test(it.id)) gz.cmd('focus-page'); }
   }
 
   els.palInput.addEventListener('input', () => { pal.sel = 0; renderPalette(); });
@@ -1590,6 +1619,7 @@
     else if (name === 'group-edit') openGroupEdit(c);
     else if (name === 'screenshot') startShot();
     else if (name === 'pw-offer' || name === 'pw-open') openPasswords(true);
+    else if (name === 'tab-search') openPalette('tabs');
   });
 
   function render(s) {

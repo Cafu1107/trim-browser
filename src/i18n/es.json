@@ -836,5 +836,15 @@
   "setup.pwProtonDesc": "Cifrado de extremo a extremo y sincronizado entre dispositivos. Requiere cuenta de Proton.",
   "setup.pwBitwardenDesc": "Código abierto, cifrado de extremo a extremo y sincronizado. Requiere cuenta de Bitwarden.",
   "setup.pwNoteTrim": "Al iniciar sesión, Trim ofrece guardar la contraseña.",
-  "setup.pwNoteExt": "Al terminar se abre la página de la extensión; pulsa \"Añadir a Chrome\" para instalarla. Las ofertas de guardado de Trim se desactivan."
+  "setup.pwNoteExt": "Al terminar se abre la página de la extensión; pulsa \"Añadir a Chrome\" para instalarla. Las ofertas de guardado de Trim se desactivan.",
+  "ui.tabSearch": "Buscar pestañas",
+  "pal.tabSearchPh": "Buscar en pestañas abiertas",
+  "ui.savePage": "Guardar página como…",
+  "ui.savePageComplete": "Página web completa",
+  "ui.savePageSingle": "Página web, un solo archivo",
+  "ui.viewSource": "Ver código fuente",
+  "ui.calcCopy": "Copiar",
+  "ui.calcCopied": "{v} copiado.",
+  "ctx.savePage": "Guardar página como…",
+  "ctx.viewSource": "Ver código fuente"
 }

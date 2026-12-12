@@ -37,6 +37,7 @@ function matchShortcut(input) {
       case 'KeyI': return shift ? ['devtools'] : null;
       case 'KeyS': return shift ? ['screenshot'] : null;
       case 'KeyB': return shift ? ['toggle-bookmarks-bar'] : null;
+      case 'KeyA': return shift ? ['tab-search'] : null;
       default: {
         const m = /^Digit([1-9])$/.exec(code);
         if (m && !shift) return ['select-tab', Number(m[1])];

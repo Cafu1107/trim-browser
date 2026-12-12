@@ -836,5 +836,15 @@
   "setup.pwProtonDesc": "End-to-end encrypted, syncs across devices. Needs a Proton account.",
   "setup.pwBitwardenDesc": "Open source, end-to-end encrypted, syncs across devices. Needs a Bitwarden account.",
   "setup.pwNoteTrim": "After you sign in to a site, Trim offers to save the password.",
-  "setup.pwNoteExt": "When setup ends, the extension's store page opens; press \"Add to Chrome\" to install it. Trim's own save offers are turned off."
+  "setup.pwNoteExt": "When setup ends, the extension's store page opens; press \"Add to Chrome\" to install it. Trim's own save offers are turned off.",
+  "ui.tabSearch": "Search tabs",
+  "pal.tabSearchPh": "Search open tabs",
+  "ui.savePage": "Save page as…",
+  "ui.savePageComplete": "Webpage, complete",
+  "ui.savePageSingle": "Webpage, single file",
+  "ui.viewSource": "View page source",
+  "ui.calcCopy": "Copy",
+  "ui.calcCopied": "Copied {v}.",
+  "ctx.savePage": "Save page as…",
+  "ctx.viewSource": "View page source"
 }

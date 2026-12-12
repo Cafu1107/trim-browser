@@ -836,5 +836,15 @@
   "setup.pwProtonDesc": "Ende-zu-Ende-verschlüsselt, synchronisiert zwischen Geräten. Proton-Konto nötig.",
   "setup.pwBitwardenDesc": "Open Source, Ende-zu-Ende-verschlüsselt, synchronisiert zwischen Geräten. Bitwarden-Konto nötig.",
   "setup.pwNoteTrim": "Nach dem Anmelden bietet Trim an, das Passwort zu speichern.",
-  "setup.pwNoteExt": "Nach der Einrichtung öffnet sich die Store-Seite der Erweiterung; mit „Zu Chrome hinzufügen“ wird sie installiert. Trims eigene Speicherangebote werden ausgeschaltet."
+  "setup.pwNoteExt": "Nach der Einrichtung öffnet sich die Store-Seite der Erweiterung; mit „Zu Chrome hinzufügen“ wird sie installiert. Trims eigene Speicherangebote werden ausgeschaltet.",
+  "ui.tabSearch": "Tabs durchsuchen",
+  "pal.tabSearchPh": "Offene Tabs durchsuchen",
+  "ui.savePage": "Seite speichern unter…",
+  "ui.savePageComplete": "Webseite, vollständig",
+  "ui.savePageSingle": "Webseite, eine Datei",
+  "ui.viewSource": "Seitenquelltext anzeigen",
+  "ui.calcCopy": "Kopieren",
+  "ui.calcCopied": "{v} kopiert.",
+  "ctx.savePage": "Seite speichern unter…",
+  "ctx.viewSource": "Seitenquelltext anzeigen"
 }

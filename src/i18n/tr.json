@@ -836,5 +836,15 @@
   "setup.pwProtonDesc": "Uçtan uca şifreli, cihazlar arası eşitlenir. Proton hesabı gerekir.",
   "setup.pwBitwardenDesc": "Açık kaynak, uçtan uca şifreli, cihazlar arası eşitlenir. Bitwarden hesabı gerekir.",
   "setup.pwNoteTrim": "Bir sitede giriş yapınca Trim şifreyi kaydetmeyi önerir.",
-  "setup.pwNoteExt": "Kurulum bitince eklentinin mağaza sayfası açılır; \"Chrome'a ekle\"ye basınca kurulur. Trim'in kendi kaydetme önerisi kapanır."
+  "setup.pwNoteExt": "Kurulum bitince eklentinin mağaza sayfası açılır; \"Chrome'a ekle\"ye basınca kurulur. Trim'in kendi kaydetme önerisi kapanır.",
+  "ui.tabSearch": "Sekmelerde ara",
+  "pal.tabSearchPh": "Açık sekmelerde ara",
+  "ui.savePage": "Sayfayı farklı kaydet…",
+  "ui.savePageComplete": "Web sayfası, tamamı",
+  "ui.savePageSingle": "Web sayfası, tek dosya",
+  "ui.viewSource": "Sayfa kaynağını görüntüle",
+  "ui.calcCopy": "Kopyala",
+  "ui.calcCopied": "{v} kopyalandı.",
+  "ctx.savePage": "Sayfayı farklı kaydet…",
+  "ctx.viewSource": "Sayfa kaynağını görüntüle"
 }

@@ -43,7 +43,8 @@ const defaultBrowser = require('./defaultbrowser');
 const siteInfo = require('./siteinfo');
 const { pathToFileURL } = require('url');
 const themes = require('./themes');
-const { ENGINES, engine: searchEngineOf, resolveInput, searchUrl, looksLikeUrl, isInternal, setCustomSearch } = require('./url');
+const { ENGINES, engine: searchEngineOf, resolveInput, searchUrl, looksLikeUrl, isInternal, setCustomSearch, keywordSearch, keywordList, setKeywordLanguage } = require('./url');
+const calc = require('./calc');
 
 const PAGES = path.join(__dirname, '..', 'pages');
 
@@ -323,6 +324,7 @@ function applySideEffects(key) {
   }
   if (key === 'language') {
     i18n.setLanguage(S().language);
+    setKeywordLanguage(i18n.language);
     for (const p of [normalProfile, privateProfile]) if (p) setSpellcheck(p.session);
     for (const w of windows) w.reloadUI();
   }
@@ -541,9 +543,18 @@ function suggest(text, w) {
   if (!q) return [];
   const engineId = S().searchEngine;
   const items = [];
-  const search = { kind: 'search', url: searchUrl(q, engineId), title: q, engine: searchEngineOf(engineId).name };
-  if (looksLikeUrl(q)) items.push({ kind: 'url', url: resolveInput(q, engineId), title: q }, search);
+  // "@" alone (or a partial "@y"): the site search shortcuts
+  if (/^@[a-z]*$/i.test(q)) {
+    const p = q.slice(1).toLowerCase();
+    return keywordList().filter((k) => k.key.startsWith(p)).slice(0, 8).map((k) => ({ kind: 'keyword', title: `@${k.key}`, engine: k.name }));
+  }
+  const kw = keywordSearch(q);
+  const search = kw ? { kind: 'search', url: kw.url, title: q, engine: kw.name } : { kind: 'search', url: searchUrl(q, engineId), title: q, engine: searchEngineOf(engineId).name };
+  if (!kw && looksLikeUrl(q)) items.push({ kind: 'url', url: resolveInput(q, engineId), title: q }, search);
   else items.push(search);
+  // arithmetic: the answer as the second row (Enter on it copies it)
+  const v = calc.calculate(q);
+  if (v != null) items.push({ kind: 'calc', title: `= ${calc.format(v, i18n.language)}`, value: String(Number(v.toPrecision(12))) });
 
   const ql = q.toLowerCase();
   let tabHits = 0;
@@ -939,6 +950,7 @@ async function start() {
   setCustomSearch(S().customSearch);
   applySecureDns();
   i18n.setLanguage(S().language);
+  setKeywordLanguage(i18n.language);
   applyNativeTheme();
   nativeTheme.on('updated', () => { if (stores && S().theme === 'system') broadcastTheme(); });
   app.on('web-contents-created', hardenWebContents);

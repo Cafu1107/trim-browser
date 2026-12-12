@@ -14,6 +14,36 @@ const ENGINES = {
 
 const NEWTAB = 'trim://newtab/';
 
+// Site search shortcuts, as in Firefox: "@yt cats" searches YouTube. The search engines are
+// shortcuts too (@g, @ddg…). {lang} is the UI language (Wikipedia).
+const KEYWORDS = {
+  yt: { name: 'YouTube', url: 'https://www.youtube.com/results?search_query=%s' },
+  w: { name: 'Wikipedia', url: 'https://{lang}.wikipedia.org/w/index.php?search=%s' },
+  maps: { name: 'Google Maps', url: 'https://www.google.com/maps/search/%s' },
+  img: { name: 'Google Images', url: 'https://www.google.com/search?tbm=isch&q=%s' },
+  gh: { name: 'GitHub', url: 'https://github.com/search?q=%s' },
+  r: { name: 'Reddit', url: 'https://www.reddit.com/search/?q=%s' },
+  so: { name: 'Stack Overflow', url: 'https://stackoverflow.com/search?q=%s' },
+  tr: { name: 'Google Translate', url: 'https://translate.google.com/?sl=auto&op=translate&text=%s' },
+  g: { name: 'Google', engine: 'google' },
+  ddg: { name: 'DuckDuckGo', engine: 'duckduckgo' },
+  b: { name: 'Bing', engine: 'bing' },
+  brave: { name: 'Brave Search', engine: 'brave' },
+};
+let keywordLang = 'en';
+function setKeywordLanguage(lang) { if (/^[a-z]{2}$/.test(lang || '')) keywordLang = lang; }
+
+// "@yt cats" -> { key, name, url }; null for anything else.
+function keywordSearch(input) {
+  const m = /^@([a-z]+)\s+(\S.*)$/i.exec(String(input || '').trim());
+  const k = m && KEYWORDS[m[1].toLowerCase()];
+  if (!k) return null;
+  const q = encodeURIComponent(m[2].trim());
+  const url = k.engine ? ENGINES[k.engine].url.replace('%s', q) : k.url.replace('{lang}', keywordLang).replace('%s', q);
+  return { key: m[1].toLowerCase(), name: k.name, url, text: m[2].trim() };
+}
+const keywordList = () => Object.entries(KEYWORDS).map(([key, k]) => ({ key, name: k.name }));
+
 // The user's own engine (searchEngine 'custom'): an https address with %s where the words go.
 let custom = null;
 function validCustomSearch(v) {
@@ -52,6 +82,8 @@ function looksLikeUrl(s) {
 function resolveInput(input, engineId) {
   const s = String(input || '').trim();
   if (!s) return null;
+  const kw = keywordSearch(s);
+  if (kw) return kw.url;
   if (!looksLikeUrl(s)) return searchUrl(s, engineId);
   if (/^[a-z][a-z0-9+.-]*:/i.test(s) && !/^localhost:/i.test(s)) return s;
   if (/^(localhost|(\d{1,3}\.){3}\d{1,3}|\[)/i.test(s)) return `http://${s}`;
@@ -69,4 +101,4 @@ function validHomePage(v) {
   try { return /^https?:$/.test(new URL(v).protocol); } catch { return false; }
 }
 
-module.exports = { ENGINES, NEWTAB, engine, searchUrl, looksLikeUrl, resolveInput, isInternal, validCustomSearch, setCustomSearch, validHomePage };
+module.exports = { ENGINES, NEWTAB, engine, searchUrl, looksLikeUrl, resolveInput, isInternal, validCustomSearch, setCustomSearch, validHomePage, keywordSearch, keywordList, setKeywordLanguage };
