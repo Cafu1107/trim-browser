@@ -72,6 +72,7 @@
   "si.openTip": "Klicken für Website-Infos und Berechtigungen",
   "si.secureDesc": "Was du an diese Website sendest (Passwörter, Kartennummern), wird verschlüsselt übertragen.",
   "si.insecureDesc": "Andere im Netzwerk können sehen, was du an diese Website sendest. Gib keine Passwörter oder Kartendaten ein.",
+  "si.cert": "Zertifikat von {issuer}, gültig bis {date}.",
   "si.perms": "Berechtigungen",
   "si.reloadHint": "Änderungen gelten, sobald die Seite neu geladen wird.",
   "si.cookies": "{n} Cookies gespeichert",

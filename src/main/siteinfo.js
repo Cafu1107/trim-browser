@@ -28,6 +28,7 @@ async function info(w) {
     site: p.site,
     host: p.u.host,
     secure: p.u.protocol === 'https:',
+    cert: p.u.protocol === 'https:' && w.profile.certs ? w.profile.certs.get(p.u.hostname) : null,
     perms: names.map((name) => ({ name, value: sites.permission(p.site, name) || 'ask' })),
     cookies: (await cookiesOf(w, p.site)).length,
   };

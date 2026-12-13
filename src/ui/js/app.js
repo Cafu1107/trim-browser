@@ -896,6 +896,7 @@
     return `
       <div class="si-head ${d.secure ? 'secure' : 'insecure'}">${icon(d.secure ? 'lock' : 'warn')}<div><b>${esc(d.host)}</b><span>${T.html(d.secure ? 'ui.secure' : 'ui.insecure')}</span></div></div>
       <p class="si-note">${T.html(d.secure ? 'si.secureDesc' : 'si.insecureDesc')}</p>
+      ${d.cert && d.cert.issuer ? `<p class="si-cert" title="${esc([d.cert.subject, d.cert.issuerName].filter(Boolean).join(' · '))}">${icon('shield')}<span>${T.html('si.cert', { issuer: esc(d.cert.issuer), date: esc(new Date(d.cert.until).toLocaleDateString(document.documentElement.lang || undefined, { day: 'numeric', month: 'long', year: 'numeric' })) })}</span></p>` : ''}
       <div class="si-sec"><div class="si-label">${T.html('si.perms')}</div>${rows}
         <div class="si-reload" hidden><span>${T.html('si.reloadHint')}</span><button class="bp-btn" data-act="si-reload">${T.html('menu.reload')}</button></div></div>
       <div class="si-sec si-data">${icon('cookie')}<span class="si-cookies" aria-live="polite">${d.cookies ? T.html('si.cookies', { n: fmt(d.cookies) }) : T.html('si.cookiesNone')}</span>

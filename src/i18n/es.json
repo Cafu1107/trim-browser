@@ -72,6 +72,7 @@
   "si.openTip": "Haz clic para ver la información y los permisos del sitio",
   "si.secureDesc": "Lo que envías a este sitio (contraseñas, números de tarjeta) viaja cifrado.",
   "si.insecureDesc": "Otros en la red pueden ver lo que envías a este sitio. No escribas contraseñas ni datos de tarjeta.",
+  "si.cert": "Certificado emitido por {issuer}, válido hasta el {date}.",
   "si.perms": "Permisos",
   "si.reloadHint": "Los cambios se aplican al recargar la página.",
   "si.cookies": "{n} cookies guardadas",

@@ -72,6 +72,7 @@
   "si.openTip": "Site bilgileri ve izinler için tıkla",
   "si.secureDesc": "Bu siteye gönderdiğin bilgiler (şifreler, kart numaraları) şifrelenerek gider.",
   "si.insecureDesc": "Bu siteye gönderdiğin bilgileri aradaki başkaları görebilir. Şifre ya da kart bilgisi girme.",
+  "si.cert": "Sertifikayı {issuer} verdi; {date} tarihine kadar geçerli.",
   "si.perms": "İzinler",
   "si.reloadHint": "Değişiklik, sayfa yeniden yüklenince geçerli olur.",
   "si.cookies": "{n} çerez kayıtlı",

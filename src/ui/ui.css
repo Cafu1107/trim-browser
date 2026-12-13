@@ -577,6 +577,8 @@ body.split-dragging, body.split-dragging * { cursor: col-resize !important; }
 .si-head b { font-weight: 600; overflow-wrap: anywhere; }
 .si-head span { color: var(--text-2); font-size: 12px; }
 .si-note { margin: 8px 0 0; color: var(--text-3); font-size: 12px; line-height: 1.45; }
+.si-cert { margin: 6px 0 0; display: flex; gap: 6px; align-items: flex-start; color: var(--text-2); font-size: 12px; line-height: 1.45; }
+.si-cert .i { width: 14px; height: 14px; margin-top: 1px; color: var(--mint); }
 .si-sec { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); }
 .si-label { color: var(--text-3); font-size: 12px; margin-bottom: 2px; }
 .si-row { display: flex; align-items: center; gap: 10px; height: 36px; color: var(--text-2); }

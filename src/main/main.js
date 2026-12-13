@@ -43,6 +43,7 @@ const reader = require('./reader');
 const updater = require('./updater');
 const defaultBrowser = require('./defaultbrowser');
 const siteInfo = require('./siteinfo');
+const certs = require('./certs');
 const { pathToFileURL } = require('url');
 const themes = require('./themes');
 const { ENGINES, engine: searchEngineOf, resolveInput, searchUrl, looksLikeUrl, isInternal, setCustomSearch, keywordSearch, keywordList, setKeywordLanguage } = require('./url');
@@ -92,6 +93,7 @@ function createProfile(isPrivate) {
   setSpellcheck(ses);
 
   const profile = { private: isPrivate, partition, session: ses };
+  profile.certs = certs.install(ses);
   profile.sites = isPrivate ? new Sites(null, normalProfile.sites) : new Sites(stores.sites);
   profile.sites.onChange(() => {
     for (const w of windowsOf(profile)) {

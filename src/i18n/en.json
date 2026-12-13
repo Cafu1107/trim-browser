@@ -72,6 +72,7 @@
   "si.openTip": "Click for site info and permissions",
   "si.secureDesc": "What you send to this site (passwords, card numbers) travels encrypted.",
   "si.insecureDesc": "Others on the network can see what you send to this site. Don't enter passwords or card details.",
+  "si.cert": "Certificate issued by {issuer}, valid until {date}.",
   "si.perms": "Permissions",
   "si.reloadHint": "Changes apply when the page reloads.",
   "si.cookies": "{n} cookies stored",
