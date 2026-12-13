@@ -140,6 +140,7 @@
   "ui.findNext": "Sonraki (Enter)",
   "ui.findClose": "Kapat (Esc)",
   "ui.findNone": "Sonuç yok",
+  "ui.findCase": "Büyük/küçük harf duyarlı",
   "ui.closeTab": "Sekmeyi kapat",
   "ui.closeTabTip": "Kapat (Ctrl+W)",
   "ui.sleepingTip": "Uyuyor: bellek boşaltıldı, tıklayınca yeniden yüklenir",

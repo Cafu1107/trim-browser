@@ -738,6 +738,7 @@
 
   // ------------------------------------------------------------ find bar (opened from the keyboard: no animation)
   let findOpen = false;
+  let findCase = false; // match case (the "Aa" button), until Trim restarts
   function openFind() {
     if (!findOpen) {
       findOpen = true;
@@ -746,7 +747,7 @@
     }
     els.findInput.focus();
     els.findInput.select();
-    if (els.findInput.value) gz.cmd('find-query', { text: els.findInput.value, newSession: true });
+    if (els.findInput.value) gz.cmd('find-query', { text: els.findInput.value, newSession: true, matchCase: findCase });
   }
   function closeFind(focusPage = true) {
     if (!findOpen) return;
@@ -761,7 +762,7 @@
   function findStep(forward) {
     if (!findOpen) { openFind(); return; }
     const v = els.findInput.value;
-    if (v) gz.cmd('find-query', { text: v, forward, newSession: false });
+    if (v) gz.cmd('find-query', { text: v, forward, newSession: false, matchCase: findCase });
   }
   els.findInput.addEventListener('input', () => {
     const v = els.findInput.value;
@@ -771,7 +772,7 @@
       els.findInput.classList.remove('nomatch');
       return;
     }
-    gz.cmd('find-query', { text: v, newSession: true });
+    gz.cmd('find-query', { text: v, newSession: true, matchCase: findCase });
   });
   els.findInput.addEventListener('keydown', (e) => {
     if (e.key === 'Enter') { e.preventDefault(); findStep(!e.shiftKey); }
@@ -780,6 +781,12 @@
   $('#find-next').addEventListener('click', () => findStep(true));
   $('#find-prev').addEventListener('click', () => findStep(false));
   $('#find-close').addEventListener('click', () => closeFind());
+  $('#find-case').addEventListener('click', (e) => {
+    findCase = !findCase;
+    e.currentTarget.setAttribute('aria-pressed', String(findCase));
+    els.findInput.focus();
+    if (els.findInput.value) gz.cmd('find-query', { text: els.findInput.value, newSession: true, matchCase: findCase });
+  });
   gz.on('find', (r) => {
     if (!findOpen) return;
     els.findCount.textContent = r.matches ? `${r.active}/${r.matches}` : T('ui.findNone');

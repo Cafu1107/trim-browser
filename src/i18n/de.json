@@ -140,6 +140,7 @@
   "ui.findNext": "Nächstes (Enter)",
   "ui.findClose": "Schließen (Esc)",
   "ui.findNone": "Keine Treffer",
+  "ui.findCase": "Groß-/Kleinschreibung beachten",
   "ui.closeTab": "Tab schließen",
   "ui.closeTabTip": "Schließen (Strg+W)",
   "ui.sleepingTip": "Schläft: Speicher freigegeben, lädt beim Anklicken neu",

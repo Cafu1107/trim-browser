@@ -467,6 +467,13 @@ body.split-dragging, body.split-dragging * { cursor: col-resize !important; }
 }
 #find-input:focus { border-color: color-mix(in srgb, var(--accent) 60%, transparent); }
 #find-input.nomatch { border-color: color-mix(in srgb, var(--danger) 60%, transparent); }
+.find-case {
+  height: 26px; padding: 0 7px; border-radius: 6px; flex: none;
+  font-size: 12px; font-weight: 600; color: var(--text-3);
+  transition: background-color var(--t-hover) ease, color var(--t-hover) ease;
+}
+.find-case:hover { background: var(--raise-2); color: var(--text-2); }
+.find-case[aria-pressed="true"] { background: color-mix(in srgb, var(--accent) 22%, transparent); color: var(--text); }
 #find-count { min-width: 64px; color: var(--text-2); font-variant-numeric: tabular-nums; padding: 0 6px; }
 
 /* ------------------------------------------------------------------ overlay layer */

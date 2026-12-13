@@ -140,6 +140,7 @@
   "ui.findNext": "Next (Enter)",
   "ui.findClose": "Close (Esc)",
   "ui.findNone": "No results",
+  "ui.findCase": "Match case",
   "ui.closeTab": "Close tab",
   "ui.closeTabTip": "Close (Ctrl+W)",
   "ui.sleepingTip": "Sleeping: memory freed, reloads when you click it",

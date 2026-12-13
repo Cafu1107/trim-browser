@@ -1037,7 +1037,7 @@ class Window {
       'find-query': (a) => {
         const v = tabs.activeView();
         if (!v || !a || !a.text) return;
-        v.webContents.findInPage(String(a.text).slice(0, 500), { forward: a.forward !== false, findNext: !!a.newSession });
+        v.webContents.findInPage(String(a.text).slice(0, 500), { forward: a.forward !== false, findNext: !!a.newSession, matchCase: !!a.matchCase });
       },
       'find-stop': () => { const v = tabs.activeView(); if (v) v.webContents.stopFindInPage('clearSelection'); },
       'zoom-in': () => tabs.zoom(tabs.active, 1),

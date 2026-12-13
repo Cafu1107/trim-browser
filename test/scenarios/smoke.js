@@ -38,6 +38,13 @@ module.exports = async ({ api, wait, waitFor, ui, page, shot, log, run, key }) =
   const count = await ui('document.getElementById("find-count").textContent');
   log('find count:', count);
   assert(/\d+\/\d+/.test(count), 'find shows matches');
+  // match case: "DOMAIN" matches the page's "domain" only while case is ignored
+  await ui('(() => { const i = document.getElementById("find-input"); i.value = "DOMAIN"; i.dispatchEvent(new Event("input")); })()');
+  await waitFor(async () => /\d+\/\d+/.test(await ui('document.getElementById("find-count").textContent')), 'DOMAIN found ignoring case', 4000);
+  await ui('document.getElementById("find-case").click()');
+  await waitFor(() => ui('document.getElementById("find-input").classList.contains("nomatch")'), 'no match with match case', 4000);
+  log('match case count:', await ui('document.getElementById("find-count").textContent'));
+  await ui('document.getElementById("find-case").click()');
   await shot('12-find');
   await ui('document.getElementById("find-close").click()');
 

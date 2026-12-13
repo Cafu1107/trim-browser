@@ -140,6 +140,7 @@
   "ui.findNext": "Siguiente (Intro)",
   "ui.findClose": "Cerrar (Esc)",
   "ui.findNone": "Sin resultados",
+  "ui.findCase": "Coincidir mayúsculas y minúsculas",
   "ui.closeTab": "Cerrar pestaña",
   "ui.closeTabTip": "Cerrar (Ctrl+W)",
   "ui.sleepingTip": "Dormida: memoria liberada, se recarga al hacer clic",
