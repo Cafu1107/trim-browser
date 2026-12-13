@@ -17,12 +17,13 @@ function siteOf(url) {
   } catch { return ''; }
 }
 
+const validZoom = (z) => typeof z === 'number' && Number.isFinite(z) && z >= 0.25 && z <= 5;
 const validSite = (s) => typeof s === 'string' && s.length > 0 && s.length <= 253 && /^[a-z0-9.\-[\]:_]+$/.test(s);
 
 class Sites {
   constructor(store, base = null) {
     this.store = store; // JsonStore, or null for an in-memory (private) profile
-    const src = store ? store.data : base ? { shieldOff: [...base.shieldOff], darkOff: [...base.darkOff] } : {};
+    const src = store ? store.data : base ? { shieldOff: [...base.shieldOff], darkOff: [...base.darkOff], zoom: Object.fromEntries(base.zooms) } : {};
     this.shieldOff = new Set(Array.isArray(src.shieldOff) ? src.shieldOff.filter(validSite) : []);
     this.darkOff = new Set(Array.isArray(src.darkOff) ? src.darkOff.filter(validSite) : []);
     this.perms = new Map(); // site -> { camera: 'allow', ... }
@@ -34,6 +35,10 @@ class Sites {
         if (Object.keys(clean).length) this.perms.set(site, clean);
       }
     }
+    this.zooms = new Map(); // site -> zoom factor other than 100%
+    if (src.zoom && typeof src.zoom === 'object') {
+      for (const [site, z] of Object.entries(src.zoom)) if (validSite(site) && validZoom(z) && z !== 1) this.zooms.set(site, z);
+    }
     this.listeners = new Set();
   }
 
@@ -44,6 +49,7 @@ class Sites {
       this.store.data.shieldOff = [...this.shieldOff];
       this.store.data.darkOff = [...this.darkOff];
       this.store.data.perms = Object.fromEntries(this.perms);
+      this.store.data.zoom = Object.fromEntries(this.zooms);
       this.store.save();
     }
     for (const fn of this.listeners) fn();
@@ -73,6 +79,18 @@ class Sites {
     return true;
   }
 
+  // ---------------------------------------------------------------- zoom (remembered per site)
+
+  zoomFor(site) { return (site && this.zooms.get(site)) || 1; }
+
+  setZoom(site, z) {
+    if (!validSite(site) || !validZoom(z) || this.zoomFor(site) === z) return false;
+    if (z === 1) this.zooms.delete(site);
+    else this.zooms.set(site, z);
+    this._changed();
+    return true;
+  }
+
   // ---------------------------------------------------------------- permissions
 
   // -> 'allow' | 'block' | undefined (ask)
@@ -96,15 +114,15 @@ class Sites {
 
   // Forget everything about a site (permissions, the ad-block and dark choices).
   reset(site) {
-    const had = this.perms.delete(site) | this.shieldOff.delete(site) | this.darkOff.delete(site);
+    const had = this.perms.delete(site) | this.shieldOff.delete(site) | this.darkOff.delete(site) | this.zooms.delete(site);
     if (had) this._changed();
     return !!had;
   }
 
   // For the settings page: every site with a choice, alphabetical.
   list() {
-    const sites = new Set([...this.perms.keys(), ...this.shieldOff, ...this.darkOff]);
-    return [...sites].sort().map((site) => ({ site, perms: { ...(this.perms.get(site) || {}) }, shield: this.shieldOn(site), dark: this.darkOn(site) }));
+    const sites = new Set([...this.perms.keys(), ...this.shieldOff, ...this.darkOff, ...this.zooms.keys()]);
+    return [...sites].sort().map((site) => ({ site, perms: { ...(this.perms.get(site) || {}) }, shield: this.shieldOn(site), dark: this.darkOn(site), zoom: this.zoomFor(site) }));
   }
 }
 

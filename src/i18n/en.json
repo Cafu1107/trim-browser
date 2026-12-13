@@ -909,5 +909,6 @@
   "err.dangerDoc": "Dangerous site",
   "err.dangerBack": "Go back to safety",
   "err.dangerContinue": "I understand the risk, open it",
-  "err.dangerSource": "Source: uBlock Origin “Badware risks” list"
+  "err.dangerSource": "Source: uBlock Origin “Badware risks” list",
+  "set.siteZoom": "Zoom"
 }

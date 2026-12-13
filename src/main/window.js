@@ -580,6 +580,8 @@ class Window {
       decorateView: (v) => v.setBorderRadius(this._radius()),
       httpsFailed: (id, url, code) => this.profile.shield.failedUpgrade(id, url, code),
       dangerFailed: (id, url) => this.profile.shield.failedDanger(id, url),
+      zoomed: (tab, z) => this.profile.sites.setZoom(siteOf(tab.displayUrl || tab.url), z),
+      zoomFor: (url) => this.profile.sites.zoomFor(siteOf(url)),
       visited: (url, title, fav) => { if (!this.private) this.core.history.visit(url, title, fav); },
       titled: (url, title) => { if (!this.private) this.core.history.update(url, { title }); },
       favicon: (url, fav) => { if (!this.private) this.core.history.update(url, { favicon: fav }); },

@@ -209,6 +209,11 @@ class TabManager {
       const target = targetOf(url);
       tab.displayUrl = target;
       if (!target && !source && !isInternal(url)) host.visited(url, '', null);
+      // the zoom remembered for this site (Chromium keeps it per site only until Trim quits)
+      if (!target && !isInternal(url) && host.zoomFor) {
+        const z = host.zoomFor(url);
+        if (Math.abs(wc.getZoomFactor() - z) > 0.001) wc.setZoomFactor(z);
+      }
       changed();
     });
 
@@ -684,6 +689,7 @@ class TabManager {
     if (dir > 0) next = ZOOM_STEPS.find((z) => z > cur + 0.001) || ZOOM_STEPS[ZOOM_STEPS.length - 1];
     else if (dir < 0) next = [...ZOOM_STEPS].reverse().find((z) => z < cur - 0.001) || ZOOM_STEPS[0];
     wc.setZoomFactor(next);
+    if (this.host.zoomed) this.host.zoomed(tab, next);
     this.host.changed();
   }
 
