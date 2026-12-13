@@ -128,7 +128,7 @@ Your profile (settings, history, bookmarks, session) is stored in `%APPDATA%\Tri
 ## FAQ
 
 **Why does Windows warn "Windows protected your PC"?**
-The installer is not code-signed yet (a certificate costs money), so SmartScreen does not know it. Click **More info → Run anyway**. The source is all here, and each release is built from the tagged commit.
+The installer is not code-signed yet, so SmartScreen does not know it. Click **More info → Run anyway**. The source is all here, and each release is built from the tagged commit. Free signing through the SignPath Foundation's open source program is being prepared: see the [code signing policy](docs/code-signing.md).
 
 **Does Netflix, Disney+ or Spotify work?**
 Not yet. They need Widevine DRM, which plain Electron does not include.

@@ -1,0 +1,142 @@
+# Builds the Windows installer from source on GitHub's machines, signs it through SignPath when
+# signing is set up, and puts it on a draft release for a version tag.
+#
+# Signing is on once the repository has the variable SIGNPATH_ORGANIZATION_ID and the secret
+# SIGNPATH_API_TOKEN (Settings > Secrets and variables > Actions). Without them the same steps
+# run and the installer is unsigned. See docs/code-signing.md.
+name: Release build
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+  actions: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    env:
+      SIGN: ${{ vars.SIGNPATH_ORGANIZATION_ID != '' }}
+      SIGNPATH_PROJECT: ${{ vars.SIGNPATH_PROJECT_SLUG || 'trim-browser' }}
+      SIGNPATH_POLICY: ${{ vars.SIGNPATH_POLICY_SLUG || 'release-signing' }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - name: Check translations
+        run: node test/i18n.js
+
+      - name: Package the app
+        run: npx electron-builder --win --dir --publish never
+
+      # --- 1. Trim.exe, before it goes into the installer
+      - name: Upload the app for signing
+        id: app-unsigned
+        if: env.SIGN == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: app-unsigned
+          path: dist/win-unpacked/
+          retention-days: 3
+
+      - name: Sign Trim.exe
+        if: env.SIGN == 'true'
+        uses: signpath/github-action-submit-signing-request@v2
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ env.SIGNPATH_PROJECT }}
+          signing-policy-slug: ${{ env.SIGNPATH_POLICY }}
+          artifact-configuration-slug: app
+          github-artifact-id: ${{ steps.app-unsigned.outputs.artifact-id }}
+          wait-for-completion: true
+          output-artifact-directory: dist/app-signed
+
+      # --- 2. The installer, made from the (signed) app
+      - name: Build the installer
+        shell: bash
+        run: |
+          APP=dist/win-unpacked
+          if [ "$SIGN" = "true" ]; then APP=dist/app-signed; fi
+          npx electron-builder --win nsis --prepackaged "$APP" --publish never
+
+      - name: Upload the installer for signing
+        id: setup-unsigned
+        if: env.SIGN == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: setup-unsigned
+          path: dist/Trim-Setup-*.exe
+          retention-days: 3
+
+      - name: Sign the installer
+        if: env.SIGN == 'true'
+        uses: signpath/github-action-submit-signing-request@v2
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ env.SIGNPATH_PROJECT }}
+          signing-policy-slug: ${{ env.SIGNPATH_POLICY }}
+          artifact-configuration-slug: installer
+          github-artifact-id: ${{ steps.setup-unsigned.outputs.artifact-id }}
+          wait-for-completion: true
+          output-artifact-directory: dist/setup-signed
+
+      - name: Use the signed installer
+        if: env.SIGN == 'true'
+        shell: bash
+        run: cp -f dist/setup-signed/Trim-Setup-*.exe dist/
+
+      # Signing changed the file: the updater's checksum and block map must match it.
+      - name: Update latest.yml and the block map
+        run: node scripts/finalize-release.js dist
+
+      - name: Check the signatures
+        if: env.SIGN == 'true'
+        shell: pwsh
+        run: |
+          foreach ($f in @('dist/app-signed/Trim.exe', (Get-ChildItem dist/Trim-Setup-*.exe).FullName)) {
+            $s = Get-AuthenticodeSignature $f
+            Write-Host "$f : $($s.Status) $($s.SignerCertificate.Subject)"
+            if ($s.Status -ne 'Valid') { throw "not signed: $f" }
+          }
+
+      - name: Keep the build
+        uses: actions/upload-artifact@v7
+        with:
+          name: trim-windows
+          path: |
+            dist/Trim-Setup-*.exe
+            dist/Trim-Setup-*.exe.blockmap
+            dist/latest.yml
+          retention-days: 14
+
+      - name: Draft release
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          V=$(node -p "require('./package.json').version")
+          if [ "v$V" != "$TAG" ]; then echo "tag $TAG does not match package.json $V"; exit 1; fi
+          FILES="dist/Trim-Setup-$V.exe dist/Trim-Setup-$V.exe.blockmap dist/latest.yml"
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            gh release upload "$TAG" $FILES --clobber
+          else
+            gh release create "$TAG" $FILES --draft --title "Trim $V" --notes "Built and $( [ "$SIGN" = "true" ] && echo signed || echo packaged ) by GitHub Actions from $GITHUB_SHA."
+          fi
