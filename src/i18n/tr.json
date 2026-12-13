@@ -881,6 +881,7 @@
   "media.mute": "Sekmenin sesini kapat",
   "media.unmute": "Sekmenin sesini aç",
   "media.goTo": "Sekmeye git",
+  "media.speed": "Oynatma hızı (tıkla: değiştir)",
   "set.tabPreview": "Sekme önizlemesi",
   "set.tabPreviewDesc": "İmleç bir sekmenin üstünde durunca sayfayı gösteren kart",
   "set.previewAuto": "Otomatik (tam animasyonda resimli)",

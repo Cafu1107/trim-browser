@@ -881,6 +881,7 @@
   "media.mute": "Silenciar pestaña",
   "media.unmute": "Activar sonido de la pestaña",
   "media.goTo": "Ir a la pestaña",
+  "media.speed": "Velocidad de reproducción (clic para cambiar)",
   "set.tabPreview": "Vista previa de pestañas",
   "set.tabPreviewDesc": "Una tarjeta con la página al dejar el puntero sobre una pestaña",
   "set.previewAuto": "Automática (con imagen con animaciones completas)",

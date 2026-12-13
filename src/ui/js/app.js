@@ -1721,6 +1721,8 @@
   // The note button: every tab whose audio or video played with sound, with play / pause,
   // mute and a way back to the tab. Titles come from the page's Media Session, if it has one.
   let mediaInfo = new Map();
+  const mediaSpeeds = new Map(); // tab id -> playback speed, as last read or set
+  const speedText = (r) => `${Number(r).toLocaleString(T.lang)}×`;
   const mediaTabs = () => (S ? S.tabs.filter((t) => t.media) : []);
   function mediaHtml() {
     const rows = mediaTabs().map((t) => {
@@ -1731,6 +1733,7 @@
       const fav = t.favicon ? `<img src="${esc(t.favicon)}" alt="">` : icon('music');
       return `<li data-id="${t.id}"><button class="md-go" data-act="media-go" title="${esc(T('media.goTo'))}"><span class="md-ico">${fav}</span>
         <span class="md-text"><b>${esc(title)}</b><span>${esc(sub)}</span></span></button>
+        <button class="md-speed${(mediaSpeeds.get(t.id) || 1) !== 1 ? ' on' : ''}" data-act="media-speed" title="${esc(T('media.speed'))}" aria-label="${esc(T('media.speed'))}">${speedText(mediaSpeeds.get(t.id) || 1)}</button>
         <button class="icon-btn" data-act="media-toggle" title="${esc(T(playing ? 'media.pause' : 'media.play'))}" aria-label="${esc(T(playing ? 'media.pause' : 'media.play'))}">${icon(playing ? 'pause' : 'play')}</button>
         <button class="icon-btn" data-act="mute-tab" title="${esc(T(t.muted ? 'media.unmute' : 'media.mute'))}" aria-label="${esc(T(t.muted ? 'media.unmute' : 'media.mute'))}">${icon(t.muted ? 'mute' : 'volume')}</button></li>`;
     }).join('');
@@ -1748,6 +1751,7 @@
     if (Overlay.name === 'media') { Overlay.close(); return; }
     const info = await gz.query('media');
     mediaInfo = new Map((info || []).map((m) => [m.id, m.info]));
+    for (const m of info || []) mediaSpeeds.set(m.id, m.speed || 1);
     if (!mediaTabs().length) return;
     els.mediaPop.innerHTML = mediaHtml();
     anchorBelow(els.mediaPop, els.media, 320);
@@ -2088,6 +2092,7 @@
     else if (name === 'tab-search') openPalette('tabs');
     else if (name === 'workspaces') openWorkspaces();
     else if (name === 'qr') openQr();
+    else if (name === 'media-speed') { mediaSpeeds.set(c.id, c.speed); renderMedia(); }
     else if (name === 'toast') showToast(String(c.text || ''), c.act ? { label: String(c.actLabel || ''), run: () => { gz.cmd(c.act, c.arg); hideToast(); } } : null);
   });
 

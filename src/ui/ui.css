@@ -836,6 +836,13 @@ body.reduced #btn-media.playing::after { animation: none; }
 .md-text b { font-weight: 600; font-size: 13px; }
 .md-text span { color: var(--text-2); font-size: 12px; }
 .md-list .icon-btn { width: 30px; height: 30px; flex: none; }
+.md-speed {
+  flex: none; min-width: 40px; height: 26px; padding: 0 7px; border: 0; border-radius: 7px; background: transparent;
+  color: var(--text-2); font: 600 12px/1 var(--font); font-variant-numeric: tabular-nums; cursor: pointer;
+}
+.md-speed:hover { background: var(--fill-2); color: var(--text); }
+.md-speed.on { color: var(--accent); }
+.md-speed:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 
 /* tab hover card */
 #tab-card { width: 260px; padding: 0; overflow: hidden; }

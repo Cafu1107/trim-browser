@@ -881,6 +881,7 @@
   "media.mute": "Tab stummschalten",
   "media.unmute": "Tab-Ton einschalten",
   "media.goTo": "Zum Tab wechseln",
+  "media.speed": "Wiedergabegeschwindigkeit (klicken zum Ändern)",
   "set.tabPreview": "Tab-Vorschau",
   "set.tabPreviewDesc": "Eine Karte mit der Seite, wenn der Zeiger auf einem Tab ruht",
   "set.previewAuto": "Automatisch (mit Bild bei vollen Animationen)",

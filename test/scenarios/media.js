@@ -88,6 +88,23 @@ module.exports = async ({ api, wait, waitFor, ui, page, shot, log }) => {
     await ui('document.querySelector("#media-pop [data-act=mute-tab]").click()');
     await waitFor(() => w.tabs.get(songId).muted, 'muted again');
 
+    // --- speed: 1 -> 1.25 -> 1.5, the chip says so, new media gets it, the page's own change wins
+    const rate = () => view().executeJavaScript('document.getElementById("a").playbackRate');
+    assert(await ui('document.querySelector("#media-pop [data-act=media-speed]").textContent') === '1×', 'speed chip starts at 1×');
+    await ui('document.querySelector("#media-pop [data-act=media-speed]").click()');
+    await waitFor(async () => (await rate()) === 1.25, 'playing at 1.25');
+    await waitFor(() => ui('document.querySelector("#media-pop [data-act=media-speed]").textContent === "1,25×"'), 'chip shows 1,25×');
+    await ui('document.querySelector("#media-pop [data-act=media-speed]").click()');
+    await waitFor(async () => (await rate()) === 1.5, 'playing at 1.5');
+    assert(await ui('document.querySelector("#media-pop [data-act=media-speed]").classList.contains("on")'), 'chip marked');
+    await view().executeJavaScript('(() => { const b = document.createElement("audio"); b.id = "b"; b.src = "/tone.wav"; b.muted = true; document.body.append(b); return b.play().then(() => 1, () => 0); })()'); // Chromium may stop it to save power; the play event still fires
+    await waitFor(() => view().executeJavaScript('document.getElementById("b").playbackRate === 1.5'), 'media started later gets the speed');
+    await view().executeJavaScript('document.getElementById("a").playbackRate = 0.75; document.getElementById("b").remove(); 1');
+    await wait(100);
+    await ui('document.querySelector("#media-pop [data-act=media-speed]").click()');
+    await waitFor(async () => (await rate()) === 1, 'after the page chose 0.75 the next is 1');
+    await shot('95-media-speed');
+
     // --- go to the tab
     await ui('document.querySelector("#media-pop [data-act=media-go]").click()');
     await waitFor(() => w.tabs.activeId === songId, 'went to the song tab');

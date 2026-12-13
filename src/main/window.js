@@ -793,7 +793,19 @@ class Window {
   // ---- media button: tabs whose media played with sound
   async mediaList() {
     const list = this.tabs.tabs.filter((t) => t.view && t.heard);
-    return Promise.all(list.map(async (t) => ({ id: t.id, info: await reader.mediaInfo(t.view.webContents) })));
+    return Promise.all(list.map(async (t) => ({ id: t.id, info: await reader.mediaInfo(t.view.webContents), speed: await reader.speedOf(t.view.webContents) })));
+  }
+  // The next speed in the list (1, 1.25 … 2, 0.5, 0.75) for this tab's media -> the new speed
+  async mediaSpeed(id) {
+    const t = this.tabs.get(id);
+    if (!t || !t.view || !t.heard) return 1;
+    const wc = t.view.webContents;
+    const now = await reader.speedOf(wc);
+    const S = reader.SPEEDS;
+    const i = S.indexOf(now);
+    const next = S[(i < 0 ? 0 : i + 1) % S.length];
+    await reader.speed(wc, next);
+    return next;
   }
   async mediaToggle(id) {
     const t = this.tabs.get(id);
@@ -1111,6 +1123,7 @@ class Window {
       'reader-exit': () => { const t = tabs.active; if (t && t.url.startsWith('trim://reader')) this.exitReader(t); },
       pip: (id) => this.pip(id),
       'media-toggle': (id) => this.mediaToggle(Number(id)),
+      'media-speed': (id) => this.mediaSpeed(Number(id)).then((r) => { this.send('cmd', { name: 'media-speed', id: Number(id), speed: r }); }),
       'reading-add': (id) => this.readingAddTab((typeof id === 'number' && tabs.get(id)) || tabs.active),
       'reading-list': () => this.openInternal('trim://reading/'),
       qr: () => this.openQr(),

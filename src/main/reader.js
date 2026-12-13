@@ -146,6 +146,37 @@ async function media(wc, action) {
   }
   return n;
 }
+// Playback speed for every video and audio element in the page, in every frame. Media that
+// starts later gets it too; when the page changes the speed itself (its own menu), that wins.
+const SPEEDS = [1, 1.25, 1.5, 1.75, 2, 0.5, 0.75];
+const SPEED = (rate) => `(() => {
+  const k = Symbol.for('trim.speed'), l = Symbol.for('trim.speedOn');
+  window[k] = ${Number(rate)};
+  if (!window[l]) {
+    window[l] = true;
+    document.addEventListener('play', (e) => { const r = window[k]; if (r && e.target.playbackRate !== r) e.target.playbackRate = r; }, true);
+    document.addEventListener('ratechange', (e) => { if (e.target.playbackRate !== window[k]) window[k] = e.target.playbackRate; }, true);
+  }
+  const all = [...document.querySelectorAll('video, audio')];
+  all.forEach((m) => { m.playbackRate = window[k]; });
+  return all.length;
+})()`;
+async function speed(wc, rate) {
+  if (!wc || wc.isDestroyed() || !SPEEDS.includes(rate)) return 0;
+  let n = (await inWorld(wc, SPEED(rate), true)) || 0;
+  for (const frame of wc.mainFrame.framesInSubtree) {
+    if (frame === wc.mainFrame) continue;
+    try { n += (await frame.executeJavaScript(SPEED(rate), true)) || 0; } catch { /* frame gone */ }
+  }
+  return n;
+}
+// The speed the page plays at now (the first playing element's), 1 if none.
+async function speedOf(wc) {
+  if (!wc || wc.isDestroyed()) return 1;
+  const r = await inWorld(wc, `(() => { const m = [...document.querySelectorAll('video, audio')]; const p = m.find((x) => !x.paused) || m[0]; return p ? p.playbackRate : 1; })()`);
+  return Number.isFinite(r) && r > 0 ? r : 1;
+}
+
 // What the page says is playing (Media Session API), if it says anything.
 async function mediaInfo(wc) {
   const m = await inWorld(wc, `(() => { const m = navigator.mediaSession && navigator.mediaSession.metadata;
@@ -153,4 +184,4 @@ async function mediaInfo(wc) {
   return m && typeof m === 'object' ? m : null;
 }
 
-module.exports = { readerable, parse, remember, get, pip, hasVideo, media, mediaInfo };
+module.exports = { readerable, parse, remember, get, pip, hasVideo, media, mediaInfo, speed, speedOf, SPEEDS };
