@@ -390,7 +390,7 @@
     try {
       const r = await api.invoke('sync-enable', { folder: syncFolder, passphrase: pass, bookmarks, passwords });
       if (r && r.ok) { syncSetup(false); renderSync(r.status); } else {
-        msg.textContent = T({ folder: 'set.syncErrFolder', short: 'set.syncErrShort', pass: 'set.syncErrPassSetup', crypto: 'set.syncErrCrypto' }[r && r.error] || 'set.syncErrIo', { n: min });
+        msg.textContent = T({ folder: 'set.syncErrFolder', short: 'set.syncErrShort', weak: 'set.syncErrWeak', pass: 'set.syncErrPassSetup', crypto: 'set.syncErrCrypto' }[r && r.error] || 'set.syncErrIo', { n: min });
       }
     } finally { $('#sync-go').disabled = false; }
   });

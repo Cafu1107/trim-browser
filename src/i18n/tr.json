@@ -997,5 +997,6 @@
   "set.syncErrNone": "Eşitlenecek en az bir şey seç.",
   "ui.reopenWindow": "Kapatılan pencereyi yeniden aç",
   "dl.search": "İndirmelerde ara",
-  "dl.noMatch": "Eşleşen indirme yok"
+  "dl.noMatch": "Eşleşen indirme yok",
+  "set.syncErrWeak": "Bu parola tahmin edilmesi kolay. Birkaç kelime ve rakamdan oluşan daha uzun bir parola seç."
 }

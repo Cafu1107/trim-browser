@@ -49,6 +49,8 @@ module.exports = async ({ api, wait, waitFor, page, shot }) => {
   try {
     // --- A: set up from the settings page
     assert((await A.sync.enable({ folder, passphrase: 'kisa' })).error === 'short', 'short passphrase refused');
+    for (const p of ['1111111111', '1234567890', 'qwertyuiop12', 'abababababab']) assert((await A.sync.enable({ folder, passphrase: p })).error === 'weak', `weak passphrase refused (${p})`);
+    assert(!fs.existsSync(folder) || !fs.readdirSync(folder).length, 'nothing written for refused passphrases');
     w.run('navigate', { input: 'trim://settings/#sync' });
     await waitFor(() => !w.tabs.active.loading && w.tabs.active.url.startsWith('trim://settings'), 'settings');
     await waitFor(() => page('!document.getElementById("sync-off").hidden'), 'sync row');

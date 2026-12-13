@@ -997,5 +997,6 @@
   "set.syncErrNone": "Wähle mindestens eines zum Synchronisieren.",
   "ui.reopenWindow": "Geschlossenes Fenster wieder öffnen",
   "dl.search": "Downloads durchsuchen",
-  "dl.noMatch": "Keine passenden Downloads"
+  "dl.noMatch": "Keine passenden Downloads",
+  "set.syncErrWeak": "Diese Passphrase ist leicht zu erraten. Wähle eine längere aus einigen Wörtern und Zahlen."
 }

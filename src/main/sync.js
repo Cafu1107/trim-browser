@@ -21,7 +21,7 @@ const { ROOTS, okUrl, cleanTitle } = require('./bookmarks');
 
 const EXT = '.trimsync';
 const FORMAT = 1;
-const SCRYPT = { N: 1 << 15, r: 8, p: 1 };
+const SCRYPT = { N: 1 << 16, r: 8, p: 1 }; // ~64 MB and a fifth of a second per key
 const MAXMEM = 128 * 1024 * 1024;
 const MAX_FILE = 32 * 1024 * 1024; // a file bigger than this is not read
 const MAX_PLAIN = 64 * 1024 * 1024;
@@ -30,6 +30,19 @@ const MAX_PASSWORDS = 10000;
 const MAX_FIELD = 1000; // longest username / password accepted (as in passwords.js)
 const TOMB_MS = 180 * 24 * 3600 * 1000; // deletions are remembered this long
 const MIN_PASS = 10;
+// The file may sit in someone's cloud: a guessable passphrase would be the weak point.
+const SEQUENCES = ['0123456789', 'abcdefghijklmnopqrstuvwxyz', 'qwertyuiop', 'asdfghjkl', 'zxcvbnm'];
+function weakPassphrase(p) {
+  const s = p.toLowerCase();
+  if (new Set(s).size < 6) return true;
+  // a run of 6 from a keyboard row or the alphabet / digits (either way) in a short passphrase
+  for (const q of SEQUENCES) {
+    for (const r of [q, [...q].reverse().join('')]) {
+      for (let i = 0; i + 6 <= r.length; i++) if (s.includes(r.slice(i, i + 6))) return s.length < 16;
+    }
+  }
+  return false;
+}
 const POLL_MS = 45_000;
 const WAIT_MS = 2500; // after a local change
 
@@ -204,10 +217,11 @@ class Sync {
   // ---------------------------------------------------------- turning it on and off
 
   // { folder, passphrase, bookmarks, passwords } -> { ok } | { ok: false, error }
-  // error: folder | short | pass (the folder's files were made with another passphrase) | crypto
+  // error: folder | short | weak | pass (the folder's files were made with another passphrase) | crypto
   async enable({ folder, passphrase, bookmarks = true, passwords = true } = {}) {
     if (typeof folder !== 'string' || !path.isAbsolute(folder)) return { ok: false, error: 'folder' };
     if (typeof passphrase !== 'string' || [...passphrase].length < MIN_PASS || passphrase.length > 1000) return { ok: false, error: 'short' };
+    if (weakPassphrase(passphrase)) return { ok: false, error: 'weak' };
     if (!(await safeStorage.isAsyncEncryptionAvailable().catch(() => false))) return { ok: false, error: 'crypto' };
     try { fs.mkdirSync(folder, { recursive: true }); fs.accessSync(folder, fs.constants.W_OK); } catch { return { ok: false, error: 'folder' }; }
     // Other computers' files must open with this passphrase.
@@ -587,4 +601,4 @@ class Sync {
   }
 }
 
-module.exports = { Sync, seal, unseal, deriveKey, MIN_PASS, EXT };
+module.exports = { Sync, seal, unseal, deriveKey, weakPassphrase, MIN_PASS, EXT };

@@ -997,5 +997,6 @@
   "set.syncErrNone": "Elige al menos una cosa para sincronizar.",
   "ui.reopenWindow": "Reabrir ventana cerrada",
   "dl.search": "Buscar en descargas",
-  "dl.noMatch": "No hay descargas que coincidan"
+  "dl.noMatch": "No hay descargas que coincidan",
+  "set.syncErrWeak": "Esta frase es fácil de adivinar. Elige una más larga con varias palabras y números."
 }
