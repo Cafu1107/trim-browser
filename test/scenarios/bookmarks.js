@@ -110,6 +110,24 @@ module.exports = async ({ api, wait, waitFor, ui, page, shot, log }) => {
   await waitFor(() => H.size === before - 1 && !H.map.has('https://example.net/b'), 'history entry deleted');
   await waitFor(() => page('!!document.querySelector(".empty")'), 'no results after delete');
 
+  // --- "More from this site", then delete that site's pages (asks twice); the others stay
+  H.visit('https://www.ornek.trim.test/1', 'Örnek 1', null);
+  H.visit('https://blog.ornek.trim.test/2', 'Örnek blog', null);
+  H.visit('https://ornek-degil.trim.test/', 'Başka', null);
+  await page('(() => { const q = document.getElementById("q"); q.value = ""; q.dispatchEvent(new Event("input")); })()');
+  await waitFor(() => page('!!document.querySelector(".site-link[data-site=\\"ornek.trim.test\\"]")'), 'site link');
+  await page('document.querySelector(".site-link[data-site=\\"ornek.trim.test\\"]").click()');
+  await waitFor(() => page('!document.getElementById("site-bar").hidden && document.querySelectorAll(".item").length === 2'), 'only that site (subdomains too)');
+  assert(await page('document.getElementById("site-name").textContent') === 'ornek.trim.test', 'site named');
+  await shot('62-history-site');
+  await page('document.getElementById("site-del").click()');
+  assert(H.list({ site: 'ornek.trim.test' }).items.length === 2, 'one press only asks');
+  await page('document.getElementById("site-del").click()');
+  await waitFor(() => !H.list({ site: 'ornek.trim.test' }).items.length, 'site deleted');
+  assert(H.map.has('https://ornek-degil.trim.test/') && H.map.has('https://example.net/a'), 'other sites kept');
+  await waitFor(() => page('document.getElementById("site-bar").hidden && document.getElementById("msg").textContent.includes("2")'), 'back to all, with a note');
+  assert(H.removeSite('') === 0 && H.removeSite('com') === 0, 'no wildcard deletes');
+
   // --- bookmark manager
   api.run('bookmarks');
   await waitFor(() => w.tabs.active.url.startsWith('trim://bookmarks'), 'bookmarks tab');

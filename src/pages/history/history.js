@@ -10,6 +10,8 @@
   let items = [];
   let more = false;
   let q = '';
+  let site = ''; // only this site's pages ("More from this site")
+  const siteOf = (u) => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch { return ''; } };
   let seq = 0;
   let loading = false;
 
@@ -30,13 +32,16 @@
     const ic = e.favicon ? `<img src="${esc(e.favicon)}" alt="">` : icon('globe');
     const tip = e.visits > 1 ? `${e.url}\n${T('hist.visits', { n: e.visits })}` : e.url;
     return `<div class="item" data-url="${esc(e.url)}"><span class="time">${time(e.last)}</span><span class="ico">${ic}</span>`
-      + `<a class="title" href="${esc(e.url)}" title="${esc(tip)}">${esc(e.title || e.url)}</a><span class="host">${esc(host(e.url))}</span>`
+      + `<a class="title" href="${esc(e.url)}" title="${esc(tip)}">${esc(e.title || e.url)}</a>`
+      + (site ? `<span class="host">${esc(host(e.url))}</span>` : `<button class="host site-link" data-site="${esc(siteOf(e.url))}" title="${T.html('hist.siteMore')}">${esc(host(e.url))}</button>`)
       + `<button class="icon-btn rm" title="${T.html('hist.remove')}" aria-label="${T.html('hist.remove')}">${icon('x')}</button></div>`;
   }
 
   function draw() {
     $('#more').hidden = !more;
-    $('#clear').hidden = !items.length || !!q;
+    $('#clear').hidden = !items.length || !!q || !!site;
+    $('#site-bar').hidden = !site;
+    if (site) { $('#site-name').textContent = site; if (!siteArmed) $('#site-del').textContent = T('hist.siteDelete'); $('#site-del').hidden = !items.length; }
     if (!items.length) { list.innerHTML = `<div class="empty">${T.html(q ? 'hist.noResults' : 'hist.empty')}</div>`; return; }
     let html = '';
     let day = null;
@@ -56,7 +61,7 @@
     const s = ++seq;
     loading = true;
     const before = reset || !items.length ? undefined : items[items.length - 1].last;
-    const r = await api.invoke('history-list', { q, before });
+    const r = await api.invoke('history-list', { q, site, before });
     if (s !== seq) return;
     loading = false;
     items = reset ? r.items : items.concat(r.items);
@@ -72,7 +77,36 @@
   });
 
   list.addEventListener('error', (e) => { if (e.target.tagName === 'IMG') e.target.outerHTML = icon('globe'); }, true);
+  function showSite(s) {
+    site = s;
+    siteArmed = false;
+    clearTimeout(siteTimer);
+    drawOther();
+    window.scrollTo(0, 0);
+    load(true);
+  }
+  let siteArmed = false;
+  let siteTimer = 0;
+  $('#site-x').addEventListener('click', () => showSite(''));
+  $('#site-del').addEventListener('click', async () => {
+    const btn = $('#site-del');
+    if (!siteArmed) {
+      siteArmed = true;
+      btn.textContent = T('hist.clearConfirm');
+      siteTimer = setTimeout(() => { siteArmed = false; btn.textContent = T('hist.siteDelete'); }, 4000);
+      return;
+    }
+    clearTimeout(siteTimer);
+    siteArmed = false;
+    const n = await api.invoke('history-delete-site', site);
+    $('#msg').textContent = T('hist.siteDeleted', { n, site });
+    setTimeout(() => { $('#msg').textContent = ''; }, 4000);
+    showSite('');
+  });
+
   list.addEventListener('click', async (e) => {
+    const s = e.target.closest('.site-link');
+    if (s && s.dataset.site) { showSite(s.dataset.site); return; }
     const b = e.target.closest('.rm');
     if (!b) return;
     const url = b.closest('.item').dataset.url;
@@ -96,7 +130,7 @@
   };
   function drawOther() {
     const box = $('#other');
-    const shown = q ? [] : other;
+    const shown = q || site ? [] : other;
     box.hidden = !shown.length;
     $('#other-list').innerHTML = shown.map((d) => {
       const all = opened.has(d.device) || d.tabs.length <= SHOW + 1;

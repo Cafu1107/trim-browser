@@ -1099,6 +1099,7 @@
     { id: 'reopen-tab', key: 'cmd.reopenTab', icon: 'reload', kbd: 'Ctrl+Shift+T' },
     { id: 'reopen-window', key: 'ui.reopenWindow', icon: 'window', when: () => !!S.closedWindow },
     { id: 'duplicate-tab', key: 'menu.duplicate', icon: 'plus', kbd: 'Ctrl+Shift+K', when: () => { const t = active(); return !!(t && /^https?:/i.test(t.url)); } },
+    { id: 'close-duplicates', key: 'menu.closeDuplicates', icon: 'layers', when: () => { const seen = new Set(); return S.tabs.some((t) => { if (!/^https?:/i.test(t.url)) return false; const k = t.url.replace(/#.*$/, ''); return seen.has(k) || !seen.add(k); }); } },
     { id: 'tab-group', key: 'cmd.tabGroup', icon: 'group' },
     { id: 'split-toggle', key: 'cmd.splitToggle', icon: 'split' },
     { id: 'split-swap', key: 'split.swap', icon: 'swap', when: () => !!S.split },

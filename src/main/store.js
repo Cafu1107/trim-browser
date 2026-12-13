@@ -122,12 +122,13 @@ class History {
   }
 
   // Newest first. `before` (a timestamp) pages backwards; `q` matches title or address.
-  list({ q = '', before = Infinity, limit = 100 } = {}) {
+  list({ q = '', site = '', before = Infinity, limit = 100 } = {}) {
     const needle = String(q).trim().toLowerCase();
     const items = [];
     const all = [...this.map.values()].sort((a, b) => b.last - a.last);
     for (const e of all) {
       if (e.last >= before) continue;
+      if (site && !History.onSite(e.url, site)) continue;
       if (needle && !(e.url.toLowerCase().includes(needle) || (e.title || '').toLowerCase().includes(needle))) continue;
       if (items.length === limit) return { items, more: true };
       items.push({ url: e.url, title: e.title, favicon: e.favicon, last: e.last, visits: e.visits });
@@ -138,6 +139,19 @@ class History {
   faviconOf(url) {
     const e = this.map.get(url);
     return (e && e.favicon) || null;
+  }
+
+  // site: a host without "www." (example.com) -> its pages and its subdomains' pages
+  static onSite(url, site) {
+    let h = '';
+    try { h = new URL(url).hostname.toLowerCase().replace(/^www\./, ''); } catch { return false; }
+    return h === site || h.endsWith(`.${site}`);
+  }
+
+  removeSite(site) {
+    site = String(site || '').toLowerCase().replace(/^www\./, '');
+    if (!/^[a-z0-9.-]{1,253}$/.test(site) || !site.includes('.') && site !== 'localhost') return 0;
+    return this.remove([...this.map.keys()].filter((u) => History.onSite(u, site)));
   }
 
   remove(urls) {

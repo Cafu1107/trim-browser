@@ -110,6 +110,27 @@ module.exports = async ({ api, wait, waitFor, ui, key, shot }) => {
     assert(!w.buildState().closedWindow, 'nothing left to reopen');
     w3.win.close();
     await waitFor(() => api.windows.length === 1, 'closed again');
+
+    // --- close duplicate tabs: the active one stays, a #part doesn't make it different; Undo
+    // puts them back where they were
+    for (const u of [`${base}/`, `${base}/#iki`, `${base}/ikinci`]) w.tabs.create(u, { activate: false, sleeping: true, title: 'kopya' });
+    const dupAt = w.tabs.tabs.length;
+    w.tabs.activate(w.tabs.tabs.find((t) => t.url === `${base}/ikinci`).id);
+    const keepId = w.tabs.activeId;
+    const urls = () => w.tabs.tabs.map((t) => t.url.replace(base, '')).join(' ');
+    const beforeDup = urls();
+    const dups = w.duplicateTabs().map((t) => t.url.replace(base, ''));
+    assert(dups.length === w.tabs.tabs.filter((t) => /^http/.test(t.url) && t.url.replace(/#.*$/, '') === `${base}/`).length - 1, `duplicates found (${dups} of ${beforeDup})`);
+    assert(!w.duplicateTabs().some((t) => t.id === keepId), 'never the active tab');
+    w.run('close-duplicates');
+    await waitFor(() => !w.duplicateTabs().length, 'duplicates closed');
+    assert(w.tabs.activeId === keepId && w.tabs.tabs.filter((t) => t.url.startsWith(`${base}/`)).length === 2, `one of each left (${urls()})`);
+    await waitFor(() => ui('!document.querySelector("#toast").hidden && /yinelenen sekme kapatıldı/.test(document.querySelector("#toast .toast-text").textContent)'), 'a note with the count');
+    await shot('99-dup-toast');
+    await ui('document.querySelector("#toast .toast-act").click()');
+    await waitFor(() => urls() === beforeDup, `Undo puts them back in place (${urls()} vs ${beforeDup})`);
+    assert(w.tabs.activeId === keepId, 'the active tab stays active');
+    assert(dupAt === w.tabs.tabs.length, 'same count');
   } finally {
     shell.showItemInFolder = orig;
     srv.close();

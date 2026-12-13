@@ -23,6 +23,12 @@
     <a href="trim://settings/#clear">{{hist.clearData}}</a>
     <button class="btn sm danger" id="clear" hidden>{{hist.clearAll}}</button>
   </div>
+  <div class="site-bar card" id="site-bar" hidden>
+    <span class="ico" data-icon="globe"></span><span class="site-txt">{{hist.siteOnly}} <b id="site-name"></b></span>
+    <span class="grow"></span>
+    <button class="btn sm danger" id="site-del"></button>
+    <button class="btn sm" id="site-x">{{hist.siteAll}}</button>
+  </div>
   <section class="other" id="other" hidden aria-labelledby="other-h">
     <h2 id="other-h">{{hist.otherTabs}}</h2>
     <div id="other-list"></div>

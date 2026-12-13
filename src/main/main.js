@@ -809,13 +809,14 @@ function pageInvoke({ w, tab }, cmd, arg) {
     }
     case 'history-list': {
       const a = arg || {};
-      return { ...stores.historyIndex.list({ q: String(a.q || '').slice(0, 200), before: Number.isFinite(a.before) ? a.before : Infinity, limit: 150 }), private: w.private };
+      return { ...stores.historyIndex.list({ q: String(a.q || '').slice(0, 200), site: String(a.site || '').toLowerCase().slice(0, 253), before: Number.isFinite(a.before) ? a.before : Infinity, limit: 150 }), private: w.private };
     }
     case 'history-delete': {
       const urls = Array.isArray(arg) ? arg.filter((u) => typeof u === 'string').slice(0, 5000) : [];
       return stores.historyIndex.remove(urls);
     }
     case 'history-clear': return clearData({ history: true });
+    case 'history-delete-site': return stores.historyIndex.removeSite(arg);
     case 'reading-list': return w.private ? [] : reading.list();
     case 'reading-read': return !!(arg && reading.setRead(Number(arg.id), !!arg.read));
     case 'reading-remove': return reading.remove(Number(arg));

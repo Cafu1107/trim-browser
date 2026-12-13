@@ -996,10 +996,35 @@ class Window {
       { label: tr('menu.close'), accelerator: 'CmdOrCtrl+W', click: () => tabs.close(id) },
       { label: tr('menu.closeOthers'), enabled: others.length > 0, click: () => { tabs.activate(t.id); closeMany(others); } },
       { label: tr('menu.closeRight'), enabled: right.length > 0, click: () => closeMany(right) },
+      { label: tr('menu.closeDuplicates'), enabled: this.duplicateTabs().length > 0, click: () => this.closeDuplicates() },
       { type: 'separator' },
       { label: tr('menu.reopenClosed'), accelerator: 'CmdOrCtrl+Shift+T', enabled: tabs.closed.length > 0, click: () => tabs.reopen() },
       { label: tr('bm.allTabs'), enabled: tabs.tabs.filter((x) => /^https?:/i.test(x.displayUrl || x.url)).length > 1, click: () => this.bookmarkAllTabs() },
     ]).popup({ window: this.win });
+  }
+
+  // Tabs showing a page another tab already shows (same address, #part ignored). The one kept
+  // is the active tab, else a pinned one, else the leftmost.
+  duplicateTabs() {
+    const key = (t) => { const u = t.displayUrl || t.url; return /^https?:/i.test(u) ? u.replace(/#.*$/, '') : null; };
+    const keep = new Map();
+    const order = [...this.tabs.tabs].sort((a, b) => (b.id === this.tabs.activeId) - (a.id === this.tabs.activeId) || (b.pinned === true) - (a.pinned === true));
+    const out = [];
+    for (const t of order) {
+      const k = key(t);
+      if (!k) continue;
+      if (keep.has(k)) out.push(t); else keep.set(k, t);
+    }
+    return out;
+  }
+
+  closeDuplicates() {
+    const list = this.duplicateTabs();
+    const before = this.tabs.closedSeq;
+    for (const t of list) this.tabs.close(t.id);
+    const keys = this.tabs.closed.filter((c) => c.key > before).map((c) => c.key);
+    this.send('cmd', { name: 'toast', text: this.core.t(list.length ? 'ui.dupClosed' : 'ui.dupNone', { n: list.length }), ...(keys.length ? { act: 'reopen-keys', arg: keys, actLabel: this.core.t('ui.dupUndo') } : {}) });
+    return list.length;
   }
 
   // "Send to your other computer" (sync on, a web page, a normal window).
@@ -1047,6 +1072,14 @@ class Window {
         else tabs.reopen();
       },
       'reopen-window': () => { if (!this.private) this.core.reopenWindow(); },
+      'close-duplicates': () => this.closeDuplicates(),
+      'reopen-keys': (keys) => {
+        // last closed first, so each goes back to its place; the active tab stays active
+        if (!Array.isArray(keys)) return;
+        const a = tabs.activeId;
+        for (const k of keys.slice(0, 50).reverse()) if (Number.isInteger(k)) tabs.reopen(k);
+        if (tabs.get(a)) tabs.activate(a);
+      },
       'duplicate-tab': () => {
         const t = tabs.active;
         if (t) tabs.create(t.displayUrl || t.url, { index: tabs.indexOf(t) + 1 });
