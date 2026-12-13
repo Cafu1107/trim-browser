@@ -603,6 +603,9 @@
   "hist.cleared": "History deleted.",
   "hist.clearData": "Clear browsing data…",
   "hist.privateNote": "Pages you visit in this private window are not saved to history.",
+  "hist.otherTabs": "Tabs from your other computers",
+  "hist.tabsN": "{n} tabs",
+  "hist.openAll": "Open all",
 
   "bm.title": "Bookmarks",
   "bm.bar": "Bookmarks bar",
@@ -974,6 +977,8 @@
   "set.syncBookmarks": "Bookmarks",
   "set.syncPasswords": "Passwords",
   "set.syncPasswordsDesc": "In the sync file they stay encrypted with your passphrase too.",
+  "set.syncTabs": "Open tabs",
+  "set.syncTabsDesc": "Tabs open on your other computers show on the History page. Private windows are never sent.",
   "set.syncCancel": "Cancel",
   "set.syncTurnOn": "Turn on sync",
   "set.syncWarn": "Don't forget the sync passphrase: Trim never sends it anywhere, so it can't be recovered. If you forget it, turn sync off and set it up again with a new one; the bookmarks and passwords on your computers stay.",

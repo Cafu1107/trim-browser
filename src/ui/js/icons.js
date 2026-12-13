@@ -46,6 +46,7 @@
     home: '<path d="M4 11 12 4.5 20 11"/><path d="M6.5 9.5V19.5h11V9.5"/>',
     incognito: '<path d="M3 11.5h18"/><path d="m5.6 11.5 1.7-5.6a1 1 0 0 1 1.3-.65L12 6.4l3.4-1.15a1 1 0 0 1 1.3.65l1.7 5.6"/><circle cx="7.5" cy="16.2" r="2.6"/><circle cx="16.5" cy="16.2" r="2.6"/><path d="M10.1 16.2h3.8"/>',
     window: '<rect x="3" y="4.5" width="18" height="15" rx="2.5"/><path d="M3 9h18"/>',
+    monitor: '<rect x="3" y="4" width="18" height="12.5" rx="2"/><path d="M8.5 20h7M12 16.5V20"/>',
     star: '<path d="m12 3.8 2.5 5.1 5.6.8-4 3.9.9 5.6-5-2.6-5 2.6.9-5.6-4-3.9 5.6-.8L12 3.8z"/>',
     starFill: '<path d="m12 3.8 2.5 5.1 5.6.8-4 3.9.9 5.6-5-2.6-5 2.6.9-5.6-4-3.9 5.6-.8L12 3.8z" fill="currentColor"/>',
     chevrons: '<path d="m7 7 5 5-5 5M13 7l5 5-5 5"/>',

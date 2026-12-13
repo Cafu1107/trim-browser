@@ -603,6 +603,9 @@
   "hist.cleared": "Verlauf gelöscht.",
   "hist.clearData": "Browserdaten löschen …",
   "hist.privateNote": "Seiten aus diesem privaten Fenster werden nicht im Verlauf gespeichert.",
+  "hist.otherTabs": "Tabs von deinen anderen Computern",
+  "hist.tabsN": "{n} Tabs",
+  "hist.openAll": "Alle öffnen",
 
   "bm.title": "Lesezeichen",
   "bm.bar": "Lesezeichenleiste",
@@ -974,6 +977,8 @@
   "set.syncBookmarks": "Lesezeichen",
   "set.syncPasswords": "Passwörter",
   "set.syncPasswordsDesc": "Auch in der Synchronisierungsdatei bleiben sie mit deiner Passphrase verschlüsselt.",
+  "set.syncTabs": "Offene Tabs",
+  "set.syncTabsDesc": "Tabs, die auf deinen anderen Computern offen sind, erscheinen auf der Verlaufsseite. Private Fenster werden nie gesendet.",
   "set.syncCancel": "Abbrechen",
   "set.syncTurnOn": "Synchronisierung einschalten",
   "set.syncWarn": "Vergiss die Passphrase nicht: Trim sendet sie nirgendwohin, sie lässt sich nicht wiederherstellen. Wenn du sie vergisst, schalte die Synchronisierung aus und richte sie mit einer neuen ein; Lesezeichen und Passwörter auf deinen Computern bleiben.",

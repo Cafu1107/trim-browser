@@ -355,6 +355,7 @@
       : '—';
     $('#sync-bm-sw').setAttribute('aria-checked', String(!!st.bookmarks));
     $('#sync-pw-sw').setAttribute('aria-checked', String(!!st.passwords));
+    $('#sync-tb-sw').setAttribute('aria-checked', String(!!st.tabs));
     $('#sync-last').textContent = st.busy ? T('set.syncBusy') : st.last ? T('set.syncLast', { when: ago(st.last) }) : T('set.syncNever');
     const err = st.error && SYNC_ERR[st.error] ? T(SYNC_ERR[st.error]) : '';
     $('#sync-err').textContent = err;
@@ -381,14 +382,15 @@
     const min = (syncSt && syncSt.minPass) || 10;
     const bookmarks = $('#sync-bm').checked;
     const passwords = $('#sync-pw').checked;
+    const tabs = $('#sync-tb').checked;
     if (!syncFolder) { msg.textContent = T('set.syncErrNoFolder'); return; }
     if ([...pass].length < min) { msg.textContent = T('set.syncErrShort', { n: min }); $('#sync-pass').focus(); return; }
     if (pass !== $('#sync-pass2').value) { msg.textContent = T('set.syncErrMatch'); $('#sync-pass2').focus(); return; }
-    if (!bookmarks && !passwords) { msg.textContent = T('set.syncErrNone'); return; }
+    if (!bookmarks && !passwords && !tabs) { msg.textContent = T('set.syncErrNone'); return; }
     msg.textContent = '';
     $('#sync-go').disabled = true;
     try {
-      const r = await api.invoke('sync-enable', { folder: syncFolder, passphrase: pass, bookmarks, passwords });
+      const r = await api.invoke('sync-enable', { folder: syncFolder, passphrase: pass, bookmarks, passwords, tabs });
       if (r && r.ok) { syncSetup(false); renderSync(r.status); } else {
         msg.textContent = T({ folder: 'set.syncErrFolder', short: 'set.syncErrShort', weak: 'set.syncErrWeak', pass: 'set.syncErrPassSetup', crypto: 'set.syncErrCrypto' }[r && r.error] || 'set.syncErrIo', { n: min });
       }
@@ -396,6 +398,7 @@
   });
   $('#sync-bm-sw').addEventListener('click', () => api.invoke('sync-what', { bookmarks: !(syncSt && syncSt.bookmarks) }).then(renderSync));
   $('#sync-pw-sw').addEventListener('click', () => api.invoke('sync-what', { passwords: !(syncSt && syncSt.passwords) }).then(renderSync));
+  $('#sync-tb-sw').addEventListener('click', () => api.invoke('sync-what', { tabs: !(syncSt && syncSt.tabs) }).then(renderSync));
   $('#sync-now').addEventListener('click', () => api.invoke('sync-now').then(renderSync));
   // Turning it off asks once more on the same button for a few seconds.
   let syncOffTimer = 0;

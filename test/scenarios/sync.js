@@ -141,6 +141,46 @@ module.exports = async ({ api, wait, waitFor, page, shot }) => {
     await A.sync.run();
     assert(!A.sync.error, 'fine again');
 
+    // --- open tabs: B's show on A's history page (http(s) only), "Open all" opens them
+    const bTabs = Array.from({ length: 8 }, (_, i) => ({ url: `https://sekme${i}.trim.test/`, title: `Sekme ${i}` }));
+    B.sync.tabs = () => [...bTabs, { url: 'trim://settings/', title: 'iç sayfa' }, { url: 'file:///C:/gizli.txt', title: 'dosya' }];
+    await B.sync.run();
+    await A.sync.run();
+    const ot = A.sync.otherTabs();
+    assert(ot.length === 1 && ot[0].tabs.length === 8 && ot[0].tabs[0].title === 'Sekme 0', `A sees B's tabs (${JSON.stringify(ot).slice(0, 200)})`);
+    assert(!JSON.stringify(ot).includes('gizli') && !JSON.stringify(ot).includes('trim://'), 'only web pages are shared');
+    assert(!fs.readFileSync(file(B.sync), 'utf8').includes('sekme0'), 'tabs are encrypted too');
+    const mt = fs.statSync(file(B.sync)).mtimeMs;
+    B.sync.tabsChanged();
+    assert(B.sync._timer && B.sync._due - Date.now() > 20000, 'a tab change waits a while');
+    B.sync.schedule(60000); // put it off: this test runs B by hand
+    await B.sync.run();
+    assert(fs.statSync(file(B.sync)).mtimeMs === mt, 'same tabs: nothing written');
+    w.run('navigate', { input: 'trim://history' });
+    await waitFor(() => !w.tabs.active.loading && w.tabs.active.url.startsWith('trim://history'), 'history');
+    await waitFor(() => page('!document.getElementById("other").hidden && document.querySelectorAll("#other .dev .item.tab").length === 6'), 'other computer\'s tabs listed, 6 at first');
+    await page('document.querySelector("#other .dev-more").click()');
+    await waitFor(() => page('document.querySelectorAll("#other .dev .item.tab").length === 8'), 'all 8 after "more"');
+    await shot('99-sync-tabs');
+    await page('document.getElementById("q").value = "sekme"; document.getElementById("q").dispatchEvent(new Event("input"))');
+    await waitFor(() => page('document.getElementById("other").hidden'), 'hidden while searching');
+    await page('document.getElementById("q").value = ""; document.getElementById("q").dispatchEvent(new Event("input"))');
+    await waitFor(() => page('!document.getElementById("other").hidden'), 'back after the search');
+    const before8 = w.tabs.tabs.length;
+    await page('document.querySelector("#other .open-all").click()');
+    await waitFor(() => w.tabs.tabs.length === before8 + 8, 'Open all made 8 tabs');
+    const made = w.tabs.tabs.filter((t) => /sekme\d\.trim\.test/.test(t.url));
+    assert(made.length === 8 && made.filter((t) => t.sleeping).length === 7 && w.tabs.active.url.includes('sekme0'), 'the first opens, the rest wait asleep');
+    for (const t of made) w.tabs.close(t.id);
+    A.sync.setWhat({ tabs: false });
+    assert(!A.sync.otherTabs().length, 'tabs off: none shown');
+    A.sync.setWhat({ tabs: true });
+    await A.sync.run();
+    assert(A.sync.otherTabs().length === 1, 'on again');
+    w.run('navigate', { input: 'trim://settings/#sync' });
+    await waitFor(() => !w.tabs.active.loading && w.tabs.active.url.startsWith('trim://settings'), 'settings again');
+    await waitFor(() => page('document.getElementById("sync-tb-sw").getAttribute("aria-checked") === "true"'), 'tabs switch shows on');
+
     // --- the settings page lists both computers
     await waitFor(() => page('document.getElementById("sync-devices").textContent.split("\\n").length === 2'), 'two computers listed');
     await page('document.getElementById("sync").scrollIntoView()');

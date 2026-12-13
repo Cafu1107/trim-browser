@@ -603,6 +603,9 @@
   "hist.cleared": "Historial borrado.",
   "hist.clearData": "Borrar datos de navegación…",
   "hist.privateNote": "Las páginas que visites en esta ventana privada no se guardan en el historial.",
+  "hist.otherTabs": "Pestañas de tus otros ordenadores",
+  "hist.tabsN": "{n} pestañas",
+  "hist.openAll": "Abrir todas",
 
   "bm.title": "Marcadores",
   "bm.bar": "Barra de marcadores",
@@ -974,6 +977,8 @@
   "set.syncBookmarks": "Marcadores",
   "set.syncPasswords": "Contraseñas",
   "set.syncPasswordsDesc": "En el archivo de sincronización también siguen cifradas con tu frase.",
+  "set.syncTabs": "Pestañas abiertas",
+  "set.syncTabsDesc": "Las pestañas abiertas en tus otros ordenadores aparecen en la página Historial. Las ventanas privadas nunca se envían.",
   "set.syncCancel": "Cancelar",
   "set.syncTurnOn": "Activar la sincronización",
   "set.syncWarn": "No olvides la frase de contraseña: Trim no la envía a ningún sitio y no se puede recuperar. Si la olvidas, desactiva la sincronización y configúrala con una nueva; los marcadores y contraseñas de tus ordenadores se quedan.",

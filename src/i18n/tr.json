@@ -603,6 +603,9 @@
   "hist.cleared": "Geçmiş silindi.",
   "hist.clearData": "Tarama verilerini temizle…",
   "hist.privateNote": "Bu gizli pencerede gezdiğin sayfalar geçmişe kaydedilmez.",
+  "hist.otherTabs": "Diğer bilgisayarlardaki sekmeler",
+  "hist.tabsN": "{n} sekme",
+  "hist.openAll": "Hepsini aç",
 
   "bm.title": "Yer imleri",
   "bm.bar": "Yer imleri çubuğu",
@@ -974,6 +977,8 @@
   "set.syncBookmarks": "Yer imleri",
   "set.syncPasswords": "Şifreler",
   "set.syncPasswordsDesc": "Eşitleme dosyasında da parolanla şifreli durur.",
+  "set.syncTabs": "Açık sekmeler",
+  "set.syncTabsDesc": "Diğer bilgisayarlarda açık olan sekmeler Geçmiş sayfasında görünür. Gizli pencereler gönderilmez.",
   "set.syncCancel": "Vazgeç",
   "set.syncTurnOn": "Eşitlemeyi aç",
   "set.syncWarn": "Eşitleme parolasını unutma: Trim onu hiçbir yere göndermez, kurtarılamaz. Unutursan eşitlemeyi kapatıp yeni bir parolayla yeniden kurarsın; bilgisayarlardaki yer imleri ve şifreler silinmez.",

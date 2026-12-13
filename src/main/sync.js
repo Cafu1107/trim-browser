@@ -45,6 +45,8 @@ function weakPassphrase(p) {
 }
 const POLL_MS = 45_000;
 const WAIT_MS = 2500; // after a local change
+const TABS_WAIT_MS = 30_000; // after the open tabs changed
+const MAX_TABS = 200; // open tabs shared per computer
 
 const b64 = (buf) => Buffer.from(buf).toString('base64');
 const short = (s) => crypto.createHash('sha256').update(s).digest('hex').slice(0, 24);
@@ -147,6 +149,17 @@ function newer(a, b) {
 }
 
 // The parts of a record that are synced (the change time is kept apart).
+// Another computer's open tabs, as shown on the history page: http(s) only, trimmed.
+function cleanTabs(list) {
+  if (!Array.isArray(list)) return [];
+  const out = [];
+  for (const t of list.slice(0, MAX_TABS)) {
+    if (!t || typeof t.url !== 'string' || t.url.length > 4000 || !okUrl(t.url) || !/^https?:/i.test(t.url)) continue;
+    out.push({ url: t.url, title: cleanTitle(typeof t.title === 'string' ? t.title : '') || t.url });
+  }
+  return out;
+}
+
 const recOf = (n) => (n.t === 'u' ? { t: 'u', title: n.title, url: n.url, parent: n.parent } : { t: 'f', title: n.title, parent: n.parent, order: n.order });
 const hashOf = (v) => short(JSON.stringify(v));
 
@@ -155,10 +168,12 @@ const hashOf = (v) => short(JSON.stringify(v));
 class Sync {
   // store: JsonStore 'sync'. bookmarks: Bookmarks. vault: passwords.Vault.
   // changed(): the status changed (the settings page shows it).
-  constructor({ store, bookmarks, vault, changed = () => {} }) {
+  // tabs(): this computer's open tabs [{ url, title }] (private windows left out).
+  constructor({ store, bookmarks, vault, tabs = () => [], changed = () => {} }) {
     this.store = store;
     this.bookmarks = bookmarks;
     this.vault = vault;
+    this.tabs = tabs;
     this.changed = changed;
     const d = store.data;
     if (!d.device || !/^[0-9a-f]{16}$/.test(d.device)) { d.device = crypto.randomBytes(8).toString('hex'); store.save(); }
@@ -169,6 +184,7 @@ class Sync {
     this._again = false;
     this._seen = ''; // the other files' sizes and times at the last run
     this.devices = [];
+    this.remoteTabs = []; // [{ device, name, when, tabs }] from the last run
     this.error = null;
     this.busy = false;
   }
@@ -189,6 +205,7 @@ class Sync {
       folder: this.d.folder || '',
       bookmarks: this.d.bookmarks !== false,
       passwords: this.d.passwords !== false,
+      tabs: this.d.tabs !== false,
       last: this.d.last || 0,
       error: this.error,
       busy: this.busy,
@@ -218,7 +235,7 @@ class Sync {
 
   // { folder, passphrase, bookmarks, passwords } -> { ok } | { ok: false, error }
   // error: folder | short | weak | pass (the folder's files were made with another passphrase) | crypto
-  async enable({ folder, passphrase, bookmarks = true, passwords = true } = {}) {
+  async enable({ folder, passphrase, bookmarks = true, passwords = true, tabs = true } = {}) {
     if (typeof folder !== 'string' || !path.isAbsolute(folder)) return { ok: false, error: 'folder' };
     if (typeof passphrase !== 'string' || [...passphrase].length < MIN_PASS || passphrase.length > 1000) return { ok: false, error: 'short' };
     if (weakPassphrase(passphrase)) return { ok: false, error: 'weak' };
@@ -240,7 +257,7 @@ class Sync {
     const d = this.d;
     d.pass = b64(await safeStorage.encryptStringAsync(passphrase));
     d.salt = b64(crypto.randomBytes(16));
-    Object.assign(d, { enabled: true, folder, bookmarks: !!bookmarks, passwords: !!passwords, last: 0, written: '' });
+    Object.assign(d, { enabled: true, folder, bookmarks: !!bookmarks, passwords: !!passwords, tabs: !!tabs, last: 0, written: '' });
     // A fresh start: what this computer has is merged with the others, nothing is deleted.
     d.bm = { meta: {}, roots: {}, tomb: {}, joined: false };
     d.pw = { meta: {}, tomb: {} };
@@ -263,11 +280,12 @@ class Sync {
     this._pass = null;
     this._keys = new Map();
     this.stop();
+    this.remoteTabs = [];
     this._status({ devices: [], error: null, busy: false });
     return true;
   }
 
-  setWhat({ bookmarks, passwords } = {}) {
+  setWhat({ bookmarks, passwords, tabs } = {}) {
     if (typeof bookmarks === 'boolean') {
       if (bookmarks && this.d.bookmarks === false) this.d.bm = { meta: {}, roots: {}, tomb: {}, joined: false };
       this.d.bookmarks = bookmarks;
@@ -276,6 +294,7 @@ class Sync {
       if (passwords && this.d.passwords === false) this.d.pw = { meta: {}, tomb: {} };
       this.d.passwords = passwords;
     }
+    if (typeof tabs === 'boolean') this.d.tabs = tabs;
     this.store.save();
     this.schedule(200);
     return this.status();
@@ -300,7 +319,21 @@ class Sync {
   schedule(ms = WAIT_MS) {
     if (!this.enabled) return;
     clearTimeout(this._timer);
-    this._timer = setTimeout(() => this.run().catch(() => {}), ms);
+    this._due = Date.now() + ms;
+    this._timer = setTimeout(() => { this._timer = null; this.run().catch(() => {}); }, ms);
+  }
+
+  // The open tabs changed: run within a while, without putting off a run already planned.
+  tabsChanged() {
+    if (!this.enabled || this.d.tabs === false) return;
+    if (this._timer && this._due <= Date.now() + TABS_WAIT_MS) return;
+    this.schedule(TABS_WAIT_MS);
+  }
+
+  // Other computers' open tabs, newest computer first.
+  otherTabs() {
+    if (!this.enabled || this.d.tabs === false) return [];
+    return this.remoteTabs.slice().sort((a, b) => b.when - a.when);
   }
 
   _otherFiles(folder = this.d.folder) {
@@ -356,6 +389,7 @@ class Sync {
         if (!p || typeof p !== 'object') continue;
         others.push(p);
         devices.push({ name: String(p.name || '').slice(0, 80), when: num(p.written), self: false });
+        p.file = f;
       } catch (err) {
         if (err.code === 'pass') locked++;
         else if (err.code === 'crypto') throw err;
@@ -366,6 +400,12 @@ class Sync {
     const payload = { format: FORMAT, device: d.device, name: os.hostname().slice(0, 80) };
     if (d.bookmarks !== false) payload.bm = this._bookmarks(others.map((p) => cleanBookmarks(p.bm)).filter((x) => x.nodes.size || x.tomb.size || x.roots.bar.order.length || x.roots.other.order.length));
     if (d.passwords !== false && this.vault.available()) payload.pw = await this._passwords(others.map((p) => cleanPasswords(p.pw)));
+    if (d.tabs !== false) {
+      payload.tabs = cleanTabs(this.tabs());
+      this.remoteTabs = others
+        .map((p) => ({ device: short(String(p.device || p.file)), name: String(p.name || '').slice(0, 80), when: num(p.written), tabs: cleanTabs(p.tabs) }))
+        .filter((x) => x.tabs.length);
+    } else this.remoteTabs = [];
     // --- this computer's file, when something changed
     const sum = hashOf(payload);
     if (sum !== d.written || !fs.existsSync(this.file)) {

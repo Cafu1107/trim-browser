@@ -267,6 +267,7 @@
         <div class="sync-checks">
           <label><input type="checkbox" id="sync-bm" checked> {{set.syncBookmarks}}</label>
           <label><input type="checkbox" id="sync-pw" checked> {{set.syncPasswords}}</label>
+          <label><input type="checkbox" id="sync-tb" checked> {{set.syncTabs}}</label>
         </div>
         <span class="field-msg bad" id="sync-msg" aria-live="polite"></span>
         <div class="sync-acts"><button class="btn" type="button" id="sync-cancel">{{set.syncCancel}}</button><button class="btn primary" type="submit" id="sync-go">{{set.syncTurnOn}}</button></div>
@@ -287,6 +288,10 @@
       <div class="row">
         <div><b>{{set.syncPasswords}}</b><span>{{set.syncPasswordsDesc}}</span></div>
         <button class="switch" id="sync-pw-sw" role="switch" aria-label="{{set.syncPasswords}}"></button>
+      </div>
+      <div class="row">
+        <div><b>{{set.syncTabs}}</b><span>{{set.syncTabsDesc}}</span></div>
+        <button class="switch" id="sync-tb-sw" role="switch" aria-label="{{set.syncTabs}}"></button>
       </div>
       <div class="row">
         <div><b id="sync-last"></b><span id="sync-err" class="sync-err" aria-live="polite"></span></div>

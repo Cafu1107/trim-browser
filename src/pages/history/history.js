@@ -68,7 +68,7 @@
   let timer = null;
   $('#q').addEventListener('input', (e) => {
     clearTimeout(timer);
-    timer = setTimeout(() => { q = e.target.value.trim(); load(true); }, 120);
+    timer = setTimeout(() => { q = e.target.value.trim(); load(true); drawOther(); }, 120);
   });
 
   list.addEventListener('error', (e) => { if (e.target.tagName === 'IMG') e.target.outerHTML = icon('globe'); }, true);
@@ -80,6 +80,51 @@
     items = items.filter((x) => x.url !== url);
     draw();
   });
+
+  // ---------------------------------------------------------- other computers' tabs (sync)
+  const SHOW = 6;
+  let other = [];
+  const opened = new Set(); // devices showing all their tabs
+  const ago = (ts) => {
+    const s = Math.round((ts - Date.now()) / 1000);
+    const rtf = new Intl.RelativeTimeFormat(T.lang, { numeric: 'auto' });
+    const a = Math.abs(s);
+    if (a < 45) return rtf.format(0, 'second');
+    if (a < 3600) return rtf.format(Math.round(s / 60), 'minute');
+    if (a < 86400) return rtf.format(Math.round(s / 3600), 'hour');
+    return rtf.format(Math.round(s / 86400), 'day');
+  };
+  function drawOther() {
+    const box = $('#other');
+    const shown = q ? [] : other;
+    box.hidden = !shown.length;
+    $('#other-list').innerHTML = shown.map((d) => {
+      const all = opened.has(d.device) || d.tabs.length <= SHOW + 1;
+      const tabs = all ? d.tabs : d.tabs.slice(0, SHOW);
+      return `<div class="card dev" data-device="${esc(d.device)}">`
+        + `<div class="dev-head"><span class="ico">${icon('monitor')}</span><b>${esc(d.name || '—')}</b>`
+        + `<span class="host">${esc(T('hist.tabsN', { n: d.tabs.length }))} · ${esc(ago(d.when))}</span><span class="grow"></span>`
+        + `<button class="btn sm open-all">${T.html('hist.openAll')}</button></div>`
+        + tabs.map((t) => `<div class="item tab"><span class="ico">${icon('globe')}</span>`
+          + `<a class="title" href="${esc(t.url)}" title="${esc(t.url)}">${esc(t.title || t.url)}</a><span class="host">${esc(host(t.url))}</span></div>`).join('')
+        + (all ? '' : `<button class="dev-more">${T.html('hist.more')} (${d.tabs.length - SHOW})</button>`)
+        + '</div>';
+    }).join('');
+  }
+  async function loadOther() {
+    const r = await api.invoke('sync-tabs');
+    other = Array.isArray(r) ? r : [];
+    drawOther();
+  }
+  $('#other-list').addEventListener('click', (e) => {
+    const dev = e.target.closest('.dev');
+    if (!dev) return;
+    const d = other.find((x) => x.device === dev.dataset.device);
+    if (!d) return;
+    if (e.target.closest('.dev-more')) { opened.add(d.device); drawOther(); }
+    else if (e.target.closest('.open-all')) api.invoke('open-tabs', d.tabs);
+  });
+  if (api.on) api.on((name) => { if (name === 'sync') loadOther(); });
 
   $('#more').addEventListener('click', () => load(false));
   new IntersectionObserver((entries) => {
@@ -108,4 +153,5 @@
 
   $('#q').focus();
   load(true);
+  loadOther();
 })();

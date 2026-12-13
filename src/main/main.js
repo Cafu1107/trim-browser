@@ -223,6 +223,18 @@ function saveSession() {
   const list = open.length ? open.map((w) => w.sessionData()) : lastClosed ? [lastClosed] : [];
   stores.session.data = { windows: list };
   stores.session.save(1000);
+  if (sync) sync.tabsChanged();
+}
+
+// The open tabs other computers see through sync: normal windows only, every workspace.
+function openTabsForSync() {
+  const out = [];
+  for (const w of windows) {
+    if (w.private || w.closing || !w.win) continue;
+    for (const t of w.tabs.tabs) out.push({ url: t.displayUrl || t.url, title: t.title });
+    for (const ws of w.workspaces || []) if (ws.data && Array.isArray(ws.data.tabs)) for (const t of ws.data.tabs) out.push({ url: t.url, title: t.title });
+  }
+  return out;
 }
 
 function restoreSession(extraUrls) {
@@ -840,6 +852,14 @@ function pageInvoke({ w, tab }, cmd, arg) {
     case 'sync-disable': return sync.disable() && sync.status();
     case 'sync-now': return sync.run();
     case 'sync-what': return sync.setWhat(arg || {});
+    case 'sync-tabs': return w.private ? [] : sync.otherTabs();
+    case 'open-tabs': {
+      // [{ url, title }] -> new tabs after this one; the first opens, the rest wait asleep
+      const list = (Array.isArray(arg) ? arg : []).filter((t) => t && typeof t.url === 'string' && /^https?:/i.test(t.url) && t.url.length < 4000).slice(0, 50);
+      let at = w.tabs.indexOf(tab) + 1;
+      list.forEach((t, i) => w.tabs.create(t.url, { index: at++, activate: i === 0, sleeping: i > 0, title: String(t.title || '').slice(0, 300) }));
+      return list.length;
+    }
     case 'newtab-image-remove': return removeNewtabImage();
     case 'replay-onboarding':
       S().onboarded = false;
@@ -1094,6 +1114,7 @@ async function start() {
     store: stores.sync,
     bookmarks,
     vault,
+    tabs: openTabsForSync,
     changed: (st) => { for (const w of windows) w.tabs.forEachInternal((wc) => wc.send('page:event', 'sync', st)); },
   });
   bookmarks.onChange(() => sync.schedule());
