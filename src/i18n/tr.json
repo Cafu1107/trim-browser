@@ -445,6 +445,8 @@
   "set.search": "Arama ve başlangıç",
   "set.engine": "Arama motoru",
   "set.engineDesc": "Adres çubuğuna yazdığın aramalar burada açılır.",
+  "set.searchSuggest": "Arama motoru önerileri",
+  "set.searchSuggestDesc": "Yazarken arama motorundan öneri iste. Açıkken adres çubuğuna yazdıkların (adresler hariç, çerezsiz) motora gider; gizli pencerelerde hiç gitmez.",
   "set.customSearch": "Kendi arama motorun",
   "set.customSearchDesc": "Arama kelimelerinin geleceği yerde %s olan bir https adresi. Kaydedince seçilir de.",
   "set.engineCustom": "Kendi motorum…",

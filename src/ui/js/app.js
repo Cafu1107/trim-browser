@@ -675,10 +675,25 @@
     sugItems = items || [];
     sugSel = 0;
     drawSuggest();
+    if (!S.settings.searchSuggest || S.private) return;
+    // the engine's suggestions come later, under the first rows; a moved selection stays put
+    await new Promise((r) => setTimeout(r, 120));
+    if (seq !== sugSeq) return;
+    const more = await gz.query('search-suggest', text);
+    if (seq !== sugSeq || document.activeElement !== els.address || !more || !more.length) return;
+    const have = new Set(sugItems.map((i) => (i.title || '').toLowerCase()));
+    const add = more.filter((m) => !have.has(m.title.toLowerCase()));
+    if (!add.length) return;
+    let at = 0;
+    while (at < sugItems.length && /^(url|search|calc)$/.test(sugItems[at].kind)) at++;
+    sugItems = [...sugItems.slice(0, at), ...add, ...sugItems.slice(at)].slice(0, 10);
+    if (sugSel >= at) sugSel += add.length;
+    sugSel = Math.min(sugSel, sugItems.length - 1);
+    drawSuggest();
   }
 
   function sgIcon(it) {
-    if (it.kind === 'search') return `<span class="sg-ico">${icon('search')}</span>`;
+    if (it.kind === 'search' || it.kind === 'phrase') return `<span class="sg-ico">${icon('search')}</span>`;
     if (it.kind === 'tab') return `<span class="sg-ico">${icon('tab')}</span>`;
     if (it.kind === 'calc') return `<span class="sg-ico">${icon('calc')}</span>`;
     if (it.kind === 'keyword') return `<span class="sg-ico">${icon('search')}</span>`;

@@ -44,6 +44,7 @@ const updater = require('./updater');
 const defaultBrowser = require('./defaultbrowser');
 const siteInfo = require('./siteinfo');
 const certs = require('./certs');
+const searchSuggest = require('./suggest');
 const { pathToFileURL } = require('url');
 const themes = require('./themes');
 const { ENGINES, engine: searchEngineOf, resolveInput, searchUrl, looksLikeUrl, isInternal, setCustomSearch, keywordSearch, keywordList, setKeywordLanguage } = require('./url');
@@ -841,6 +842,12 @@ function setupIpc() {
     const w = windowOfUI(e.sender);
     if (!w) return null;
     if (kind === 'suggest') return suggest(String(arg || ''), w);
+    if (kind === 'search-suggest') {
+      if (!S().searchSuggest || w.private) return [];
+      const engineId = S().searchEngine;
+      return searchSuggest.suggestions(String(arg || ''), { engine: engineId, lang: i18n.language, fetcher: (u, o) => w.profile.session.fetch(u, o) })
+        .then((list) => list.map((s) => ({ kind: 'phrase', title: s, url: searchUrl(s, engineId) })));
+    }
     if (kind === 'tabs') return paletteTabs(w);
     if (kind === 'closed-tabs') return w.tabs.recentlyClosed(10);
     if (kind === 'history') return w.private ? [] : stores.historyIndex.query(String(arg || ''), 8);

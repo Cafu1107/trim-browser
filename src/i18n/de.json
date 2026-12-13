@@ -445,6 +445,8 @@
   "set.search": "Suche und Start",
   "set.engine": "Suchmaschine",
   "set.engineDesc": "Suchen aus der Adressleiste werden hier geöffnet.",
+  "set.searchSuggest": "Vorschläge der Suchmaschine",
+  "set.searchSuggestDesc": "Beim Tippen Vorschläge von der Suchmaschine holen. Wenn an, geht das Getippte (keine Adressen, ohne Cookies) an die Suchmaschine; nie aus privaten Fenstern.",
   "set.customSearch": "Eigene Suchmaschine",
   "set.customSearchDesc": "Eine https-Adresse mit %s an der Stelle der Suchwörter. Beim Speichern wird sie auch ausgewählt.",
   "set.engineCustom": "Eigene …",

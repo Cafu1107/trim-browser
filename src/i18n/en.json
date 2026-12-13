@@ -445,6 +445,8 @@
   "set.search": "Search and startup",
   "set.engine": "Search engine",
   "set.engineDesc": "Searches you type in the address bar open here.",
+  "set.searchSuggest": "Search engine suggestions",
+  "set.searchSuggestDesc": "Ask the search engine for suggestions as you type. When on, what you type in the address bar (not addresses, without cookies) goes to the engine; never from private windows.",
   "set.customSearch": "Your own search engine",
   "set.customSearchDesc": "An https address with %s where the search words go. Saving it also selects it.",
   "set.engineCustom": "Your own…",

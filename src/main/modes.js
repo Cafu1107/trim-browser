@@ -37,6 +37,7 @@ const DEFAULT_SETTINGS = {
   httpsOnly: true,
   cleanLinks: true, // take utm_*, fbclid and the like off page addresses
   gpc: true, // send Global Privacy Control (Sec-GPC: 1)
+  searchSuggest: false, // ask the search engine for suggestions while typing (sends what you type)
   hideCookieNotices: true, // hide cookie consent banners (EasyList Cookie + uBlock's cookie list; often answers "reject")
   safeBrowsing: true, // warn before opening a site on the dangerous-sites (badware) list
   secureDns: 'auto', // DNS over HTTPS: auto (the system's DNS if it supports it) | a provider | off
@@ -97,6 +98,7 @@ const SCHEMA = {
   gpc: bool,
   safeBrowsing: bool,
   hideCookieNotices: bool,
+  searchSuggest: bool,
   secureDns: oneOf('auto', 'cloudflare', 'quad9', 'google', 'adguard', 'off'),
   webrtcProtect: bool,
   blockThirdPartyCookies: bool,

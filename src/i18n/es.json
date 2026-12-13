@@ -445,6 +445,8 @@
   "set.search": "Búsqueda e inicio",
   "set.engine": "Buscador",
   "set.engineDesc": "Las búsquedas de la barra de direcciones se abren aquí.",
+  "set.searchSuggest": "Sugerencias del buscador",
+  "set.searchSuggestDesc": "Pide sugerencias al buscador mientras escribes. Si está activado, lo que escribes en la barra de direcciones (no las direcciones, sin cookies) va al buscador; nunca desde ventanas privadas.",
   "set.customSearch": "Tu propio buscador",
   "set.customSearchDesc": "Una dirección https con %s donde van las palabras. Al guardarla también se elige.",
   "set.engineCustom": "El mío…",
