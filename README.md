@@ -99,7 +99,7 @@ Your profile (settings, history, bookmarks, session) is stored in `%APPDATA%\Tri
 
 | Keys | Action |
 |---|---|
-| Ctrl+T / Ctrl+Shift+T | New tab / reopen closed tab |
+| Ctrl+T / Ctrl+Shift+T | New tab / reopen closed tab or window |
 | Ctrl+N / Ctrl+Shift+N | New window / new private window |
 | Ctrl+W / Ctrl+Shift+W | Close tab / close window |
 | Ctrl+Tab, Ctrl+1…9 | Switch tabs |
@@ -119,6 +119,7 @@ Your profile (settings, history, bookmarks, session) is stored in `%APPDATA%\Tri
 | Ctrl+Shift+S | Screenshot |
 | Ctrl+Shift+E | Side panel |
 | Ctrl+M | Mute / unmute the tab |
+| Ctrl+Shift+K | Duplicate the tab |
 | Ctrl + / − / 0 | Zoom |
 | F11 / F12 | Full screen / developer tools |
 

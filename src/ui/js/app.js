@@ -819,7 +819,7 @@
       ${mi('new-tab', 'plus', T('ui.newTab'), 'Ctrl+T')}
       ${mi('new-window', 'window', T('ui.newWindow'), 'Ctrl+N')}
       ${mi('new-private-window', 'incognito', T('ui.newPrivateWindow'), 'Ctrl+Shift+N')}
-      ${mi('reopen-tab', 'reload', T('ui.reopenTab'), 'Ctrl+Shift+T', !S.canReopen)}
+      ${mi('reopen-tab', 'reload', S.reopenWindow ? T('ui.reopenWindow') : T('ui.reopenTab'), 'Ctrl+Shift+T', !S.canReopen)}
       ${mi('tab-search', 'find', T('ui.tabSearch'), 'Ctrl+Shift+A')}
       <div class="msep"></div>
       ${mi('history', 'clock', T('ui.history'), 'Ctrl+H')}
@@ -996,18 +996,47 @@
     const bar = d.state === 'progressing' || d.state === 'paused' ? `<div class="dl-bar"><i style="transform:scaleX(${pct.toFixed(3)})"></i></div>` : '';
     return `<div class="dl" data-id="${d.id}"><div class="dl-ico">${icon('download')}</div><div class="dl-body"><div class="dl-name" title="${esc(d.name)}">${esc(d.name)}</div><div class="dl-meta">${meta}</div>${bar}</div><div class="dl-acts">${acts}</div></div>`;
   }
+  // A search box once there are more than a few; the list redraws on its own so typing isn't lost.
+  let dlQuery = '';
+  const DL_SEARCH_FROM = 5;
+  function dlHeadHtml() {
+    const done = S.downloads.some((d) => d.state !== 'progressing' && d.state !== 'paused');
+    return `<div class="dp-head"><b>${T.html('ui.downloads')}</b>${done ? `<button data-act="downloads-clear">${T.html('dl.clear')}</button>` : ''}</div>`;
+  }
+  function dlListHtml() {
+    const q = dlQuery.trim().toLocaleLowerCase();
+    const list = q ? S.downloads.filter((d) => d.name.toLocaleLowerCase().includes(q)) : S.downloads;
+    return list.length ? list.map(dlRow).join('') : `<div class="dp-empty">${T.html(q ? 'dl.noMatch' : 'dl.empty')}</div>`;
+  }
   function downloadsHtml() {
-    const list = S.downloads;
-    const done = list.some((d) => d.state !== 'progressing' && d.state !== 'paused');
-    return `<div class="dp-head"><b>${T.html('ui.downloads')}</b>${done ? `<button data-act="downloads-clear">${T.html('dl.clear')}</button>` : ''}</div>${
-      list.length ? list.map(dlRow).join('') : `<div class="dp-empty">${T.html('dl.empty')}</div>`}`;
+    const search = S.downloads.length >= DL_SEARCH_FROM
+      ? `<input class="dp-search" type="search" spellcheck="false" autocomplete="off" placeholder="${T.html('dl.search')}" aria-label="${T.html('dl.search')}" value="${esc(dlQuery)}">`
+      : '';
+    return `${dlHeadHtml()}${search}<div class="dp-list">${dlListHtml()}</div>`;
+  }
+  function refreshDownloads() {
+    const list = els.dlPop.querySelector('.dp-list');
+    const search = els.dlPop.querySelector('.dp-search');
+    if (!list || !!search !== S.downloads.length >= DL_SEARCH_FROM) {
+      if (search && S.downloads.length < DL_SEARCH_FROM) dlQuery = '';
+      els.dlPop.innerHTML = downloadsHtml();
+      return;
+    }
+    els.dlPop.querySelector('.dp-head').outerHTML = dlHeadHtml();
+    list.innerHTML = dlListHtml();
   }
   function openDownloads() {
     if (Overlay.name === 'downloads') { Overlay.close(); return; }
+    dlQuery = '';
     els.dlPop.innerHTML = downloadsHtml();
     anchorBelow(els.dlPop, els.dl.hidden ? els.menuBtn : els.dl, 340);
     Overlay.open('downloads', { el: els.dlPop });
   }
+  els.dlPop.addEventListener('input', (e) => {
+    if (!e.target.matches('.dp-search')) return;
+    dlQuery = e.target.value;
+    els.dlPop.querySelector('.dp-list').innerHTML = dlListHtml();
+  });
   els.dlPop.addEventListener('click', (e) => {
     if (e.target.closest('[data-act="downloads-clear"]')) { gz.cmd('downloads-clear'); return; }
     const row = e.target.closest('.dl');
@@ -1068,6 +1097,8 @@
     { id: 'close-tab', key: 'cmd.closeTab', icon: 'x', kbd: 'Ctrl+W' },
     { id: 'close-window', key: 'cmd.closeWindow', icon: 'x', kbd: 'Ctrl+Shift+W' },
     { id: 'reopen-tab', key: 'cmd.reopenTab', icon: 'reload', kbd: 'Ctrl+Shift+T' },
+    { id: 'reopen-window', key: 'ui.reopenWindow', icon: 'window', when: () => !!S.closedWindow },
+    { id: 'duplicate-tab', key: 'menu.duplicate', icon: 'plus', kbd: 'Ctrl+Shift+K', when: () => { const t = active(); return !!(t && /^https?:/i.test(t.url)); } },
     { id: 'tab-group', key: 'cmd.tabGroup', icon: 'group' },
     { id: 'split-toggle', key: 'cmd.splitToggle', icon: 'split' },
     { id: 'split-swap', key: 'split.swap', icon: 'swap', when: () => !!S.split },
@@ -2090,7 +2121,7 @@
     if (Overlay.name === 'shield') els.shieldPop.innerHTML = shieldHtml();
     // the panel is about one site: another tab or another site closes it
     if (Overlay.name === 'site' && (activeChanged || !s.siteShield || s.siteShield.site !== siteOpenFor)) Overlay.close('site');
-    if (Overlay.name === 'downloads') els.dlPop.innerHTML = downloadsHtml();
+    if (Overlay.name === 'downloads') refreshDownloads();
     if (Overlay.name === 'menu') {
       const z = els.menu.querySelector('.zoom-val');
       if (z && t) z.textContent = `${t.zoom}%`;

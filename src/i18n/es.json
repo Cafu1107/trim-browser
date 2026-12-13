@@ -994,5 +994,8 @@
   "set.syncErrShort": "La frase necesita al menos {n} caracteres.",
   "set.syncErrMatch": "No coinciden.",
   "set.syncErrNoFolder": "Primero elige una carpeta.",
-  "set.syncErrNone": "Elige al menos una cosa para sincronizar."
+  "set.syncErrNone": "Elige al menos una cosa para sincronizar.",
+  "ui.reopenWindow": "Reabrir ventana cerrada",
+  "dl.search": "Buscar en descargas",
+  "dl.noMatch": "No hay descargas que coincidan"
 }

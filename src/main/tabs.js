@@ -304,7 +304,7 @@ class TabManager {
     const i = this.indexOf(tab);
     const url = tab.displayUrl || tab.url;
     if (!forget && !url.startsWith(NEWTAB)) {
-      this.closed.push({ key: ++this.closedSeq, url, title: tab.title, favicon: tab.favicon, index: i, groupId: tab.groupId || null, pinned: !!tab.pinned });
+      this.closed.push({ key: ++this.closedSeq, url, title: tab.title, favicon: tab.favicon, index: i, groupId: tab.groupId || null, pinned: !!tab.pinned, at: Date.now() });
       if (this.closed.length > 25) this.closed.shift();
     }
     const partner = this.partner(tab);

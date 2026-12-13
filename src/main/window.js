@@ -293,6 +293,14 @@ class Window {
     if (this.ui && !this.ui.webContents.isDestroyed()) this.ui.webContents.send(channel, data);
   }
 
+  // The window Ctrl+Shift+T brings back, when one was closed after this window's last closed tab.
+  closedWindowNext() {
+    if (this.private) return null;
+    const win = this.core.lastClosedWindow();
+    const tab = this.tabs.closed[this.tabs.closed.length - 1];
+    return win && (!tab || win.at > (tab.at || 0)) ? win : null;
+  }
+
   buildState() {
     return {
       tabs: this.tabs.snapshot(),
@@ -302,7 +310,9 @@ class Window {
       settings: this.core.publicSettings(),
       downloads: this.profile.downloads.snapshot(),
       fullscreen: this.htmlFullscreen,
-      canReopen: this.tabs.closed.length > 0,
+      canReopen: this.tabs.closed.length > 0 || !!this.closedWindowNext(),
+      reopenWindow: !!this.closedWindowNext(),
+      closedWindow: !this.private && !!this.core.lastClosedWindow(),
       blockedTotal: this.core.stores.stats.data.blockedTotal,
       private: this.private,
       theme: this.core.theme(this),
@@ -999,7 +1009,16 @@ class Window {
         if (a && a.url) this.focusPage(); else this.focusAddress();
       },
       'close-tab': (id) => tabs.close(typeof id === 'number' ? id : tabs.activeId),
-      'reopen-tab': (key) => tabs.reopen(Number.isInteger(key) ? key : undefined),
+      'reopen-tab': (key) => {
+        if (Number.isInteger(key)) tabs.reopen(key);
+        else if (this.closedWindowNext()) this.core.reopenWindow();
+        else tabs.reopen();
+      },
+      'reopen-window': () => { if (!this.private) this.core.reopenWindow(); },
+      'duplicate-tab': () => {
+        const t = tabs.active;
+        if (t) tabs.create(t.displayUrl || t.url, { index: tabs.indexOf(t) + 1 });
+      },
       'activate-tab': (id) => { tabs.activate(id); this.focusPageOrAddress(); },
       'next-tab': () => this.cycle(1),
       'prev-tab': () => this.cycle(-1),

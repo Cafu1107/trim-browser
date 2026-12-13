@@ -994,5 +994,8 @@
   "set.syncErrShort": "Parola en az {n} karakter olmalı.",
   "set.syncErrMatch": "İki parola aynı değil.",
   "set.syncErrNoFolder": "Önce bir klasör seç.",
-  "set.syncErrNone": "Eşitlenecek en az bir şey seç."
+  "set.syncErrNone": "Eşitlenecek en az bir şey seç.",
+  "ui.reopenWindow": "Kapatılan pencereyi yeniden aç",
+  "dl.search": "İndirmelerde ara",
+  "dl.noMatch": "Eşleşen indirme yok"
 }

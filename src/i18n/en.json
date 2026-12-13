@@ -994,5 +994,8 @@
   "set.syncErrShort": "The passphrase needs at least {n} characters.",
   "set.syncErrMatch": "The two don't match.",
   "set.syncErrNoFolder": "Choose a folder first.",
-  "set.syncErrNone": "Choose at least one thing to sync."
+  "set.syncErrNone": "Choose at least one thing to sync.",
+  "ui.reopenWindow": "Reopen closed window",
+  "dl.search": "Search downloads",
+  "dl.noMatch": "No matching downloads"
 }

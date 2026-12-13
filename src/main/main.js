@@ -71,6 +71,7 @@ let normalProfile = null;
 let vault = null; // the password manager (passwords.js)
 let reading = null; // the reading list (reading.js)
 let sync = null; // bookmark and password sync between computers (sync.js)
+const closedWindows = []; // { data: sessionData, at } of normal windows closed while others stayed open
 let privateProfile = null;
 let privateSeq = 0;
 const windows = [];
@@ -197,6 +198,15 @@ function windowClosing(w) {
   const b = w.bounds();
   if (b) { S().windowBounds = b; stores.settings.save(); }
   if (!windows.some((x) => x !== w && !x.private && !x.closing)) lastClosed = w.discardSession ? null : w.sessionData();
+  else if (!w.discardSession) {
+    // closed while other windows stay: Ctrl+Shift+T can bring it back
+    const d = w.sessionData();
+    if (d.tabs.some((t) => !/^trim:\/\/newtab/i.test(t.url))) {
+      closedWindows.push({ data: d, at: Date.now() });
+      if (closedWindows.length > 5) closedWindows.shift();
+      for (const x of windows) if (x !== w && !x.closing) x.changed();
+    }
+  }
   saveSession();
 }
 
@@ -1027,6 +1037,14 @@ const core = {
   get vault() { return vault; },
   get reading() { return reading; },
   get sync() { return sync; },
+  lastClosedWindow: () => closedWindows[closedWindows.length - 1] || null,
+  reopenWindow: () => {
+    const c = closedWindows.pop();
+    if (!c) return false;
+    openWindow({ restore: c.data, bounds: c.data.bounds });
+    for (const x of windows) x.changed();
+    return true;
+  },
   batterySaving,
   setSetting,
   t: (key, vars) => i18n.t(key, vars),

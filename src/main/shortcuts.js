@@ -26,7 +26,6 @@ function matchShortcut(input) {
       case 'Equal': case 'NumpadAdd': return ['zoom-in'];
       case 'Minus': case 'NumpadSubtract': return ['zoom-out'];
       case 'Digit0': case 'Numpad0': return ['zoom-reset'];
-      case 'KeyK': return ['palette'];
       case 'KeyP': return ['print'];
       case 'KeyJ': return ['downloads'];
       case 'Comma': return shift ? ['toggle-layout'] : ['settings'];
@@ -39,6 +38,7 @@ function matchShortcut(input) {
       case 'KeyB': return shift ? ['toggle-bookmarks-bar'] : null;
       case 'KeyA': return shift ? ['tab-search'] : null;
       case 'KeyE': return shift ? ['panel-toggle'] : null;
+      case 'KeyK': return shift ? ['duplicate-tab'] : ['palette'];
       case 'KeyM': return shift ? null : ['mute-active'];
       default: {
         const m = /^Digit([1-9])$/.exec(code);

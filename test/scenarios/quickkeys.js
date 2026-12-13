@@ -1,7 +1,9 @@
 'use strict';
-// Shortcuts and the download note: Ctrl+Shift+E opens and closes the side panel (from a page
-// and from the toolbar), Ctrl+M mutes and unmutes the active tab with a note, and a finished
-// download shows a note whose button shows the file in its folder.
+// Shortcuts and small helpers: Ctrl+Shift+E opens and closes the side panel (from a page and
+// from the toolbar), Ctrl+M mutes and unmutes the active tab with a note, a finished download
+// shows a note whose button shows the file in its folder, Ctrl+Shift+K duplicates the tab,
+// Ctrl+Shift+T brings back a closed window (or the tab closed after it), and the downloads list
+// gets a search box that survives its updates.
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
@@ -16,6 +18,8 @@ module.exports = async ({ api, wait, waitFor, ui, key, shot }) => {
   assert(k('KeyE', { ctrl: true }) === null, 'Ctrl+E stays with the page');
   assert(String(k('KeyM', { ctrl: true })) === 'mute-active', 'Ctrl+M');
   assert(k('KeyM', { ctrl: true, shift: true }) === null, 'Ctrl+Shift+M stays with the page');
+  assert(String(k('KeyK', { ctrl: true, shift: true })) === 'duplicate-tab', 'Ctrl+Shift+K');
+  assert(String(k('KeyK', { ctrl: true })) === 'palette', 'Ctrl+K still the palette');
 
   const srv = http.createServer((req, res) => { res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }); res.end('<title>Sayfa</title><p>merhaba</p>'); });
   await new Promise((r) => srv.listen(0, '127.0.0.1', r));
@@ -62,6 +66,50 @@ module.exports = async ({ api, wait, waitFor, ui, key, shot }) => {
     // --- a long name is shortened in the note
     w.downloadFinished({ id: 999, name: `${'a'.repeat(60)}.txt` });
     await waitFor(() => ui('document.querySelector("#toast .toast-text").textContent.includes("…")'), 'long name shortened');
+
+    // --- downloads search: five downloads, a query, an update while typing
+    for (let i = 0; i < 4; i++) { tabwc.downloadURL(`data:text/plain;charset=utf-8,${i}`); await wait(150); }
+    await waitFor(() => w.profile.downloads.snapshot().filter((x) => x.state === 'completed').length === 5, 'five downloads', 10000);
+    w.run('downloads');
+    await waitFor(() => ui('!!document.querySelector("#downloads-pop .dp-search")'), 'search box');
+    const pick = w.profile.downloads.snapshot()[1].name;
+    await ui(`(() => { const i = document.querySelector('#downloads-pop .dp-search'); i.focus(); i.value = ${JSON.stringify(pick)}; i.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+    await waitFor(() => ui('document.querySelectorAll("#downloads-pop .dl").length === 1'), 'one match');
+    w.changed();
+    await wait(300);
+    assert(await ui(`document.querySelector('#downloads-pop .dp-search').value === ${JSON.stringify(pick)} && document.activeElement === document.querySelector('#downloads-pop .dp-search') && document.querySelectorAll('#downloads-pop .dl').length === 1`), 'query and focus kept through an update');
+    await ui(`(() => { const i = document.querySelector('#downloads-pop .dp-search'); i.value = 'yokboyle'; i.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+    await waitFor(() => ui('document.querySelector("#downloads-pop .dp-empty") && document.querySelector("#downloads-pop .dp-empty").textContent === "Eşleşen indirme yok"'), 'no match note');
+    w.run('downloads'); // toggles it closed
+    await waitFor(() => ui('document.querySelector("#downloads-pop").hidden'), 'downloads closed');
+
+    // --- Ctrl+Shift+K duplicates the page next to it
+    const at = w.tabs.indexOf(w.tabs.active);
+    const n = w.tabs.tabs.length;
+    key(tabwc, 'K', ['control', 'shift']);
+    await waitFor(() => w.tabs.tabs.length === n + 1, 'duplicated');
+    await waitFor(() => w.tabs.tabs[at + 1].url === `${base}/`, 'the copy is next to it');
+
+    // --- a closed window comes back; a tab closed after it comes back first
+    const w2 = api.openWindow({ urls: [`${base}/ikinci`] });
+    await waitFor(() => w2.tabs.tabs.some((t) => t.url === `${base}/ikinci` && !t.loading), 'second window');
+    w2.win.close();
+    await waitFor(() => !api.windows.includes(w2), 'second window closed');
+    assert(w.buildState().reopenWindow && w.buildState().closedWindow, 'next Ctrl+Shift+T is the window');
+    await wait(20);
+    w.run('close-tab'); // the copy
+    await waitFor(() => w.tabs.tabs.length === n, 'copy closed');
+    assert(!w.buildState().reopenWindow && w.buildState().closedWindow, 'now the tab comes first');
+    const tabNow = w.tabs.active.view.webContents;
+    key(tabNow, 'T', ['control', 'shift']);
+    await waitFor(() => w.tabs.tabs.length === n + 1, 'tab reopened first');
+    key(w.tabs.active.view.webContents, 'T', ['control', 'shift']);
+    await waitFor(() => api.windows.length === 2, 'window reopened');
+    const w3 = api.windows.find((x) => x !== w);
+    await waitFor(() => w3.tabs.tabs.some((t) => t.url === `${base}/ikinci`), 'with its tab');
+    assert(!w.buildState().closedWindow, 'nothing left to reopen');
+    w3.win.close();
+    await waitFor(() => api.windows.length === 1, 'closed again');
   } finally {
     shell.showItemInFolder = orig;
     srv.close();
