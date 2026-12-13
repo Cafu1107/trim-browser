@@ -889,5 +889,8 @@
   "ws.new": "New workspace",
   "ws.note": "Tabs in other workspaces sleep and come back when you switch.",
   "ws.intro": "Keep separate sets of tabs, for work and home for example. Only the open workspace uses memory.",
-  "ws.moveTab": "Move to workspace"
+  "ws.moveTab": "Move to workspace",
+  "set.batterySaver": "Battery saver",
+  "set.batterySaverDesc": "On battery power: tabs sleep after 5 minutes at most, fewer animations, tab previews without pictures",
+  "set.batteryNow": "Running on battery: battery saver is on now."
 }

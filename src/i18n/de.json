@@ -889,5 +889,8 @@
   "ws.new": "Neuer Arbeitsbereich",
   "ws.note": "Tabs in anderen Arbeitsbereichen schlafen und kommen beim Wechseln zurück.",
   "ws.intro": "Getrennte Tab-Sätze, etwa für Arbeit und Zuhause. Nur der offene Bereich belegt Speicher.",
-  "ws.moveTab": "In Arbeitsbereich verschieben"
+  "ws.moveTab": "In Arbeitsbereich verschieben",
+  "set.batterySaver": "Energiesparmodus",
+  "set.batterySaverDesc": "Im Akkubetrieb: Tabs schlafen nach höchstens 5 Minuten, weniger Animationen, Tab-Vorschau ohne Bild",
+  "set.batteryNow": "Akkubetrieb: Der Energiesparmodus ist jetzt aktiv."
 }

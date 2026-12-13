@@ -61,6 +61,7 @@ const DEFAULT_SETTINGS = {
   translateTo: '', // '' = the UI language
   autoUpdate: true, // check GitHub Releases for a new version every few hours (installed app only)
   alwaysShowDownloads: false,
+  batterySaver: true, // on battery power: tabs sleep after 5 minutes, fewer animations, previews without pictures
   tabPreview: 'auto', // card on tab hover: auto (picture with full animations, text when reduced) | image | text | off
   bookmarksBar: false,
   readerSize: 19,
@@ -111,6 +112,7 @@ const SCHEMA = {
   autoUpdate: bool,
   alwaysShowDownloads: bool,
   tabPreview: oneOf('auto', 'image', 'text', 'off'),
+  batterySaver: bool,
   bookmarksBar: bool,
   readerSize: oneOf(15, 16, 17, 18, 19, 20, 22, 24, 26, 28),
   readerFont: oneOf('serif', 'sans'),

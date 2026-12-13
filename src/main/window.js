@@ -285,6 +285,7 @@ class Window {
       translateTo: this.translateTarget(),
       extensions: this.extensionState(),
       workspaces: this.workspaceState(),
+      battery: this.core.batterySaving(),
     };
   }
 
@@ -674,7 +675,7 @@ class Window {
   // pointer comes to the tab strip; the card shows the last picture.
   previewImages() {
     const v = this.S.tabPreview;
-    return v === 'image' || (v === 'auto' && this.S.animations === 'full');
+    return v === 'image' || (v === 'auto' && this.S.animations === 'full' && !this.core.batterySaving());
   }
   async captureThumb(tab, minAge = 0) {
     if (!tab || !tab.view || !this.tabs.attached.has(tab.view) || !this.previewImages()) return;

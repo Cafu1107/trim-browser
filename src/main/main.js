@@ -3,7 +3,7 @@
 // and trim:// pages. Everything about a single window lives in window.js.
 const path = require('path');
 const fs = require('fs');
-const { app, BaseWindow, session, protocol, ipcMain, Menu, nativeTheme, webContents, dialog, net } = require('electron');
+const { app, BaseWindow, session, protocol, ipcMain, Menu, nativeTheme, webContents, dialog, net, powerMonitor } = require('electron');
 
 if (process.env.TRIM_PROFILE) app.setPath('userData', path.resolve(process.env.TRIM_PROFILE));
 // Own taskbar identity, so Windows groups Trim's windows apart from other Electron apps.
@@ -356,8 +356,29 @@ function applyMode(mode) {
   return true;
 }
 
+// ---------------------------------------------------------------- battery saver
+// On battery power (and with the setting on) Trim behaves more like Optimize: tabs sleep
+// after 5 minutes at most, animations are reduced and hover previews take no pictures.
+let onBattery = false;
+const batterySaving = () => !!(stores && S().batterySaver && onBattery);
+function setOnBattery(v) {
+  if (onBattery === !!v) return;
+  onBattery = !!v;
+  for (const w of windows) { w.changed(); w.tabs.forEachInternal((wc) => wc.send('page:event', 'battery', onBattery)); }
+  if (batterySaving()) sweepTabs();
+}
+function sleepMinutes() {
+  const m = S().tabSleepMinutes;
+  return batterySaving() && m > 0 ? Math.min(m, 5) : m;
+}
+function sweepTabs() {
+  for (const w of windows) countSleep(w.tabs.sweep(sleepMinutes()));
+}
+
 function info() {
   return {
+    onBattery,
+    batterySaving: batterySaving(),
     platform: process.platform,
     recommend: modes.recommend(),
     presets: modes.PRESETS,
@@ -932,6 +953,7 @@ const core = {
   get bookmarks() { return bookmarks; },
   get vault() { return vault; },
   get reading() { return reading; },
+  batterySaving,
   t: (key, vars) => i18n.t(key, vars),
   colors,
   theme,
@@ -994,9 +1016,12 @@ async function start() {
   setInterval(() => adblock.load(), 6 * 3600 * 1000);
   updater.onChange(broadcastUpdate);
   updater.start(S().autoUpdate);
-  setInterval(() => {
-    for (const w of windows) countSleep(w.tabs.sweep(S().tabSleepMinutes));
-  }, 30_000);
+  setInterval(sweepTabs, 30_000);
+  try {
+    onBattery = powerMonitor.isOnBatteryPower();
+    powerMonitor.on('on-battery', () => setOnBattery(true));
+    powerMonitor.on('on-ac', () => setOnBattery(false));
+  } catch { /* no power information */ }
   resolveReady();
 }
 
@@ -1050,6 +1075,8 @@ module.exports = {
   get bookmarks() { return bookmarks; },
   get vault() { return vault; },
   get reading() { return reading; },
+  setOnBattery,
+  batterySaving,
   updater,
   settings: () => S(),
 };

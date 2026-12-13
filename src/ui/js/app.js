@@ -140,11 +140,13 @@
   window.addEventListener('resize', sendInsets);
 
   let lastLayout = null;
+  // fewer animations: the setting, or the battery saver while on battery power
+  const reducedMotion = () => !!S && (S.settings.animations === 'reduced' || !!S.battery);
   function applySettings(st) {
     const vertical = st.tabLayout === 'vertical';
     body.classList.toggle('layout-vertical', vertical);
     body.classList.toggle('layout-horizontal', !vertical);
-    body.classList.toggle('reduced', st.animations === 'reduced');
+    body.classList.toggle('reduced', st.animations === 'reduced' || !!(S && S.battery));
     body.classList.toggle('floating', !!st.floating);
     body.classList.toggle('sidebar-collapsed', !!st.sidebarCollapsed);
     body.classList.toggle('compact', st.density === 'compact');
@@ -437,7 +439,7 @@
   function previewMode() {
     const v = S && S.settings.tabPreview;
     if (!v) return 'off';
-    return v === 'auto' ? (S.settings.animations === 'full' ? 'image' : 'text') : v;
+    return v === 'auto' ? (reducedMotion() ? 'text' : 'image') : v;
   }
   const card = { id: null, timer: 0, quiet: null, seq: 0 };
   function hideCard(quiet = null) {
@@ -475,7 +477,7 @@
     els.tabCard.style.top = vertical ? `${Math.max(8, r.top)}px` : `${r.bottom + 6}px`;
     els.tabCard.style.setProperty('--origin', vertical ? 'left top' : `${Math.min(r.width / 2, w / 2)}px top`);
     const fresh = Overlay.name !== 'tab-card';
-    if (fresh) Overlay.open('tab-card', { el: els.tabCard, passthrough: true, animate: S.settings.animations !== 'reduced' });
+    if (fresh) Overlay.open('tab-card', { el: els.tabCard, passthrough: true, animate: !reducedMotion() });
     if (vertical) { // keep the card on screen next to low tabs
       const h = els.tabCard.offsetHeight;
       els.tabCard.style.top = `${Math.max(8, Math.min(window.innerHeight - h - 8, r.top))}px`;
@@ -1267,7 +1269,7 @@
       anchor = b || (els.bmMore.hidden ? anchor : els.bmMore);
     }
     anchorBelow(els.bmPop, anchor, 320);
-    Overlay.open('bookmark', { el: els.bmPop, animate: !!c.animate && S.settings.animations !== 'reduced', onClose: commitBookmark });
+    Overlay.open('bookmark', { el: els.bmPop, animate: !!c.animate && !reducedMotion(), onClose: commitBookmark });
     els.bpName.focus();
     els.bpName.select();
     if (edit.folder) return;
@@ -1393,7 +1395,7 @@
     els.grpPop.style.top = `${r.bottom + 6}px`;
     els.grpPop.style.left = `${left}px`;
     els.grpPop.style.setProperty('--origin', `${Math.max(12, r.left + Math.min(r.width, 40) / 2 - left)}px top`);
-    Overlay.open('group', { el: els.grpPop, animate: !!c.animate && S.settings.animations !== 'reduced', onClose: closeGroupEdit });
+    Overlay.open('group', { el: els.grpPop, animate: !!c.animate && !reducedMotion(), onClose: closeGroupEdit });
     els.gpName.focus();
     els.gpName.select();
   }
