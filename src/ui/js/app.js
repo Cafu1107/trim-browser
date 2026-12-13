@@ -1099,7 +1099,10 @@
     Overlay.open('palette', { el: els.palette, dim: true });
     els.palInput.focus();
     renderPalette();
-    pal.tabs = (await gz.query('tabs')) || [];
+    pal.closed = [];
+    const [tabs, closed] = await Promise.all([gz.query('tabs'), mode === 'tabs' ? gz.query('closed-tabs') : null]);
+    pal.tabs = tabs || [];
+    pal.closed = closed || [];
     if (Overlay.name === 'palette') renderPalette();
   }
 
@@ -1115,6 +1118,8 @@
     if (pal.mode === 'tabs') {
       pal.tabs.filter((t) => !q || matches(q, `${t.title} ${t.url}`)).slice(0, 60)
         .forEach((t) => items.push({ group: T('pal.tabs'), kind: 'tab', id: t.id, label: t.title || display(t.url) || T('ui.newTab'), sub: display(t.url), favicon: t.favicon, icon: 'tab', active: t.active }));
+      (pal.closed || []).filter((t) => !q || matches(q, `${t.title} ${t.url}`))
+        .forEach((t) => items.push({ group: T('pal.recentlyClosed'), kind: 'closed', key: t.key, label: t.title || display(t.url), sub: display(t.url), favicon: t.favicon, icon: 'reload' }));
       drawPalette(items);
       return;
     }
@@ -1164,6 +1169,7 @@
     if (it.kind === 'go') gz.cmd(alt ? 'new-tab' : 'navigate', alt ? { url: it.input } : { input: it.input });
     else if (it.kind === 'history') gz.cmd('navigate', { input: it.url });
     else if (it.kind === 'tab') gz.cmd('activate-tab', it.id);
+    else if (it.kind === 'closed') gz.cmd('reopen-tab', it.key);
     else if (it.id === 'downloads') openDownloads();
     else { gz.cmd(it.id, it.arg); if (!/^(find|new-tab|new-window|new-private-window|close-window|bookmark-page|tab-group|split-toggle|tab-search|save-page)$/.test(it.id)) gz.cmd('focus-page'); }
   }

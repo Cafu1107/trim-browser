@@ -206,6 +206,7 @@
   "pal.run": "ejecutar",
   "pal.close": "cerrar",
   "pal.tabs": "Pestañas",
+  "pal.recentlyClosed": "Cerradas recientemente",
   "pal.commands": "Comandos",
   "pal.history": "Historial",
   "pal.bookmarks": "Marcadores",

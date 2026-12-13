@@ -61,6 +61,21 @@ module.exports = async ({ api, wait, waitFor, ui, page, shot, log, run }) => {
     await ui(`document.getElementById('pal-input').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))`);
     await waitFor(() => (tabs.active.url || '').endsWith('/armut'), 'switched to armut', 3000);
 
+    // 3b. recently closed in tab search: close elma, then kiraz; reopen elma (not the last one)
+    for (const name of ['elma', 'kiraz']) run('close-tab', tabs.tabs.find((t) => t.url.endsWith(`/${name}`)).id);
+    await waitFor(() => tabs.tabs.length === 2, 'two closed');
+    api.current.onInput({ preventDefault() {} }, { type: 'keyDown', control: true, shift: true, code: 'KeyA' });
+    await waitFor(() => ui('!document.getElementById("palette").hidden && [...document.querySelectorAll("#pal-list .pal-group")].length === 2'), 'tabs and recently closed', 3000);
+    const all = await ui('document.getElementById("pal-list").innerText');
+    assert(all.indexOf('Son kapatılanlar') >= 0 && all.indexOf('kiraz') < all.indexOf('elma'), `most recent first (${all})`);
+    await ui(`(() => { const i = document.getElementById('pal-input'); i.value = 'elma'; i.dispatchEvent(new Event('input')); })()`);
+    await wait(200);
+    await ui(`document.getElementById('pal-input').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))`);
+    await waitFor(() => (tabs.active.url || '').endsWith('/elma') && tabs.tabs.length === 3, 'elma reopened', 3000);
+    assert(tabs.recentlyClosed().length === 1 && tabs.recentlyClosed()[0].url.endsWith('/kiraz'), 'kiraz still in the list');
+    run('activate-tab', tabs.tabs.find((t) => t.url.endsWith('/armut')).id);
+    await waitFor(() => (tabs.active.url || '').endsWith('/armut'), 'back on armut', 3000);
+
     // 4. view source opens next to the page
     const before = tabs.tabs.length;
     run('view-source');

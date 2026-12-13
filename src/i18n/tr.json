@@ -206,6 +206,7 @@
   "pal.run": "çalıştır",
   "pal.close": "kapat",
   "pal.tabs": "Sekmeler",
+  "pal.recentlyClosed": "Son kapatılanlar",
   "pal.commands": "Komutlar",
   "pal.history": "Geçmiş",
   "pal.bookmarks": "Yer imleri",

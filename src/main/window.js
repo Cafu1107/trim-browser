@@ -972,7 +972,7 @@ class Window {
         if (a && a.url) this.focusPage(); else this.focusAddress();
       },
       'close-tab': (id) => tabs.close(typeof id === 'number' ? id : tabs.activeId),
-      'reopen-tab': () => tabs.reopen(),
+      'reopen-tab': (key) => tabs.reopen(Number.isInteger(key) ? key : undefined),
       'activate-tab': (id) => { tabs.activate(id); this.focusPageOrAddress(); },
       'next-tab': () => this.cycle(1),
       'prev-tab': () => this.cycle(-1),

@@ -826,6 +826,7 @@ function setupIpc() {
     if (!w) return null;
     if (kind === 'suggest') return suggest(String(arg || ''), w);
     if (kind === 'tabs') return paletteTabs(w);
+    if (kind === 'closed-tabs') return w.tabs.recentlyClosed(10);
     if (kind === 'history') return w.private ? [] : stores.historyIndex.query(String(arg || ''), 8);
     if (kind === 'bookmarks') return bookmarks.search(String(arg || ''), 6).map((b) => ({ ...b, favicon: b.favicon || stores.historyIndex.faviconOf(b.url) }));
     if (kind === 'bookmark-folders') return bookmarks.folders();

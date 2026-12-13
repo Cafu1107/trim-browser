@@ -40,6 +40,7 @@ class TabManager {
     this.tabs = [];
     this.activeId = null;
     this.closed = [];
+    this.closedSeq = 0; // ids of closed-tab entries, so a list shown in the UI stays valid
     this.groups = new Map(); // id -> { id, title, color, collapsed }
     this.splits = new Map(); // id -> { id, ratio } ; both tabs of a pair carry splitId
     this.attached = new Set(); // views currently on screen
@@ -303,7 +304,7 @@ class TabManager {
     const i = this.indexOf(tab);
     const url = tab.displayUrl || tab.url;
     if (!forget && !url.startsWith(NEWTAB)) {
-      this.closed.push({ url, title: tab.title, favicon: tab.favicon, index: i, groupId: tab.groupId || null, pinned: !!tab.pinned });
+      this.closed.push({ key: ++this.closedSeq, url, title: tab.title, favicon: tab.favicon, index: i, groupId: tab.groupId || null, pinned: !!tab.pinned });
       if (this.closed.length > 25) this.closed.shift();
     }
     const partner = this.partner(tab);
@@ -344,9 +345,11 @@ class TabManager {
     this.activeId = null;
   }
 
-  reopen() {
-    const c = this.closed.pop();
-    if (!c) return;
+  // The last closed tab, or the one with this key (from recentlyClosed()).
+  reopen(key) {
+    const at = key == null ? this.closed.length - 1 : this.closed.findIndex((x) => x.key === key);
+    if (at < 0) return;
+    const [c] = this.closed.splice(at, 1);
     const t = this.create(c.url, { index: c.index, title: c.title, favicon: c.favicon, activate: false, pinned: c.pinned });
     // back into its group if that group is still there, next to it
     if (c.groupId && this._group(c.groupId) && !t.groupId) {
@@ -354,6 +357,11 @@ class TabManager {
       if ([this.tabs[i - 1], this.tabs[i + 1]].some((x) => x && x.groupId === c.groupId)) t.groupId = c.groupId;
     }
     this.activate(t.id);
+  }
+
+  // Most recent first, for "Recently closed" in tab search.
+  recentlyClosed(n = 10) {
+    return this.closed.slice(-n).reverse().map(({ key, url, title, favicon }) => ({ key, url, title, favicon }));
   }
 
   // `group` is the UI's hint at a group's edge: a group id to join it, null to stay out of it.

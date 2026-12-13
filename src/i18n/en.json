@@ -206,6 +206,7 @@
   "pal.run": "run",
   "pal.close": "close",
   "pal.tabs": "Tabs",
+  "pal.recentlyClosed": "Recently closed",
   "pal.commands": "Commands",
   "pal.history": "History",
   "pal.bookmarks": "Bookmarks",
