@@ -106,6 +106,7 @@ function createProfile(isPrivate) {
     cleanLinks: () => S().cleanLinks,
     gpc: () => S().gpc,
     safeBrowsing: () => S().safeBrowsing,
+    cookieNotices: () => S().hideCookieNotices,
     sites: profile.sites,
     onBlocked: (wcId) => {
       for (const w of windowsOf(profile)) {
@@ -311,9 +312,11 @@ function broadcastSettings() {
 }
 
 function applySideEffects(key) {
-  if (key === 'blockTrackers' || key === 'gpc') {
+  if (key === 'blockTrackers' || key === 'gpc' || key === 'hideCookieNotices') {
     for (const p of [normalProfile, privateProfile]) if (p) p.shield.sync();
   }
+  // the cookie lists are only downloaded once the option is on
+  if (key === 'hideCookieNotices' && S().hideCookieNotices) adblock.cookies.load();
   if (key === 'tabLayout' || key === 'density') windows.forEach((w) => w.applyColors());
   if (key.endsWith('OnExit')) markPendingClear();
   if (key === 'theme' || key === 'accent') { applyNativeTheme(); broadcastTheme(); }
@@ -1037,7 +1040,8 @@ async function start() {
   // Filter lists: cached engine now, fresh lists in the background when a week old.
   adblock.onChange((st) => { for (const w of windows) w.tabs.forEachInternal((wc) => wc.send('page:event', 'adblock', st)); });
   adblock.load();
-  setInterval(() => adblock.load(), 6 * 3600 * 1000);
+  if (S().hideCookieNotices) adblock.cookies.load();
+  setInterval(() => { adblock.load(); if (S().hideCookieNotices) adblock.cookies.load(); }, 6 * 3600 * 1000);
   badware.load().catch(() => {});
   setInterval(() => badware.load().catch(() => {}), 6 * 3600 * 1000);
   updater.onChange(broadcastUpdate);
@@ -1102,6 +1106,7 @@ module.exports = {
   get vault() { return vault; },
   get reading() { return reading; },
   badware,
+  adblock,
   setOnBattery,
   batterySaving,
   updater,

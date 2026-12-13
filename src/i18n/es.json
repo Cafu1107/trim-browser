@@ -904,6 +904,8 @@
   "ctx.qrCode": "Crear código QR para esta página",
   "set.safeBrowsing": "Aviso de sitios peligrosos",
   "set.safeBrowsingDesc": "Avisa antes de abrir sitios conocidos por malware, estafas y descargas falsas (lista badware de uBlock Origin, comprobada en este equipo)",
+  "set.cookieNotices": "Ocultar avisos de cookies",
+  "set.cookieNoticesDesc": "Oculta las ventanas de consentimiento de cookies; a menudo responde «rechazar» por ti (EasyList Cookie y la lista de cookies de uBlock Origin). No en sitios con el escudo desactivado.",
   "err.dangerTitle": "Este sitio puede ser peligroso",
   "err.dangerText": "{host} está en una lista de sitios conocidos por malware, estafas, descargas falsas o robo de credenciales. Trim lo detuvo antes de cargarlo.",
   "err.dangerTip1": "Si un mensaje o anuncio te trajo aquí, no confíes en él.",

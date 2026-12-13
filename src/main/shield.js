@@ -35,13 +35,14 @@ const GPC_SCRIPT = `try { Object.defineProperty(Navigator.prototype, 'globalPriv
 class Shield {
   // enabled / httpsOnly / cleanLinks / gpc: () => boolean (the settings); sites: Sites;
   // onBlocked(webContentsId)
-  constructor(session, { enabled, httpsOnly, cleanLinks = () => false, gpc = () => false, safeBrowsing = () => false, sites, onBlocked }) {
+  constructor(session, { enabled, httpsOnly, cleanLinks = () => false, gpc = () => false, safeBrowsing = () => false, cookieNotices = () => false, sites, onBlocked }) {
     this.session = session;
     this.enabled = enabled;
     this.httpsOnly = httpsOnly;
     this.cleanLinks = cleanLinks;
     this.gpc = gpc;
     this.safeBrowsing = safeBrowsing;
+    this.cookieNotices = cookieNotices;
     this.dangerAllowed = new Set(); // hosts the user chose to open anyway (until the app quits)
     this.dangers = new Map(); // webContentsId -> { url, at } of the page load we stopped
     this.cleaned = new Map(); // webContentsId -> { url, at } of the last address we cleaned
@@ -62,7 +63,7 @@ class Shield {
   // Follows the settings and the engine: the preloads only run while they can do something.
   // The scriptlet preload also carries the GPC signal, so it runs for either.
   sync() {
-    const blocking = this.enabled() && !!adblock.engine;
+    const blocking = (this.enabled() && !!adblock.engine) || (this.cookieNotices() && !!adblock.cookies.engine);
     // (always on: it also carries the sign-in script, and asks once per page)
     const want = [SCRIPTLET_PRELOAD, blocking ? COSMETIC_PRELOAD : null].filter(Boolean);
     if (this.preloadIds && want.join() === this.preloadFiles.join()) return;
@@ -92,6 +93,19 @@ class Shield {
     return this.enabled() && this.sites.shieldOn(siteOf(topUrl));
   }
 
+  // Cookie notices are hidden on this page: the option is on and the site's shield is not off.
+  cookiesFor(topUrl) {
+    return this.cookieNotices() && this.sites.shieldOn(siteOf(topUrl));
+  }
+
+  // The engines whose rules apply on this page: ads and trackers, cookie notices.
+  enginesFor(topUrl) {
+    const list = [];
+    if (adblock.engine && this.activeFor(topUrl)) list.push(adblock.engine);
+    if (adblock.cookies.engine && this.cookiesFor(topUrl)) list.push(adblock.cookies.engine);
+    return list;
+  }
+
   // The page a request belongs to (top) and the document that made it (source).
   _context(d) {
     const frame = get(() => d.frame);
@@ -108,19 +122,28 @@ class Shield {
       return up.redirectURL || up.cancel ? up : this._clean(d);
     }
     const { top, source } = this._context(d);
-    if (!this.activeFor(top)) return {};
+    const ads = this.activeFor(top);
+    const cookies = adblock.cookies.engine && this.cookiesFor(top) ? adblock.cookies.engine : null;
+    if (!ads && !cookies) return {};
+    const req = () => Request.fromRawDetails({
+      url: d.url, sourceUrl: source, type: d.resourceType || 'other', requestId: String(d.id), tabId: d.webContentsId,
+    });
     const engine = adblock.engine;
-    if (engine) {
-      const { match, redirect, exception } = engine.match(Request.fromRawDetails({
-        url: d.url, sourceUrl: source, type: d.resourceType || 'other', requestId: String(d.id), tabId: d.webContentsId,
-      }));
+    if (ads && engine) {
+      const { match, redirect, exception } = engine.match(req());
       if (redirect) { this.onBlocked(d.webContentsId); return { redirectURL: redirect.dataUrl }; }
       if (match) { this.onBlocked(d.webContentsId); return { cancel: true }; }
       if (exception) return {}; // the lists explicitly allow it (site would break otherwise)
     }
-    if (fallbackMatch(hostOf(d.url), hostOf(top) || hostOf(source))) {
+    if (ads && fallbackMatch(hostOf(d.url), hostOf(top) || hostOf(source))) {
       this.onBlocked(d.webContentsId);
       return { cancel: true };
+    }
+    // consent-banner scripts (not counted as blocked ads)
+    if (cookies) {
+      const { match, redirect } = cookies.match(req());
+      if (redirect) return { redirectURL: redirect.dataUrl };
+      if (match) return { cancel: true };
     }
     return {};
   }
@@ -243,11 +266,11 @@ class Shield {
 // session with blocking on get answers; the URL is taken from the frame, not from the message.
 function cosmeticTarget(e) {
   const shield = bySession.get(e.sender.session);
-  const engine = adblock.engine;
-  if (!shield || !engine || e.senderFrame !== e.sender.mainFrame) return null;
+  if (!shield || e.senderFrame !== e.sender.mainFrame) return null;
   const url = get(() => e.senderFrame.url);
-  if (!isWeb(url) || !shield.activeFor(url)) return null;
-  return { engine, url };
+  if (!isWeb(url)) return null;
+  const engines = shield.enginesFor(url);
+  return engines.length ? { engines, url } : null;
 }
 
 const strings = (a) => (Array.isArray(a) ? a.filter((x) => typeof x === 'string').slice(0, 5000) : undefined);
@@ -255,25 +278,27 @@ const strings = (a) => (Array.isArray(a) ? a.filter((x) => typeof x === 'string'
 async function injectCosmetics(e, _claimedUrl, msg) {
   const hit = cosmeticTarget(e);
   if (!hit) return;
-  const { engine, url } = hit;
+  const { engines, url } = hit;
   const req = Request.fromRawDetails({ url, type: 'mainFrame' });
   const first = msg === undefined;
-  const { active, styles, scripts } = engine.getCosmeticsFilters({
-    url,
-    hostname: req.hostname || '',
-    domain: req.domain || '',
-    classes: first ? undefined : strings(msg && msg.classes),
-    hrefs: first ? undefined : strings(msg && msg.hrefs),
-    ids: first ? undefined : strings(msg && msg.ids),
-    getBaseRules: first,
-    getInjectionRules: false, // scriptlets come from scriptletsFor(), earlier
-    getExtendedRules: false,
-    getRulesFromHostname: first,
-    getRulesFromDOM: !first,
-    callerContext: { frameId: e.frameId, processId: e.processId, lifecycle: msg && msg.lifecycle },
-  });
-  if (active === false) return;
-  if (styles) e.sender.insertCSS(styles, { cssOrigin: 'user' }).catch(() => {});
+  for (const engine of engines) {
+    const { active, styles } = engine.getCosmeticsFilters({
+      url,
+      hostname: req.hostname || '',
+      domain: req.domain || '',
+      classes: first ? undefined : strings(msg && msg.classes),
+      hrefs: first ? undefined : strings(msg && msg.hrefs),
+      ids: first ? undefined : strings(msg && msg.ids),
+      getBaseRules: first,
+      getInjectionRules: false, // scriptlets come from scriptletsFor(), earlier
+      getExtendedRules: false,
+      getRulesFromHostname: first,
+      getRulesFromDOM: !first,
+      callerContext: { frameId: e.frameId, processId: e.processId, lifecycle: msg && msg.lifecycle },
+    });
+    if (active === false) return; // the page is allow-listed ($document / #@#^)
+    if (styles) e.sender.insertCSS(styles, { cssOrigin: 'user' }).catch(() => {});
+  }
 }
 
 // Asked synchronously by preload/scriptlets.js as a page starts: the scriptlets for its URL, bundled.
@@ -285,20 +310,24 @@ function scriptletsFor(e) {
   const gpc = (shield && shield.gpc() && top ? GPC_SCRIPT : '') + (top && signin.isSignIn(get(() => e.senderFrame.url)) ? signin.PAGE_SCRIPT : '');
   const hit = cosmeticTarget(e);
   if (!hit) return gpc;
-  const { engine, url } = hit;
+  const { engines, url } = hit;
   const req = Request.fromRawDetails({ url, type: 'mainFrame' });
-  const { active, scripts } = engine.getCosmeticsFilters({
-    url,
-    hostname: req.hostname || '',
-    domain: req.domain || '',
-    getBaseRules: false,
-    getInjectionRules: true,
-    getExtendedRules: false,
-    getRulesFromHostname: true,
-    getRulesFromDOM: false,
-    callerContext: { frameId: e.frameId, processId: e.processId },
-  });
-  if (active === false) return gpc;
+  const scripts = [];
+  for (const engine of engines) {
+    const r = engine.getCosmeticsFilters({
+      url,
+      hostname: req.hostname || '',
+      domain: req.domain || '',
+      getBaseRules: false,
+      getInjectionRules: true,
+      getExtendedRules: false,
+      getRulesFromHostname: true,
+      getRulesFromDOM: false,
+      callerContext: { frameId: e.frameId, processId: e.processId },
+    });
+    if (r.active === false) return gpc;
+    if (r.scripts) scripts.push(...r.scripts);
+  }
   const extra = process.env.TRIM_TEST && testScriptlets.get(req.hostname);
   return gpc + scriptletBundle(extra ? [...scripts, ...extra] : scripts);
 }
@@ -328,11 +357,12 @@ function setupIpc() {
   });
   ipcMain.handle('@ghostery/adblocker/is-mutation-observer-enabled', (e) => {
     const hit = cosmeticTarget(e);
-    return !!(hit && hit.engine.config.enableMutationObserver);
+    return !!(hit && hit.engines.some((x) => x.config.enableMutationObserver));
   });
 }
 
 // The engine changed (loaded, updated): every session follows.
 adblock.onChange(() => { for (const s of bySession.values()) s.sync(); });
+adblock.cookies.onChange(() => { for (const s of bySession.values()) s.sync(); });
 
 module.exports = { Shield, httpsExempt, scriptletBundle, testScriptlets };
