@@ -10,9 +10,9 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Cafu1107/trim-browser/releases/latest/download/Trim-Setup-0.3.0.exe"><img src="https://img.shields.io/badge/Download_for_Windows-Trim_0.3.0-8f9bff?style=for-the-badge&logo=windows&logoColor=white" alt="Download Trim for Windows"></a>
+  <a href="https://github.com/Cafu1107/trim-browser/releases/latest/download/Trim-Setup-0.3.1.exe"><img src="https://img.shields.io/badge/Download_for_Windows-Trim_0.3.1-8f9bff?style=for-the-badge&logo=windows&logoColor=white" alt="Download Trim for Windows"></a>
   <br>
-  <a href="https://cafu1107.github.io/trim-browser/">Website</a> · <a href="https://github.com/Cafu1107/trim-browser/releases/tag/v0.3.0">Release notes</a>
+  <a href="https://cafu1107.github.io/trim-browser/">Website</a> · <a href="https://github.com/Cafu1107/trim-browser/releases/tag/v0.3.1">Release notes</a>
 </p>
 
 <p align="center">
@@ -60,16 +60,17 @@ Ad and tracker blocking is on in both.
 
 | | |
 |---|---|
-| ⚡ **Light on resources** | Idle tabs are unloaded to free memory; restored sessions open asleep. A task manager (Shift+Esc) shows the memory and CPU of every process. |
-| 🛡️ **Private by default** | Ad and tracker blocking with the EasyList, EasyPrivacy and uBlock Origin lists, switchable per site. Tracking tags (`utm_`, `fbclid`, …) taken off links, and Global Privacy Control sent. HTTPS-only mode with a warning page. Secure DNS (DNS over HTTPS: automatic, Cloudflare, Quad9, Google or AdGuard), WebRTC IP protection, optional blocking of third-party cookies. Optional clearing of history, cache and cookies on exit. Private windows. |
+| ⚡ **Light on resources** | Idle tabs are unloaded to free memory; restored sessions open asleep. On battery power tabs sleep sooner and animations calm down. A task manager (Shift+Esc) shows the memory and CPU of every process. |
+| 🛡️ **Private by default** | Ad and tracker blocking with the EasyList, EasyPrivacy and uBlock Origin lists, switchable per site. Tracking tags (`utm_`, `fbclid`, …) taken off links, and Global Privacy Control sent. HTTPS-only mode with a warning page. Secure DNS (DNS over HTTPS: automatic, Cloudflare, Quad9, Google or AdGuard), WebRTC IP protection, optional blocking of third-party cookies. Cookie consent pop-ups hidden (often answered with "reject"). A warning before sites known for malware, scams and fake downloads (uBlock Origin's badware list, checked on this computer). Optional clearing of history, cache and cookies on exit. Private windows. |
 | 🔑 **Passwords** | A built-in password manager: offers to save after you sign in, fills a site's saved sign-in, suggests strong passwords, and checks for weak, reused and leaked ones (Have I Been Pwned, k-anonymity, only when you ask). Encrypted with your Windows account (DPAPI) and kept on this computer. CSV import and export for Chrome, Edge, Firefox, Bitwarden and Proton Pass. |
 | 🧩 **Chrome extensions** | Install from the Chrome Web Store (Trim lists what an extension can do and asks first). Toolbar buttons and popups; tested with Bitwarden, Proton Pass and Dark Reader. |
-| 🔒 **Site panel** | Click the lock in the address bar: the connection, the site's camera, microphone, location and notification permissions, and a button that deletes its cookies and stored data. |
-| 🗂️ **Tabs your way** | Vertical or horizontal tabs, pinned tabs, named and colored tab groups, split view with a draggable divider, command palette, reopen closed tabs. |
-| 📖 **Reading** | Reader mode (F9) with font, size, width and light, dark or paper themes. Picture-in-picture for videos. Page translation on request (Google Translate). |
-| 🧰 **Tools** | Screenshots of an area, the visible part or the whole page (Ctrl+Shift+S). Tab search (Ctrl+Shift+A). A calculator in the address bar, and site search shortcuts such as `@yt cats` or `@w Istanbul`. Save page as HTML or MHTML, view page source. |
+| 🔒 **Site panel** | Click the lock in the address bar: the connection, who issued the site's certificate and until when, the site's camera, microphone, location and notification permissions, and a button that deletes its cookies and stored data. |
+| 🗂️ **Tabs your way** | Vertical or horizontal tabs, pinned tabs, named and colored tab groups, split view with a draggable divider, workspaces (separate sets of tabs in one window), a preview when you hover a tab, command palette, recently closed tabs in tab search, bookmark all tabs. |
+| 🧭 **Side panel** | Keep WhatsApp, Telegram, a translator, a calendar or any site open on the right, next to your tabs. Only the open app is loaded, and closing the panel frees it. |
+| 📖 **Reading** | A reading list for later (unread pages also on the new tab page). Reader mode (F9) with font, size, width and light, dark or paper themes. Picture-in-picture for videos. Page translation on request (Google Translate). |
+| 🧰 **Tools** | Screenshots of an area, the visible part or the whole page (Ctrl+Shift+S). Tab search (Ctrl+Shift+A). A calculator in the address bar, and site search shortcuts such as `@yt cats` or `@w Istanbul`. Save page as HTML or MHTML, view page source. A media button for tabs playing sound, a QR code to open the page on a phone, "Copy link to highlight" for selected text, match case in find. Optional search engine suggestions (off by default). Download folder of your choice, or ask each time. |
 | 🌙 **Dark sites** | With a dark theme, pages that have no dark mode of their own are darkened, so a white search page no longer flashes at night. Off per site from the right-click menu. |
-| 🎨 **Looks** | System, Night, Day, Ocean, Forest, Ember and Sand themes, accent colors, compact density, new tab backgrounds (including your own image). |
+| 🎨 **Looks** | System, Night, Day, Ocean, Forest, Ember and Sand themes, accent colors, compact density, new tab backgrounds (including your own image), a default page zoom and a zoom remembered per site. |
 | 🔖 **History and bookmarks** | Searchable history, bookmarks bar and folders, import from Chrome, Edge and Brave. |
 | 🌍 **Languages** | English, Türkçe, Deutsch, Español. |
 | 🔄 **Updates** | New versions download from GitHub Releases in the background and install on the next restart. Can be turned off in Settings. |
@@ -87,7 +88,7 @@ Ad and tracker blocking is on in both.
 
 ## Getting started
 
-1. Download [Trim-Setup-0.3.0.exe](https://github.com/Cafu1107/trim-browser/releases/latest/download/Trim-Setup-0.3.0.exe) (Windows 10/11, 64-bit).
+1. Download [Trim-Setup-0.3.1.exe](https://github.com/Cafu1107/trim-browser/releases/latest/download/Trim-Setup-0.3.1.exe) (Windows 10/11, 64-bit).
 2. Run it. If Windows shows "Windows protected your PC", click **More info → Run anyway** (see the FAQ). It installs in a few seconds and opens Trim.
 3. Answer the setup screens, or press Enter on each one to take the suggested choice.
 
@@ -187,4 +188,4 @@ Bug reports and ideas are welcome in [Issues](https://github.com/Cafu1107/trim-b
 
 Bilgisayarına göre ayarlanan hafif bir masaüstü tarayıcı. İlk açılışta RAM ve işlemciye bakıp **Optimize** (boşta kalan sekmeleri 10 dakikada uyutur, sade arayüz) ya da **Gelişmiş** (dikey sekmeler, komut paleti, yüzen sayfa) modunu önerir; her ayar sonradan tek tek değiştirilebilir.
 
-Reklam ve izleyici engelleme, kendi şifre yöneticisi (kaydetme, otomatik doldurma, güçlü şifre önerisi, sızıntı kontrolü; Windows ile şifreli, yalnızca bu bilgisayarda), Chrome Web Mağazası'ndan eklenti kurma, güvenli DNS (DNS over HTTPS), WebRTC IP koruması, üçüncü taraf çerez engelleme, linklerden izleme eklerini temizleme, adres çubuğunda site paneli (izinler, site verilerini silme), yalnızca HTTPS modu, ekran görüntüsü, sayfa çevirisi, sekmelerde arama, adres çubuğunda hesap makinesi ve `@yt` gibi site arama kısayolları, sabitlenmiş sekmeler, sekme grupları, bölünmüş ekran, okuma modu, sitelere otomatik koyu mod, otomatik güncelleme, görev yöneticisi, temalar, Chrome/Edge/Brave'den yer imi aktarma ve gizli pencere içerir. Arayüz Türkçe, İngilizce, Almanca ve İspanyolca. [Kurulum dosyasını indir](https://github.com/Cafu1107/trim-browser/releases/latest/download/Trim-Setup-0.3.0.exe) (Windows 10/11, 64 bit). İmzasız olduğu için Windows "Bilgisayarınız korundu" uyarısı verirse **Ek bilgi → Yine de çalıştır**'a tıkla.
+Reklam ve izleyici engelleme, kendi şifre yöneticisi (kaydetme, otomatik doldurma, güçlü şifre önerisi, sızıntı kontrolü; Windows ile şifreli, yalnızca bu bilgisayarda), Chrome Web Mağazası'ndan eklenti kurma, güvenli DNS (DNS over HTTPS), WebRTC IP koruması, üçüncü taraf çerez engelleme, linklerden izleme eklerini temizleme, adres çubuğunda site paneli (izinler, site verilerini silme), yalnızca HTTPS modu, çerez uyarılarını gizleme, tehlikeli site uyarısı, sağda web uygulamaları için yan panel (WhatsApp, Telegram…), çalışma alanları, okuma listesi, sekme önizlemesi, medya düğmesi, sayfa için QR kodu, pil tasarrufu, site başına ve varsayılan yakınlaştırma, ekran görüntüsü, sayfa çevirisi, sekmelerde arama, adres çubuğunda hesap makinesi ve `@yt` gibi site arama kısayolları, sabitlenmiş sekmeler, sekme grupları, bölünmüş ekran, okuma modu, sitelere otomatik koyu mod, otomatik güncelleme, görev yöneticisi, temalar, Chrome/Edge/Brave'den yer imi aktarma ve gizli pencere içerir. Arayüz Türkçe, İngilizce, Almanca ve İspanyolca. [Kurulum dosyasını indir](https://github.com/Cafu1107/trim-browser/releases/latest/download/Trim-Setup-0.3.1.exe) (Windows 10/11, 64 bit). İmzasız olduğu için Windows "Bilgisayarınız korundu" uyarısı verirse **Ek bilgi → Yine de çalıştır**'a tıkla.
