@@ -2,6 +2,7 @@
 // Experience modes are just presets of individual settings. Any setting can be changed later;
 // when the settings stop matching a preset the mode becomes "custom".
 const os = require('os');
+const path = require('path');
 const { LANGS } = require('./translate');
 const themes = require('./themes');
 const { ENGINES, validCustomSearch, validHomePage } = require('./url');
@@ -65,6 +66,8 @@ const DEFAULT_SETTINGS = {
   autoUpdate: true, // check GitHub Releases for a new version every few hours (installed app only)
   alwaysShowDownloads: false,
   batterySaver: true, // on battery power: tabs sleep after 5 minutes, fewer animations, previews without pictures
+  downloadDir: '', // '' = the system's Downloads folder
+  askDownload: false, // ask where to save each download
   showPanel: true, // side panel button in the toolbar
   panelApps: [], // web apps of the side panel (urls), at most 8
   panelWidth: 420,
@@ -121,6 +124,8 @@ const SCHEMA = {
   alwaysShowDownloads: bool,
   tabPreview: oneOf('auto', 'image', 'text', 'off'),
   showPanel: bool,
+  downloadDir: (v) => v === '' || (typeof v === 'string' && v.length <= 1000 && path.isAbsolute(v)),
+  askDownload: bool,
   panelApps: panel.validApps,
   panelWidth: panel.validWidth,
   batterySaver: bool,

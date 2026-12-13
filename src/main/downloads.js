@@ -14,23 +14,36 @@ function uniquePath(dir, name) {
   return candidate;
 }
 
+// The folder in the settings, if it is still there; else the system's Downloads folder.
+function folderFor(dir) {
+  try { if (dir && path.isAbsolute(dir) && fs.statSync(dir).isDirectory()) return dir; } catch { /* gone */ }
+  return app.getPath('downloads');
+}
+
 class Downloads {
-  constructor(session, { changed, started }) {
+  // options(): { dir, ask } — the download folder ('' = default) and whether to ask each time
+  constructor(session, { changed, started, options = () => ({}) }) {
     this.list = [];
     this.items = new Map();
     this.changed = changed;
     this.started = started;
+    this.options = options;
     this._n = 0;
     session.on('will-download', (_e, item) => this._add(item));
   }
 
   _add(item) {
-    const target = uniquePath(app.getPath('downloads'), item.getFilename());
-    item.setSavePath(target);
+    const { dir, ask } = this.options() || {};
+    const target = uniquePath(folderFor(dir), item.getFilename());
+    // Asking: Chromium shows the save dialog (cancel = the download is cancelled); the entry
+    // stays out of the list until a place is chosen.
+    if (ask) item.setSaveDialogOptions({ defaultPath: target });
+    else item.setSavePath(target);
     const d = {
       id: ++this._n,
       name: path.basename(target),
       path: target,
+      pending: !!ask,
       url: item.getURL(),
       received: 0,
       total: item.getTotalBytes(),
@@ -43,20 +56,37 @@ class Downloads {
       const old = this.list.pop();
       this.items.delete(old.id);
     }
+    const placed = () => {
+      if (!d.pending) return;
+      const p = item.getSavePath();
+      if (!p) return;
+      d.pending = false;
+      d.path = p;
+      d.name = path.basename(p);
+      this.started(d);
+    };
     item.on('updated', (_e, state) => {
+      placed();
       d.received = item.getReceivedBytes();
       d.total = item.getTotalBytes();
       d.state = state === 'interrupted' ? 'interrupted' : item.isPaused() ? 'paused' : 'progressing';
       this.changed();
     });
     item.once('done', (_e, state) => {
+      placed();
+      if (d.pending) { // the save dialog was cancelled: as if it never started
+        this.list = this.list.filter((x) => x !== d);
+        this.items.delete(d.id);
+        this.changed();
+        return;
+      }
       d.received = item.getReceivedBytes();
       d.state = state; // completed | cancelled | interrupted
       this.items.delete(d.id);
       this.changed();
     });
     this.changed();
-    this.started(d);
+    if (!d.pending) this.started(d);
   }
 
   action(id, what) {
@@ -81,8 +111,8 @@ class Downloads {
   }
 
   snapshot() {
-    return this.list.map(({ id, name, received, total, state }) => ({ id, name, received, total, state }));
+    return this.list.filter((d) => !d.pending).map(({ id, name, received, total, state }) => ({ id, name, received, total, state }));
   }
 }
 
-module.exports = { Downloads };
+module.exports = { Downloads, folderFor };

@@ -134,6 +134,21 @@
     </div>
   </section>
 
+  <section id="downloads-sec">
+    <h2>{{set.downloads}}</h2>
+    <div class="row">
+      <div><b>{{set.dlDir}}</b><span id="dl-dir" class="dl-dir"></span></div>
+      <div class="dl-acts">
+        <button class="btn" id="dl-dir-reset" hidden>{{set.dlDirReset}}</button>
+        <button class="btn" id="dl-dir-pick">{{set.dlDirPick}}</button>
+      </div>
+    </div>
+    <div class="row">
+      <div><b>{{set.askDownload}}</b><span>{{set.askDownloadDesc}}</span></div>
+      <button class="switch" data-key="askDownload" role="switch" aria-label="{{set.askDownload}}"></button>
+    </div>
+  </section>
+
   <section>
     <h2>{{set.privacy}}</h2>
     <div class="row">

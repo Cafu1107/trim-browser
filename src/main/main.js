@@ -26,7 +26,7 @@ const { createStores } = require('./store');
 const { Shield } = require('./shield');
 const { Sites, siteOf } = require('./sites');
 const adblock = require('./adblock');
-const { Downloads } = require('./downloads');
+const { Downloads, folderFor } = require('./downloads');
 const signin = require('./signin');
 const { Screenshots } = require('./screenshot');
 const { Extensions } = require('./extensions');
@@ -122,6 +122,7 @@ function createProfile(isPrivate) {
   profile.downloads = new Downloads(ses, {
     changed: () => windowsOf(profile).forEach((w) => w.changed()),
     started: (d) => { const w = focusedOf(profile); if (w) w.send('download-started', d); },
+    options: () => ({ dir: S().downloadDir, ask: S().askDownload }),
   });
   profile.permissions = permissions.install(ses, {
     getWindow: () => { const w = focusedOf(profile); return w && w.win; },
@@ -646,6 +647,17 @@ function run(name, arg) {
   else runApp(name, arg, null);
 }
 
+// ---------------------------------------------------------------- download folder
+async function pickDownloadDir(w) {
+  const r = await dialog.showOpenDialog(w.win, {
+    title: i18n.t('set.dlDir'),
+    defaultPath: folderFor(S().downloadDir),
+    properties: ['openDirectory', 'createDirectory'],
+  });
+  if (r.canceled || !r.filePaths[0]) return null;
+  return setSetting('downloadDir', r.filePaths[0]) ? publicSettings() : null;
+}
+
 // ---------------------------------------------------------------- passwords: import / export
 // A CSV from Chrome, Edge, Firefox, Bitwarden, Proton Pass… (url, username, password columns).
 async function importPasswords(w) {
@@ -792,6 +804,8 @@ function pageInvoke({ w, tab }, cmd, arg) {
       return src ? bookmarks.importChromium(src.file, src.name) : { ok: false, count: 0 };
     }
     case 'newtab-image': return setNewtabImage(arg);
+    case 'download-dir-pick': return pickDownloadDir(w);
+    case 'download-dir': return folderFor(S().downloadDir);
     case 'newtab-image-remove': return removeNewtabImage();
     case 'replay-onboarding':
       S().onboarded = false;

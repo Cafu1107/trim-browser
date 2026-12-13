@@ -509,6 +509,13 @@
   "set.bookmarksBarDesc": "Unter der Adressleiste. Tastenkürzel: Strg+Umschalt+B",
   "set.alwaysShowDownloads": "Download-Schaltfläche immer zeigen",
   "set.alwaysShowDownloadsDesc": "Wenn aus, erscheint sie erst nach einem Download.",
+  "set.downloads": "Downloads",
+  "set.dlDir": "Download-Ordner",
+  "set.dlDirDefault": "Standard: {path}",
+  "set.dlDirPick": "Ändern…",
+  "set.dlDirReset": "Standard verwenden",
+  "set.askDownload": "Bei jedem Download fragen, wo gespeichert wird",
+  "set.askDownloadDesc": "Wenn aus, landen Dateien direkt im Download-Ordner.",
 
   "err.docTitle": "Seite konnte nicht geladen werden",
   "err.unreachable": "Diese Seite ist nicht erreichbar",

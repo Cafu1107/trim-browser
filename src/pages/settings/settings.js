@@ -54,7 +54,21 @@
     }
     if (startInfo) $('#tp-note').hidden = !!s.blockThirdPartyCookies === startInfo.thirdPartyBlocked;
     $('#battery-note').hidden = !(onBattery && s.batterySaver);
+    renderDownloadDir();
   }
+  // the folder in use (the default one is shown by its real path too)
+  async function renderDownloadDir() {
+    const custom = settings.downloadDir;
+    $('#dl-dir-reset').hidden = !custom;
+    const dir = await api.invoke('download-dir');
+    $('#dl-dir').textContent = custom ? dir : T('set.dlDirDefault', { path: dir });
+    $('#dl-dir').title = dir;
+  }
+  $('#dl-dir-pick').addEventListener('click', async () => {
+    const s = await api.invoke('download-dir-pick');
+    if (s) { settings = s; render(); }
+  });
+  $('#dl-dir-reset').addEventListener('click', () => set('downloadDir', ''));
   let onBattery = false;
   let startInfo = null;
 

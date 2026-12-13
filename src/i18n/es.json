@@ -509,6 +509,13 @@
   "set.bookmarksBarDesc": "Debajo de la barra de direcciones. Atajo: Ctrl+Mayús+B",
   "set.alwaysShowDownloads": "Mostrar siempre el botón de descargas",
   "set.alwaysShowDownloadsDesc": "Si está desactivado, solo aparece cuando descargas algo.",
+  "set.downloads": "Descargas",
+  "set.dlDir": "Carpeta de descargas",
+  "set.dlDirDefault": "Predeterminada: {path}",
+  "set.dlDirPick": "Cambiar…",
+  "set.dlDirReset": "Usar la predeterminada",
+  "set.askDownload": "Preguntar dónde guardar cada archivo",
+  "set.askDownloadDesc": "Si está desactivado, los archivos van directamente a la carpeta de descargas.",
 
   "err.docTitle": "La página no se pudo cargar",
   "err.unreachable": "No se puede acceder a esta página",

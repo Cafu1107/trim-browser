@@ -509,6 +509,13 @@
   "set.bookmarksBarDesc": "Below the address bar. Shortcut: Ctrl+Shift+B",
   "set.alwaysShowDownloads": "Always show the downloads button",
   "set.alwaysShowDownloadsDesc": "When off, it only appears once you download something.",
+  "set.downloads": "Downloads",
+  "set.dlDir": "Download folder",
+  "set.dlDirDefault": "Default: {path}",
+  "set.dlDirPick": "Change…",
+  "set.dlDirReset": "Use default",
+  "set.askDownload": "Ask where to save each file",
+  "set.askDownloadDesc": "When off, files go straight to the download folder.",
 
   "err.docTitle": "Page didn't load",
   "err.unreachable": "This page can't be reached",
