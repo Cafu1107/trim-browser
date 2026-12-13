@@ -509,7 +509,7 @@ function activateTab(id) {
 // Every tab that may sleep (not the one on screen in its window, not playing sound).
 function sleepBackground() {
   let n = 0;
-  for (const w of windows) if (w.win) for (const t of w.tabs.tabs) if (w.tabs.sleep(t)) n++;
+  for (const w of windows) if (w.win) for (const t of w.tabs.tabs) if (!w.profile.sites.keepAwake(siteOf(t.displayUrl || t.url)) && w.tabs.sleep(t)) n++;
   countSleep(n);
   return n;
 }
@@ -776,6 +776,7 @@ function pageInvoke({ w, tab }, cmd, arg) {
       const site = String(a.site || '');
       if (a.name === 'shield') w.profile.sites.setShield(site, a.value === 'on');
       else if (a.name === 'dark') w.profile.sites.setDark(site, a.value === 'on');
+      else if (a.name === 'awake') w.profile.sites.setAwake(site, a.value === 'on');
       else w.profile.sites.setPermission(site, String(a.name || ''), a.value === 'allow' || a.value === 'block' ? a.value : null);
       return w.profile.sites.list();
     }

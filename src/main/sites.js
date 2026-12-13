@@ -23,9 +23,10 @@ const validSite = (s) => typeof s === 'string' && s.length > 0 && s.length <= 25
 class Sites {
   constructor(store, base = null) {
     this.store = store; // JsonStore, or null for an in-memory (private) profile
-    const src = store ? store.data : base ? { shieldOff: [...base.shieldOff], darkOff: [...base.darkOff], zoom: Object.fromEntries(base.zooms) } : {};
+    const src = store ? store.data : base ? { shieldOff: [...base.shieldOff], darkOff: [...base.darkOff], zoom: Object.fromEntries(base.zooms), awake: [...base.awake] } : {};
     this.shieldOff = new Set(Array.isArray(src.shieldOff) ? src.shieldOff.filter(validSite) : []);
     this.darkOff = new Set(Array.isArray(src.darkOff) ? src.darkOff.filter(validSite) : []);
+    this.awake = new Set(Array.isArray(src.awake) ? src.awake.filter(validSite) : []); // tabs of these sites never sleep on their own
     this.perms = new Map(); // site -> { camera: 'allow', ... }
     if (src.perms && typeof src.perms === 'object') {
       for (const [site, p] of Object.entries(src.perms)) {
@@ -50,6 +51,7 @@ class Sites {
       this.store.data.darkOff = [...this.darkOff];
       this.store.data.perms = Object.fromEntries(this.perms);
       this.store.data.zoom = Object.fromEntries(this.zooms);
+      this.store.data.awake = [...this.awake];
       this.store.save();
     }
     for (const fn of this.listeners) fn();
@@ -75,6 +77,18 @@ class Sites {
     if (!validSite(site) || this.darkOn(site) === !!on) return false;
     if (on) this.darkOff.delete(site);
     else this.darkOff.add(site);
+    this._changed();
+    return true;
+  }
+
+  // ---------------------------------------------------------------- keep awake (no tab sleeping)
+
+  keepAwake(site) { return !!site && this.awake.has(site); }
+
+  setAwake(site, on) {
+    if (!validSite(site) || this.keepAwake(site) === !!on) return false;
+    if (on) this.awake.add(site);
+    else this.awake.delete(site);
     this._changed();
     return true;
   }
@@ -115,15 +129,15 @@ class Sites {
 
   // Forget everything about a site (permissions, the ad-block and dark choices).
   reset(site) {
-    const had = this.perms.delete(site) | this.shieldOff.delete(site) | this.darkOff.delete(site) | this.zooms.delete(site);
+    const had = this.perms.delete(site) | this.shieldOff.delete(site) | this.darkOff.delete(site) | this.zooms.delete(site) | this.awake.delete(site);
     if (had) this._changed();
     return !!had;
   }
 
   // For the settings page: every site with a choice, alphabetical.
   list() {
-    const sites = new Set([...this.perms.keys(), ...this.shieldOff, ...this.darkOff, ...this.zooms.keys()]);
-    return [...sites].sort().map((site) => ({ site, perms: { ...(this.perms.get(site) || {}) }, shield: this.shieldOn(site), dark: this.darkOn(site), zoom: this.zooms.get(site) || null }));
+    const sites = new Set([...this.perms.keys(), ...this.shieldOff, ...this.darkOff, ...this.zooms.keys(), ...this.awake]);
+    return [...sites].sort().map((site) => ({ site, perms: { ...(this.perms.get(site) || {}) }, shield: this.shieldOn(site), dark: this.darkOn(site), zoom: this.zooms.get(site) || null, awake: this.awake.has(site) }));
   }
 }
 

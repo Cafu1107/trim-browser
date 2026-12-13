@@ -744,7 +744,7 @@ class TabManager {
     const cutoff = Date.now() - minutes * 60_000;
     let n = 0;
     for (const t of this.tabs) {
-      if (t.view && !t.audible && t.lastActive < cutoff && this.sleep(t)) n++;
+      if (t.view && !t.audible && t.lastActive < cutoff && !(this.host.keepAwake && this.host.keepAwake(t)) && this.sleep(t)) n++;
     }
     return n;
   }

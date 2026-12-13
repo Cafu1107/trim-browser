@@ -212,11 +212,13 @@
         <label>${esc(T('set.siteShield'))}<select data-perm="shield">${option('on', 'set.siteShieldOn', 'off')}${option('off', 'set.siteShieldOff', 'off')}</select></label>`;
       const dark = s.dark !== false ? '' : `
         <label>${esc(T('set.siteDark'))}<select data-perm="dark">${option('on', 'set.siteShieldOn', 'off')}${option('off', 'set.siteShieldOff', 'off')}</select></label>`;
+      const awake = !s.awake ? '' : `
+        <label>${esc(T('set.siteAwake'))}<select data-perm="awake">${option('on', 'set.siteShieldOn', 'on')}${option('off', 'set.siteShieldOff', 'on')}</select></label>`;
       const zoom = !s.zoom ? '' : `
         <label>${esc(T('set.siteZoom'))}<span class="site-zoom">${Math.round(s.zoom * 100)}%</span></label>`;
       return `<div class="site" data-site="${esc(s.site)}">
         <div class="site-head"><b>${esc(s.site)}</b><button class="btn sm" data-reset>${esc(T('set.siteReset'))}</button></div>
-        <div class="site-perms">${perms}${shield}${dark}${zoom}</div></div>`;
+        <div class="site-perms">${perms}${shield}${dark}${awake}${zoom}</div></div>`;
     }).join('');
   }
   const loadSites = () => api.invoke('sites').then(renderSites);
