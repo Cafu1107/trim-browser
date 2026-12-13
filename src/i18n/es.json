@@ -32,6 +32,7 @@
   "ctx.paste": "Pegar",
   "ctx.selectAll": "Seleccionar todo",
   "ctx.searchFor": "Buscar «{text}»",
+  "ctx.copyHighlight": "Copiar enlace al texto destacado",
   "ctx.back": "Atrás",
   "ctx.forward": "Adelante",
   "ctx.reload": "Volver a cargar",

@@ -32,6 +32,7 @@
   "ctx.paste": "Einfügen",
   "ctx.selectAll": "Alles auswählen",
   "ctx.searchFor": "Nach „{text}“ suchen",
+  "ctx.copyHighlight": "Link zur Markierung kopieren",
   "ctx.back": "Zurück",
   "ctx.forward": "Vorwärts",
   "ctx.reload": "Neu laden",

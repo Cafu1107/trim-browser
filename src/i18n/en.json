@@ -32,6 +32,7 @@
   "ctx.paste": "Paste",
   "ctx.selectAll": "Select all",
   "ctx.searchFor": "Search for \"{text}\"",
+  "ctx.copyHighlight": "Copy link to highlight",
   "ctx.back": "Back",
   "ctx.forward": "Forward",
   "ctx.reload": "Reload",

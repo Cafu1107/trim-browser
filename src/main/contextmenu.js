@@ -7,6 +7,25 @@ function truncate(s, n) {
 }
 
 // Native right-click menu for web pages.
+// Text fragment link (https://wicg.github.io/scroll-to-text-fragment/): page#:~:text=…
+// Long or multi-paragraph selections use start,end (a few words each) so the link stays short
+// and still matches across paragraphs.
+const enc = (s) => encodeURIComponent(s).replace(/-/g, '%2D');
+function highlightLink(pageUrl, text) {
+  let u;
+  try { u = new URL(pageUrl); } catch { return null; }
+  if (u.protocol !== 'https:' && u.protocol !== 'http:') return null;
+  const lines = String(text || '').split(/\n+/).map((l) => l.trim().split(/\s+/).filter(Boolean)).filter((l) => l.length);
+  if (!lines.length) return null;
+  const first = lines[0];
+  const last = lines[lines.length - 1];
+  const frag = lines.length === 1 && first.length <= 8
+    ? enc(first.join(' '))
+    : `${enc(first.slice(0, 4).join(' '))},${enc(last.slice(-4).join(' '))}`;
+  u.hash = '';
+  return `${u.href}#:~:text=${frag}`;
+}
+
 function showContextMenu({ win, wc, params, t, openTab, openSplit, openPrivate, search, pip, reader, darkSite, translate, password, savePage, viewSource, readLater, qrCode, extensionItems = [] }) {
   const p = params;
   const items = [];
@@ -69,6 +88,9 @@ function showContextMenu({ win, wc, params, t, openTab, openSplit, openPrivate, 
       { label: t('ctx.copy'), accelerator: 'CmdOrCtrl+C', click: () => wc.copy() },
       { label: t('ctx.searchFor', { text: truncate(p.selectionText, 28) }), click: () => search(p.selectionText) },
     );
+    // a link that scrolls to (and highlights) the selected text; only for the top page itself
+    const link = (!p.frameURL || p.frameURL === p.pageURL) ? highlightLink(p.pageURL, p.selectionText) : null;
+    if (link) items.push({ label: t('ctx.copyHighlight'), click: () => clipboard.writeText(link) });
     sep();
   }
 
@@ -101,4 +123,4 @@ function showContextMenu({ win, wc, params, t, openTab, openSplit, openPrivate, 
   Menu.buildFromTemplate(items).popup({ window: win });
 }
 
-module.exports = { showContextMenu };
+module.exports = { showContextMenu, highlightLink };

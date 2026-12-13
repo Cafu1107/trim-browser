@@ -32,6 +32,7 @@
   "ctx.paste": "Yapıştır",
   "ctx.selectAll": "Tümünü seç",
   "ctx.searchFor": "\"{text}\" için ara",
+  "ctx.copyHighlight": "Vurgu bağlantısını kopyala",
   "ctx.back": "Geri",
   "ctx.forward": "İleri",
   "ctx.reload": "Yeniden yükle",
