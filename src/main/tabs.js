@@ -196,6 +196,7 @@ class TabManager {
       tab.playing = false;
       tab.hasVideo = false;
       tab.heard = false;
+      tab.thumb = null; // the hover preview picture belongs to the old page
       this._look(tab, details.url);
     });
 

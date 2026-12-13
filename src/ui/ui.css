@@ -819,3 +819,11 @@ body.reduced #btn-media.playing::after { animation: none; }
 .md-text b { font-weight: 600; font-size: 13px; }
 .md-text span { color: var(--text-2); font-size: 12px; }
 .md-list .icon-btn { width: 30px; height: 30px; flex: none; }
+
+/* tab hover card */
+#tab-card { width: 260px; padding: 0; overflow: hidden; }
+#tab-card .tc-img { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; object-position: top; background: var(--raise-2); border-bottom: 1px solid var(--line); }
+#tab-card .tc-body { display: flex; flex-direction: column; gap: 3px; padding: 10px 12px 11px; }
+#tab-card b { font-weight: 600; font-size: 13px; line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+#tab-card .tc-url { color: var(--text-2); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#tab-card .tc-state { color: var(--accent); font-size: 11.5px; }

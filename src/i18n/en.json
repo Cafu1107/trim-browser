@@ -852,5 +852,13 @@
   "media.pause": "Pause",
   "media.mute": "Mute tab",
   "media.unmute": "Unmute tab",
-  "media.goTo": "Go to tab"
+  "media.goTo": "Go to tab",
+  "set.tabPreview": "Tab preview",
+  "set.tabPreviewDesc": "A card with the page when the pointer rests on a tab",
+  "set.previewAuto": "Automatic (picture with full animations)",
+  "set.previewImage": "With picture",
+  "set.previewText": "Text only",
+  "set.previewOff": "Off",
+  "ui.playing": "Playing sound",
+  "ui.muted": "Muted"
 }

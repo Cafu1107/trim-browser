@@ -61,6 +61,7 @@ const DEFAULT_SETTINGS = {
   translateTo: '', // '' = the UI language
   autoUpdate: true, // check GitHub Releases for a new version every few hours (installed app only)
   alwaysShowDownloads: false,
+  tabPreview: 'auto', // card on tab hover: auto (picture with full animations, text when reduced) | image | text | off
   bookmarksBar: false,
   readerSize: 19,
   readerFont: 'serif',
@@ -109,6 +110,7 @@ const SCHEMA = {
   translateTo: (v) => v === '' || LANGS.includes(v),
   autoUpdate: bool,
   alwaysShowDownloads: bool,
+  tabPreview: oneOf('auto', 'image', 'text', 'off'),
   bookmarksBar: bool,
   readerSize: oneOf(15, 16, 17, 18, 19, 20, 22, 24, 26, 28),
   readerFont: oneOf('serif', 'sans'),

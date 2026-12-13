@@ -41,6 +41,15 @@
       <div><b>{{set.animations}}</b><span>{{set.animationsDesc}}</span></div>
       <div class="seg" data-key="animations" role="radiogroup" aria-label="{{set.animations}}"><button data-value="full">{{set.full}}</button><button data-value="reduced">{{set.reduced}}</button></div>
     </div>
+    <div class="row">
+      <div><b>{{set.tabPreview}}</b><span>{{set.tabPreviewDesc}}</span></div>
+      <select data-key="tabPreview" aria-label="{{set.tabPreview}}" id="tab-preview">
+        <option value="auto">{{set.previewAuto}}</option>
+        <option value="image">{{set.previewImage}}</option>
+        <option value="text">{{set.previewText}}</option>
+        <option value="off">{{set.previewOff}}</option>
+      </select>
+    </div>
   </section>
 
   <section>

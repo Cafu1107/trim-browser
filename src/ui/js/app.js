@@ -14,7 +14,7 @@
     palette: $('#palette'), palInput: $('#pal-input'), palList: $('#pal-list'),
     findbar: $('#findbar'), findInput: $('#find-input'), findCount: $('#find-count'),
     extActions: $('#ext-actions'),
-    reader: $('#btn-reader'), pip: $('#btn-pip'), translate: $('#btn-translate'), tlPop: $('#tl-pop'), key: $('#btn-key'), pwPop: $('#pw-pop'), media: $('#btn-media'), mediaPop: $('#media-pop'),
+    reader: $('#btn-reader'), pip: $('#btn-pip'), translate: $('#btn-translate'), tlPop: $('#tl-pop'), key: $('#btn-key'), pwPop: $('#pw-pop'), media: $('#btn-media'), mediaPop: $('#media-pop'), tabCard: $('#tab-card'),
     star: $('#btn-star'), bmbar: $('#bmbar'), bmItems: $('#bm-items'), bmMore: $('#bm-more'),
     bmPop: $('#bm-pop'), bpTitle: $('#bp-title'), bpName: $('#bp-name'), bpFolder: $('#bp-folder'), bpFolderRow: $('#bp-folder-row'),
     shot: $('#shot'), shotImg: $('#shot-img'), shotSel: $('#shot-sel'), toast: $('#toast'), toastText: $('#toast .toast-text'), toastAct: $('#toast .toast-act'),
@@ -223,7 +223,8 @@
     const title = tabTitle(t);
     const titleEl = el.children[1];
     if (titleEl.textContent !== title) titleEl.textContent = title;
-    const tip = [title, t.pinned && T('ui.pinnedTip'), t.sleeping && T('ui.sleepingTip')].filter(Boolean).join('\n');
+    // with hover previews on, the card replaces the plain tooltip
+    const tip = previewMode() !== 'off' ? '' : [title, t.pinned && T('ui.pinnedTip'), t.sleeping && T('ui.sleepingTip')].filter(Boolean).join('\n');
     if (el.title !== tip) el.title = tip;
     const k = favKey(t);
     if (el._fav !== k) { el._fav = k; el.children[0].innerHTML = favHtml(k); }
@@ -419,7 +420,69 @@
     box.addEventListener('error', (e) => {
       if (e.target.tagName === 'IMG') e.target.parentElement.innerHTML = icon('globe');
     }, true);
+    box.addEventListener('pointerenter', () => { if (previewMode() === 'image') gz.cmd('preview-refresh'); });
+    box.addEventListener('pointerover', (e) => {
+      const el = e.target.closest('.tab');
+      if (!el) { hideCard(); return; }
+      cardHover(Number(el.dataset.id), el);
+    });
+    box.addEventListener('pointerleave', () => hideCard());
+    box.addEventListener('pointerdown', (e) => { const el = e.target.closest('.tab'); hideCard(el ? Number(el.dataset.id) : null); });
+    box.addEventListener('scroll', () => { if (card.id !== null) hideCard(card.quiet); }, { passive: true });
   }
+
+  // ------------------------------------------------------------ tab hover card
+  // Rest the pointer on a tab: title, address, state and (with pictures on) the last picture of
+  // the page. Moving to the next tab swaps the card at once; pressing a tab hides it.
+  function previewMode() {
+    const v = S && S.settings.tabPreview;
+    if (!v) return 'off';
+    return v === 'auto' ? (S.settings.animations === 'full' ? 'image' : 'text') : v;
+  }
+  const card = { id: null, timer: 0, quiet: null, seq: 0 };
+  function hideCard(quiet = null) {
+    clearTimeout(card.timer);
+    card.id = null;
+    card.quiet = quiet; // a pressed tab gets no card until the pointer moves to another
+    card.seq++;
+    Overlay.close('tab-card');
+  }
+  function cardHover(id, el) {
+    if (previewMode() === 'off' || (drag && drag.moved) || id === card.quiet) return;
+    if (card.quiet !== null && id !== card.quiet) card.quiet = null;
+    if (card.id === id) return;
+    clearTimeout(card.timer);
+    card.id = id;
+    if (Overlay.name === 'tab-card') showCard(id, el);
+    else if (!Overlay.name) card.timer = setTimeout(() => showCard(id, el), 550);
+  }
+  async function showCard(id, el) {
+    const seq = ++card.seq;
+    const t = S.tabs.find((x) => x.id === id);
+    if (!t || !el.isConnected || (Overlay.name && Overlay.name !== 'tab-card')) return;
+    const r0 = previewMode() === 'image' ? await gz.query('tab-preview', id) : null;
+    if (seq !== card.seq || card.id !== id || !el.isConnected || (Overlay.name && Overlay.name !== 'tab-card')) return;
+    const state = [t.sleeping && T('ui.sleepingTip'), t.audible && !t.muted && T('ui.playing'), t.muted && T('ui.muted'), t.pinned && T('ui.pinnedTip')].filter(Boolean);
+    const thumb = r0 && r0.thumb && !t.url.startsWith('trim://') ? `<img class="tc-img" src="${esc(r0.thumb)}" alt="">` : '';
+    els.tabCard.innerHTML = `${thumb}<div class="tc-body"><b>${esc(tabTitle(t))}</b><span class="tc-url">${esc(display(t.url))}</span>${
+      state.length ? `<span class="tc-state">${state.map(esc).join(' · ')}</span>` : ''}</div>`;
+    els.tabCard.classList.toggle('has-img', !!thumb);
+    const r = el.getBoundingClientRect();
+    const w = 260;
+    const vertical = S.settings.tabLayout === 'vertical';
+    const left = vertical ? r.right + 8 : Math.max(8, Math.min(window.innerWidth - w - 8, r.left));
+    els.tabCard.style.left = `${left}px`;
+    els.tabCard.style.top = vertical ? `${Math.max(8, r.top)}px` : `${r.bottom + 6}px`;
+    els.tabCard.style.setProperty('--origin', vertical ? 'left top' : `${Math.min(r.width / 2, w / 2)}px top`);
+    const fresh = Overlay.name !== 'tab-card';
+    if (fresh) Overlay.open('tab-card', { el: els.tabCard, passthrough: true, animate: S.settings.animations !== 'reduced' });
+    if (vertical) { // keep the card on screen next to low tabs
+      const h = els.tabCard.offsetHeight;
+      els.tabCard.style.top = `${Math.max(8, Math.min(window.innerHeight - h - 8, r.top))}px`;
+    }
+    els.tabCard.style.pointerEvents = 'none';
+  }
+  window.addEventListener('blur', () => hideCard(card.quiet));
   els.tabs.addEventListener('wheel', (e) => {
     if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) els.tabs.scrollLeft += e.deltaY;
   }, { passive: true });

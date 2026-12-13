@@ -852,5 +852,13 @@
   "media.pause": "Duraklat",
   "media.mute": "Sekmenin sesini kapat",
   "media.unmute": "Sekmenin sesini aç",
-  "media.goTo": "Sekmeye git"
+  "media.goTo": "Sekmeye git",
+  "set.tabPreview": "Sekme önizlemesi",
+  "set.tabPreviewDesc": "İmleç bir sekmenin üstünde durunca sayfayı gösteren kart",
+  "set.previewAuto": "Otomatik (tam animasyonda resimli)",
+  "set.previewImage": "Resimli",
+  "set.previewText": "Yalnızca yazı",
+  "set.previewOff": "Kapalı",
+  "ui.playing": "Ses çalıyor",
+  "ui.muted": "Sesi kapalı"
 }

@@ -499,6 +499,7 @@ class Window {
       loaded: (tab) => {
         const wc = tab.view && tab.view.webContents;
         if (!wc || !/^https?:/i.test(wc.getURL())) return;
+        setTimeout(() => this.captureThumb(tab), 1200);
         detectLang(wc).then((l) => {
           if (!tab.view || tab.view.webContents !== wc || tab.lang === l) return;
           tab.lang = l;
@@ -560,6 +561,30 @@ class Window {
       if (prev && prev.url === target) { h.goBack(); this.focusPage(); return; }
     }
     if (target) { this.tabs.navigate(t, target); this.focusPage(); }
+  }
+
+  // ---- tab hover preview. A picture can only be taken of a page on screen (capturePage never
+  // returns for a detached view), so shown tabs are captured after loading and whenever the
+  // pointer comes to the tab strip; the card shows the last picture.
+  previewImages() {
+    const v = this.S.tabPreview;
+    return v === 'image' || (v === 'auto' && this.S.animations === 'full');
+  }
+  async captureThumb(tab, minAge = 0) {
+    if (!tab || !tab.view || !this.tabs.attached.has(tab.view) || !this.previewImages()) return;
+    if (tab.thumbAt && Date.now() - tab.thumbAt < minAge) return;
+    const wc = tab.view.webContents;
+    if (wc.isDestroyed() || !/^https?:/i.test(wc.getURL())) return;
+    tab.thumbAt = Date.now();
+    const img = await Promise.race([wc.capturePage().catch(() => null), new Promise((r) => setTimeout(r, 1500))]);
+    if (!img || img.isEmpty() || !tab.view || tab.view.webContents !== wc) return;
+    const s = img.getSize();
+    const crop = img.crop({ x: 0, y: 0, width: s.width, height: Math.min(s.height, Math.round(s.width * 0.5625)) });
+    tab.thumb = `data:image/jpeg;base64,${crop.resize({ width: 320, quality: 'good' }).toJPEG(72).toString('base64')}`;
+  }
+  tabPreview(id) {
+    const t = this.tabs.get(Number(id));
+    return t ? { thumb: this.previewImages() ? t.thumb || null : null } : null;
   }
 
   // ---- media button: tabs whose media played with sound
@@ -842,6 +867,7 @@ class Window {
       'reader-exit': () => { const t = tabs.active; if (t && t.url.startsWith('trim://reader')) this.exitReader(t); },
       pip: (id) => this.pip(id),
       'media-toggle': (id) => this.mediaToggle(Number(id)),
+      'preview-refresh': () => { for (const t of this.tabs.shown()) this.captureThumb(t, 2000); },
       bookmarks: () => this.openInternal('trim://bookmarks/'),
       'bookmark-page': (a) => this.bookmarkPage(a === 'click'),
       'bookmark-update': (a) => this.bookmarkUpdate(a),
