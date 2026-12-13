@@ -537,7 +537,7 @@
       else els.omniIcon.removeAttribute('aria-label');
     }
 
-    els.zoom.hidden = t.zoom === 100;
+    els.zoom.hidden = t.zoom === (S.settings.defaultZoom || 100);
     els.zoom.textContent = `${t.zoom}%`;
 
     const starred = !!(S.bookmarks && S.bookmarks.starred);

@@ -4,7 +4,7 @@
 const http = require('http');
 const assert = (c, m) => { if (!c) throw new Error(`assert: ${m}`); };
 
-module.exports = async ({ api, wait, waitFor, page, log }) => {
+module.exports = async ({ api, wait, waitFor, page, ui, log }) => {
   const srv = http.createServer((req, res) => { res.writeHead(200, { 'content-type': 'text/html' }); res.end(`<title>${req.headers.host}</title><p>${req.headers.host}</p>`); });
   await new Promise((r) => srv.listen(0, '127.0.0.1', r));
   const port = srv.address().port;
@@ -44,6 +44,26 @@ module.exports = async ({ api, wait, waitFor, page, log }) => {
     assert((await page(`document.querySelector('.site[data-site="uc.trim.test"] .site-zoom').textContent`)) === '150%', 'shows 150%');
     await page(`document.querySelector('.site[data-site="uc.trim.test"] [data-reset]').click()`);
     await waitFor(() => sites.zoomFor('uc.trim.test') === 1, 'site reset forgets the zoom');
+
+    // default zoom: sites without their own follow it (open tabs too), their own zoom stays
+    sites.setZoom('uc.trim.test', 1.5);
+    await go('iki');
+    api.setSetting('defaultZoom', 125);
+    await waitFor(() => Math.abs(zoom() - 1.25) < 0.001, 'open page follows the default');
+    await waitFor(() => ui('document.getElementById("zoom-chip").hidden'), 'no zoom chip at the default');
+    await go('dort');
+    await waitFor(() => Math.abs(zoom() - 1.25) < 0.001, 'new site at the default');
+    await go('uc');
+    await waitFor(() => Math.abs(zoom() - 1.5) < 0.001, 'own zoom kept');
+    w.run('zoom-reset');
+    await waitFor(() => Math.abs(zoom() - 1.25) < 0.001 && !sites.zooms.has('uc.trim.test'), 'reset = the default, own zoom forgotten');
+    w.run('zoom-out');
+    await waitFor(() => Math.abs(zoom() - 1.1) < 0.001 && sites.zooms.get('uc.trim.test') === 1.1, 'zoom below the default saved');
+    w.run('zoom-in');
+    await waitFor(() => Math.abs(zoom() - 1.25) < 0.001 && !sites.zooms.has('uc.trim.test'), 'back at the default: nothing saved');
+    assert(api.setSetting('defaultZoom', 133) === false, 'only listed values');
+    api.setSetting('defaultZoom', 100);
+    await waitFor(() => Math.abs(zoom() - 1) < 0.001, 'back to 100%');
   } finally {
     srv.close();
   }

@@ -484,6 +484,8 @@
   "set.accentDesc": "Used for selected items, focus rings and links.",
   "set.density": "Density",
   "set.densityDesc": "Compact makes the tab strip and toolbar thinner, leaving more room for the page.",
+  "set.defaultZoom": "Page zoom",
+  "set.defaultZoomDesc": "Used on every site without a zoom of its own. A zoom you set on a site with Ctrl + / Ctrl - stays with that site.",
   "set.comfortable": "Comfortable",
   "set.compact": "Compact",
   "set.darkSites": "Dark sites",

@@ -81,11 +81,12 @@ class Sites {
 
   // ---------------------------------------------------------------- zoom (remembered per site)
 
-  zoomFor(site) { return (site && this.zooms.get(site)) || 1; }
+  // def: the default zoom (setting); a site without its own zoom gets it
+  zoomFor(site, def = 1) { return (site && this.zooms.get(site)) || def; }
 
-  setZoom(site, z) {
-    if (!validSite(site) || !validZoom(z) || this.zoomFor(site) === z) return false;
-    if (z === 1) this.zooms.delete(site);
+  setZoom(site, z, def = 1) {
+    if (!validSite(site) || !validZoom(z) || this.zoomFor(site, def) === z) return false;
+    if (Math.abs(z - def) < 0.001) this.zooms.delete(site);
     else this.zooms.set(site, z);
     this._changed();
     return true;
@@ -122,7 +123,7 @@ class Sites {
   // For the settings page: every site with a choice, alphabetical.
   list() {
     const sites = new Set([...this.perms.keys(), ...this.shieldOff, ...this.darkOff, ...this.zooms.keys()]);
-    return [...sites].sort().map((site) => ({ site, perms: { ...(this.perms.get(site) || {}) }, shield: this.shieldOn(site), dark: this.darkOn(site), zoom: this.zoomFor(site) }));
+    return [...sites].sort().map((site) => ({ site, perms: { ...(this.perms.get(site) || {}) }, shield: this.shieldOn(site), dark: this.darkOn(site), zoom: this.zooms.get(site) || null }));
   }
 }
 

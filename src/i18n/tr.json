@@ -484,6 +484,8 @@
   "set.accentDesc": "Seçili öğelerde, odak halkasında ve bağlantılarda kullanılır.",
   "set.density": "Yoğunluk",
   "set.densityDesc": "Sıkı, sekme ve araç çubuğunu inceltir; sayfaya daha çok yer kalır.",
+  "set.defaultZoom": "Sayfa yakınlaştırması",
+  "set.defaultZoomDesc": "Kendi yakınlaştırması olmayan tüm sitelerde kullanılır. Bir sitede Ctrl + / Ctrl - ile değiştirdiğin oran o siteye özel kalır.",
   "set.comfortable": "Rahat",
   "set.compact": "Sıkı",
   "set.darkSites": "Siteleri koyu göster",

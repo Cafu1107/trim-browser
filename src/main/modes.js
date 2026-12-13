@@ -67,6 +67,7 @@ const DEFAULT_SETTINGS = {
   autoUpdate: true, // check GitHub Releases for a new version every few hours (installed app only)
   alwaysShowDownloads: false,
   batterySaver: true, // on battery power: tabs sleep after 5 minutes, fewer animations, previews without pictures
+  defaultZoom: 100, // percent, for sites without a zoom of their own
   downloadDir: '', // '' = the system's Downloads folder
   askDownload: false, // ask where to save each download
   showPanel: true, // side panel button in the toolbar
@@ -126,6 +127,7 @@ const SCHEMA = {
   alwaysShowDownloads: bool,
   tabPreview: oneOf('auto', 'image', 'text', 'off'),
   showPanel: bool,
+  defaultZoom: oneOf(75, 80, 90, 100, 110, 125, 150),
   downloadDir: (v) => v === '' || (typeof v === 'string' && v.length <= 1000 && path.isAbsolute(v)),
   askDownload: bool,
   panelApps: panel.validApps,

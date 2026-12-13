@@ -211,8 +211,8 @@ class TabManager {
       tab.displayUrl = target;
       if (!target && !source && !isInternal(url)) host.visited(url, '', null);
       // the zoom remembered for this site (Chromium keeps it per site only until Trim quits)
-      if (!target && !isInternal(url) && host.zoomFor) {
-        const z = host.zoomFor(url);
+      if (!target && host.zoomFor) {
+        const z = isInternal(url) ? host.defaultZoom() : host.zoomFor(url);
         if (Math.abs(wc.getZoomFactor() - z) > 0.001) wc.setZoomFactor(z);
       }
       changed();
@@ -693,11 +693,22 @@ class TabManager {
     if (!tab || !tab.view) return;
     const wc = tab.view.webContents;
     const cur = wc.getZoomFactor();
-    let next = 1;
+    let next = this.host.defaultZoom ? this.host.defaultZoom() : 1;
     if (dir > 0) next = ZOOM_STEPS.find((z) => z > cur + 0.001) || ZOOM_STEPS[ZOOM_STEPS.length - 1];
     else if (dir < 0) next = [...ZOOM_STEPS].reverse().find((z) => z < cur - 0.001) || ZOOM_STEPS[0];
     wc.setZoomFactor(next);
     if (this.host.zoomed) this.host.zoomed(tab, next);
+    this.host.changed();
+  }
+
+  // The default zoom changed: pages without a zoom of their own follow it.
+  reapplyZoom() {
+    for (const tab of this.tabs) {
+      if (!tab.view || tab.view.webContents.isDestroyed() || targetOf(tab.url)) continue;
+      const wc = tab.view.webContents;
+      const z = isInternal(tab.url) ? this.host.defaultZoom() : this.host.zoomFor(tab.displayUrl || tab.url);
+      if (Math.abs(wc.getZoomFactor() - z) > 0.001) wc.setZoomFactor(z);
+    }
     this.host.changed();
   }
 

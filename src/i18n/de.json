@@ -484,6 +484,8 @@
   "set.accentDesc": "Für ausgewählte Elemente, Fokusrahmen und Links.",
   "set.density": "Dichte",
   "set.densityDesc": "Kompakt macht Tab- und Symbolleiste schmaler, die Seite bekommt mehr Platz.",
+  "set.defaultZoom": "Seitenzoom",
+  "set.defaultZoomDesc": "Gilt für alle Seiten ohne eigenen Zoom. Was du auf einer Seite mit Strg + / Strg - einstellst, bleibt für diese Seite.",
   "set.comfortable": "Normal",
   "set.compact": "Kompakt",
   "set.darkSites": "Websites dunkel anzeigen",

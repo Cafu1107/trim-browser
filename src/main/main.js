@@ -325,6 +325,7 @@ function applySideEffects(key) {
   if (key.endsWith('OnExit')) markPendingClear();
   if (key === 'theme' || key === 'accent') { applyNativeTheme(); broadcastTheme(); }
   if (key === 'floating') windows.forEach((w) => w.applyRadius());
+  if (key === 'defaultZoom') windows.forEach((w) => w.tabs.reapplyZoom());
   if (key === 'darkSites') windows.forEach((w) => w.tabs.refreshDark());
   if (key === 'autoUpdate') updater.schedule(S().autoUpdate);
   if (key === 'secureDns') applySecureDns();

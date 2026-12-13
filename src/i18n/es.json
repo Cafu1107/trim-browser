@@ -484,6 +484,8 @@
   "set.accentDesc": "Se usa en elementos seleccionados, el anillo de foco y los enlaces.",
   "set.density": "Densidad",
   "set.densityDesc": "Compacta hace más finas las pestañas y la barra de herramientas y deja más espacio a la página.",
+  "set.defaultZoom": "Zoom de página",
+  "set.defaultZoomDesc": "Se usa en todos los sitios sin un zoom propio. El zoom que pongas en un sitio con Ctrl + / Ctrl - se queda para ese sitio.",
   "set.comfortable": "Cómoda",
   "set.compact": "Compacta",
   "set.darkSites": "Sitios oscuros",
