@@ -136,6 +136,10 @@ jobs:
           if [ "v$V" != "$TAG" ]; then echo "tag $TAG does not match package.json $V"; exit 1; fi
           FILES="dist/Trim-Setup-$V.exe dist/Trim-Setup-$V.exe.blockmap dist/latest.yml"
           if gh release view "$TAG" > /dev/null 2>&1; then
+            # Never replace the files of a release people already download from.
+            if [ "$(gh release view "$TAG" --json isDraft -q .isDraft)" != "true" ]; then
+              echo "$TAG is already published; leaving its files alone (the build is kept as an artifact)"; exit 0
+            fi
             gh release upload "$TAG" $FILES --clobber
           else
             gh release create "$TAG" $FILES --draft --title "Trim $V" --notes "Built and $( [ "$SIGN" = "true" ] && echo signed || echo packaged ) by GitHub Actions from $GITHUB_SHA."

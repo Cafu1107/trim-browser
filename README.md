@@ -138,7 +138,7 @@ Not yet. They need Widevine DRM, which plain Electron does not include.
 Yes, from the Chrome Web Store, in normal windows. Most extensions work; ones that need APIs Electron lacks may not. Ad blocking is built in, so you don't need one for that.
 
 **Where are my passwords stored?**
-In `%APPDATA%\Trim\passwords.json`, each password encrypted with Windows (DPAPI): only your Windows account on this computer can read them. Nothing is synced or sent anywhere. To move them, use Export on the Passwords page and delete the file afterwards.
+In `%APPDATA%\Trim\passwords.json`, each password encrypted with Windows (DPAPI): only your Windows account on this computer can read them. Nothing is sent anywhere unless you turn on Sync, which copies them to a folder you choose, encrypted with your sync passphrase. To move them once, use Export on the Passwords page and delete the file afterwards.
 
 **Is it lighter than Chrome?**
 Trim uses Chromium too, so a page costs about the same. The savings come from sleeping tabs, sessions that restore asleep and blocked ads. Settings shows how much memory Trim uses and how many tabs are asleep.
