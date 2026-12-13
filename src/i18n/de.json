@@ -499,6 +499,8 @@
   "set.toolbar": "Symbolleiste",
   "set.showHome": "Startseiten-Schaltfläche",
   "set.showHomeDesc": "Mit einem Klick zurück zur Neuer-Tab-Seite.",
+  "set.showPanel": "Schaltfläche für die Seitenleiste",
+  "set.showPanelDesc": "Seiten wie WhatsApp oder Telegram rechts in einer Leiste geöffnet lassen.",
   "set.showShield": "Blocker-Schild",
   "set.showShieldDesc": "Zeigt in der Adressleiste, wie viele Werbeelemente und Tracker auf der Seite blockiert wurden.",
   "set.bookmarksBar": "Lesezeichenleiste",
@@ -911,5 +913,23 @@
   "err.dangerContinue": "Ich verstehe das Risiko, trotzdem öffnen",
   "err.dangerSource": "Quelle: uBlock-Origin-Liste „Badware risks“",
   "set.siteZoom": "Zoom",
-  "nt.readingMore": "{n} ungelesen"
+  "nt.readingMore": "{n} ungelesen",
+
+  "panel.title": "Seitenleiste",
+  "panel.tip": "Seitenleiste: Chat, Übersetzer und andere Seiten neben den Tabs",
+  "panel.toggle": "Seitenleiste ein- / ausblenden",
+  "panel.add": "App hinzufügen",
+  "panel.addBtn": "Hinzufügen",
+  "panel.addPage": "Diese Seite hinzufügen",
+  "panel.urlPh": "Adresse, z. B. web.whatsapp.com",
+  "panel.suggest": "Vorschläge",
+  "panel.yours": "In der Seitenleiste",
+  "panel.empty": "Chat, Übersetzer oder Kalender neben den Tabs geöffnet lassen. Wird die Leiste geschlossen, schließt auch ihre Seite und braucht keinen Speicher.",
+  "panel.full": "Die Seitenleiste fasst höchstens 8 Apps. Entferne eine, um eine neue hinzuzufügen.",
+  "panel.back": "Zurück",
+  "panel.reload": "Neu laden",
+  "panel.openTab": "In einem Tab öffnen",
+  "panel.close": "Seitenleiste schließen",
+  "panel.remove": "Aus der Seitenleiste entfernen",
+  "panel.resize": "Ziehen, um die Breite zu ändern"
 }

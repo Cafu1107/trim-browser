@@ -15,6 +15,7 @@ const { NEWTAB, resolveInput, searchUrl } = require('./url');
 const { siteOf } = require('./sites');
 const passwords = require('./passwords');
 const qr = require('./qr');
+const { SidePanel } = require('./panel');
 
 const SRC = path.join(__dirname, '..');
 
@@ -61,6 +62,22 @@ class Window {
     this._createNative(opts.bounds);
     this.translator = new Translator({ fetcher: (u, o) => this.profile.session.fetch(u, o), changed: () => this.changed() });
     this.tabs = new TabManager(this._host());
+    this.panel = new SidePanel({
+      win: () => this.win,
+      partition: this.profile.partition,
+      settings: () => this.S,
+      setSetting: (k, v) => this.core.setSetting(k, v),
+      openTab: (url) => this.tabs.create(url),
+      changed: () => this.changed(),
+      favicon: (url) => (this.private ? null : this.core.stores.historyIndex.faviconOf(url)),
+      onInput: (e, input) => this.onInput(e, input),
+      contextMenu: (wc, params) => showContextMenu({
+        win: this.win, wc, params, t: this.core.t,
+        openTab: (url, activate) => this.tabs.create(url, { activate }),
+        search: (text) => this.tabs.create(searchUrl(text, this.S.searchEngine)),
+      }),
+      placed: () => { if (this.overlayOpen && this.win && !this.win.isDestroyed()) this.win.contentView.addChildView(this.ui); },
+    });
     if (opts.restore) this._restore(opts.restore, opts.urls || []);
     else if (opts.urls && opts.urls.length) opts.urls.forEach((u) => this.tabs.create(u));
     else this.tabs.create(NEWTAB);
@@ -139,6 +156,7 @@ class Window {
   }
 
   _closed() {
+    this.panel.dispose();
     for (const t of this.tabs.tabs) if (t.view && !t.view.webContents.isDestroyed()) t.view.webContents.close();
     if (!this.ui.webContents.isDestroyed()) this.ui.webContents.close();
     this.win = null;
@@ -200,6 +218,7 @@ class Window {
     } else {
       for (const t of shown) this._place(t.view, rect, this._radius(), t.id === this.tabs.activeId);
     }
+    if (this.panel) this.panel.layout(this.htmlFullscreen);
   }
 
   _place(view, bounds, radius, visible) {
@@ -225,7 +244,10 @@ class Window {
     this.overlayOpen = !!open;
     const views = this.tabs.shown().map((t) => t.view).filter(Boolean);
     if (this.overlayOpen || !views.length) this.win.contentView.addChildView(this.ui);
-    else for (const v of views) this.win.contentView.addChildView(v);
+    else {
+      for (const v of views) this.win.contentView.addChildView(v);
+      this.panel.raise();
+    }
     if (this.overlayOpen) this.ui.webContents.focus();
   }
 
@@ -288,6 +310,7 @@ class Window {
       extensions: this.extensionState(),
       workspaces: this.workspaceState(),
       battery: this.core.batterySaving(),
+      panel: this.panel.state(),
     };
   }
 
@@ -1059,6 +1082,19 @@ class Window {
       fullscreen: () => this.win.setFullScreen(!this.win.isFullScreen()),
       overlay: (open) => this.setOverlay(open),
       insets: (v) => this.setInsets(v),
+      'panel-toggle': () => this.panel.toggle(),
+      'panel-open': (url) => this.panel.show(typeof url === 'string' ? url : undefined),
+      'panel-close': () => this.panel.close(),
+      'panel-rect': (r) => this.panel.setRect(r),
+      'panel-add': (url) => this.panel.add(url),
+      'panel-add-page': () => { const t = tabs.active; if (t && /^https?:/i.test(t.url)) this.panel.add(t.url); },
+      'panel-remove': (url) => this.panel.remove(url),
+      'panel-move': (a) => a && this.panel.move(a.url, a.to),
+      'panel-width': (px) => this.panel.setWidth(px),
+      'panel-reload': () => this.panel.reload(),
+      'panel-back': () => this.panel.back(),
+      'panel-home': () => this.panel.home(),
+      'panel-tab': () => this.panel.openInTab(),
       'close-window': () => this.win.close(),
       'toggle-site-shield': () => {
         const t = tabs.active;

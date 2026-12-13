@@ -499,6 +499,8 @@
   "set.toolbar": "Barra de herramientas",
   "set.showHome": "Botón de inicio",
   "set.showHomeDesc": "Vuelve a la página de nueva pestaña con un clic.",
+  "set.showPanel": "Botón del panel lateral",
+  "set.showPanelDesc": "Mantén sitios como WhatsApp o Telegram abiertos en un panel a la derecha.",
   "set.showShield": "Escudo de bloqueo",
   "set.showShieldDesc": "Muestra en la barra de direcciones cuántos anuncios y rastreadores se bloquearon en la página.",
   "set.bookmarksBar": "Barra de marcadores",
@@ -911,5 +913,23 @@
   "err.dangerContinue": "Entiendo el riesgo, abrirlo",
   "err.dangerSource": "Fuente: lista «Badware risks» de uBlock Origin",
   "set.siteZoom": "Zoom",
-  "nt.readingMore": "{n} sin leer"
+  "nt.readingMore": "{n} sin leer",
+
+  "panel.title": "Panel lateral",
+  "panel.tip": "Panel lateral: chat, traductor y otros sitios junto a tus pestañas",
+  "panel.toggle": "Mostrar / ocultar el panel lateral",
+  "panel.add": "Añadir una app",
+  "panel.addBtn": "Añadir",
+  "panel.addPage": "Añadir esta página",
+  "panel.urlPh": "Dirección, p. ej. web.whatsapp.com",
+  "panel.suggest": "Sugerencias",
+  "panel.yours": "En el panel",
+  "panel.empty": "Mantén abiertos el chat, el traductor o el calendario junto a tus pestañas. Al cerrar el panel también se cierra su página, así que no gasta memoria.",
+  "panel.full": "El panel admite como máximo 8 apps. Quita una para añadir otra.",
+  "panel.back": "Atrás",
+  "panel.reload": "Recargar",
+  "panel.openTab": "Abrir en una pestaña",
+  "panel.close": "Cerrar el panel",
+  "panel.remove": "Quitar del panel",
+  "panel.resize": "Arrastra para cambiar el ancho"
 }

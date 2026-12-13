@@ -499,6 +499,8 @@
   "set.toolbar": "Toolbar",
   "set.showHome": "Home button",
   "set.showHomeDesc": "Go back to the new tab page with one click.",
+  "set.showPanel": "Side panel button",
+  "set.showPanelDesc": "Keep sites like WhatsApp or Telegram open in a panel on the right.",
   "set.showShield": "Blocking shield",
   "set.showShieldDesc": "Shows how many ads and trackers were blocked on the page, in the address bar.",
   "set.bookmarksBar": "Bookmarks bar",
@@ -911,5 +913,23 @@
   "err.dangerContinue": "I understand the risk, open it",
   "err.dangerSource": "Source: uBlock Origin “Badware risks” list",
   "set.siteZoom": "Zoom",
-  "nt.readingMore": "{n} unread"
+  "nt.readingMore": "{n} unread",
+
+  "panel.title": "Side panel",
+  "panel.tip": "Side panel: chat, translate and other sites next to your tabs",
+  "panel.toggle": "Show / hide side panel",
+  "panel.add": "Add an app",
+  "panel.addBtn": "Add",
+  "panel.addPage": "Add this page",
+  "panel.urlPh": "Site address, e.g. web.whatsapp.com",
+  "panel.suggest": "Suggestions",
+  "panel.yours": "In the panel",
+  "panel.empty": "Keep chat, translate or calendar sites open next to your tabs. Closing the panel closes its page too, so it uses no memory.",
+  "panel.full": "The panel holds at most 8 apps. Remove one to add another.",
+  "panel.back": "Back",
+  "panel.reload": "Reload",
+  "panel.openTab": "Open in a tab",
+  "panel.close": "Close panel",
+  "panel.remove": "Remove from panel",
+  "panel.resize": "Drag to change the width"
 }

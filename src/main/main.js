@@ -977,6 +977,7 @@ const core = {
   get vault() { return vault; },
   get reading() { return reading; },
   batterySaving,
+  setSetting,
   t: (key, vars) => i18n.t(key, vars),
   colors,
   theme,

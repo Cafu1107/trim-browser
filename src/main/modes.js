@@ -5,6 +5,7 @@ const os = require('os');
 const { LANGS } = require('./translate');
 const themes = require('./themes');
 const { ENGINES, validCustomSearch, validHomePage } = require('./url');
+const panel = require('./panel');
 
 const PRESETS = {
   optimize: {
@@ -63,6 +64,9 @@ const DEFAULT_SETTINGS = {
   autoUpdate: true, // check GitHub Releases for a new version every few hours (installed app only)
   alwaysShowDownloads: false,
   batterySaver: true, // on battery power: tabs sleep after 5 minutes, fewer animations, previews without pictures
+  showPanel: true, // side panel button in the toolbar
+  panelApps: [], // web apps of the side panel (urls), at most 8
+  panelWidth: 420,
   tabPreview: 'auto', // card on tab hover: auto (picture with full animations, text when reduced) | image | text | off
   bookmarksBar: false,
   readerSize: 19,
@@ -114,6 +118,9 @@ const SCHEMA = {
   autoUpdate: bool,
   alwaysShowDownloads: bool,
   tabPreview: oneOf('auto', 'image', 'text', 'off'),
+  showPanel: bool,
+  panelApps: panel.validApps,
+  panelWidth: panel.validWidth,
   batterySaver: bool,
   bookmarksBar: bool,
   readerSize: oneOf(15, 16, 17, 18, 19, 20, 22, 24, 26, 28),

@@ -1078,6 +1078,7 @@
     { id: 'workspaces', key: 'ws.title', icon: 'spaces', when: () => !!S.workspaces },
     { id: 'ws-new', key: 'ws.new', icon: 'plus', when: () => !!S.workspaces && S.workspaces.list.length < 12 },
     { id: 'save-page', key: 'ui.savePage', icon: 'download', when: () => { const t = active(); return !!(t && /^https?:/i.test(t.url)); } },
+    { id: 'panel-toggle', key: 'panel.toggle', icon: 'panel' },
     { id: 'qr', key: 'qr.create', icon: 'qr', when: () => { const t = active(); return !!(t && /^https?:/i.test(t.url)); } },
     { id: 'view-source', key: 'ui.viewSource', icon: 'code', when: () => { const t = active(); return !!(t && /^https?:/i.test(t.url)); } },
     { id: 'translate', key: 'cmd.translate', icon: 'translate', when: () => { const t = active(); return !!(t && /^https?:/i.test(t.url)); } },
@@ -1786,6 +1787,163 @@
     if (e.target.matches('.ws-input') && ws.renaming !== null) wsCommitName(e.target);
   });
 
+  // ------------------------------------------------------------ side panel
+  // Web apps docked on the right of the pages. The page of the open app is a native view that
+  // main places over #panel-body; the rail, header and the "add" list are drawn here.
+  const pn = {
+    root: $('#panel'), rail: $('#panel-rail'), title: $('#panel-title'), head: $('#panel-head'), body: $('#panel-body'),
+    add: $('#panel-add'), grip: $('#panel-grip'), btn: $('#btn-panel'),
+    adding: false, dragW: null, drag: null, railKey: '', addKey: '', rectKey: '',
+  };
+  const PANEL_SUGGEST = [
+    { name: 'WhatsApp', url: 'https://web.whatsapp.com/', color: '#25d366' },
+    { name: 'Telegram', url: 'https://web.telegram.org/a/', color: '#2aabee' },
+    { name: 'Messenger', url: 'https://www.messenger.com/', color: '#0a7cff' },
+    { name: 'Google Translate', url: 'https://translate.google.com/', color: '#4285f4' },
+    { name: 'Google Calendar', url: 'https://calendar.google.com/', color: '#1a73e8' },
+    { name: 'Spotify', url: 'https://open.spotify.com/', color: '#1ed760' },
+  ];
+  const PANEL_MIN = 280;
+  const PANEL_MAX = 800;
+  const panelHost = (u) => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch { return u; } };
+  const panelName = (u) => { const s = PANEL_SUGGEST.find((x) => x.url === u); return s ? s.name : panelHost(u); };
+  function panelLetter(u, color) {
+    const n = panelName(u);
+    const c = color || (PANEL_SUGGEST.find((x) => x.url === u) || {}).color || 'var(--raise-3)';
+    return `<span class="pa-letter" style="--c:${esc(c)}">${esc(n.replace(/^web\.|^app\./, '').charAt(0).toUpperCase())}</span>`;
+  }
+  function panelIcon(a) {
+    return a.icon ? `<img src="${esc(a.icon)}" alt="" draggable="false">${panelLetter(a.url)}` : panelLetter(a.url);
+  }
+  const panelIsOpen = () => !!(S && S.panel && S.panel.open && !S.fullscreen);
+  function panelWidth() {
+    const w = pn.dragW || (S && S.settings.panelWidth) || 420;
+    return Math.max(PANEL_MIN, Math.min(PANEL_MAX, w, Math.max(PANEL_MIN, window.innerWidth - 320)));
+  }
+  function renderPanel() {
+    const p = S.panel || { open: false, apps: [] };
+    const open = !!p.open;
+    pn.btn.hidden = !S.settings.showPanel && !open;
+    pn.btn.classList.toggle('on', open);
+    pn.btn.setAttribute('aria-pressed', String(open));
+    if (!open) pn.adding = false;
+    if (pn.dragW && !pn.drag && S.settings.panelWidth === pn.dragW) pn.dragW = null;
+    document.documentElement.style.setProperty('--panel-w', `${panelWidth()}px`);
+    body.classList.toggle('panel-open', open);
+    pn.root.hidden = !open;
+    if (!open) { requestAnimationFrame(sendPanelRect); return; }
+    const adding = pn.adding || !p.url;
+    const railKey = JSON.stringify([p.apps, p.url, adding]);
+    if (railKey !== pn.railKey) {
+      pn.railKey = railKey;
+      pn.rail.innerHTML = p.apps.map((a) => `<button class="pa-app${a.url === p.url && !adding ? ' on' : ''}" data-act="panel-app" data-url="${esc(a.url)}" title="${esc(panelName(a.url))}" aria-label="${esc(panelName(a.url))}">${panelIcon(a)}</button>`).join('')
+        + `<button class="pa-app pa-plus${adding ? ' on' : ''}" data-act="panel-adding" title="${esc(T('panel.add'))}" aria-label="${esc(T('panel.add'))}">${icon('plus')}</button>`;
+      for (const img of pn.rail.querySelectorAll('img')) img.addEventListener('error', () => img.remove(), { once: true });
+    }
+    pn.head.classList.toggle('adding', adding);
+    pn.title.textContent = adding ? T('panel.add') : (p.title || panelName(p.url));
+    pn.root.classList.toggle('loading', !adding && !!p.loading);
+    pn.add.hidden = !adding;
+    if (adding) {
+      const t = active();
+      const page = t && /^https?:/i.test(t.url) && !p.apps.some((a) => a.url === t.url) ? t.url : '';
+      const addKey = JSON.stringify([p.apps, page]);
+      if (addKey !== pn.addKey || !pn.add.firstChild) { pn.addKey = addKey; pn.add.innerHTML = panelAddHtml(p.apps, page); }
+    }
+    requestAnimationFrame(sendPanelRect);
+  }
+  function panelAddHtml(apps, page) {
+    const full = apps.length >= 8;
+    const have = new Set(apps.map((a) => a.url));
+    const sugg = PANEL_SUGGEST.filter((s) => !have.has(s.url));
+    let h = `<p class="pa-lead">${esc(T('panel.empty'))}</p>`;
+    if (full) h += `<p class="pa-note">${esc(T('panel.full'))}</p>`;
+    else {
+      h += `<form class="pa-form"><input id="pa-url" type="text" spellcheck="false" autocomplete="off" placeholder="${esc(T('panel.urlPh'))}" aria-label="${esc(T('panel.urlPh'))}"><button type="submit" class="pa-go">${esc(T('panel.addBtn'))}</button></form>`;
+      if (page) h += `<button class="pa-row" data-act="panel-add-page">${icon('plus')}<span><b>${esc(T('panel.addPage'))}</b><small>${esc(panelHost(page))}</small></span></button>`;
+      if (sugg.length) {
+        h += `<h4>${esc(T('panel.suggest'))}</h4><ul class="pa-list">`
+          + sugg.map((s) => `<li><button class="pa-row" data-act="panel-add" data-url="${esc(s.url)}">${panelLetter(s.url, s.color)}<span><b>${esc(s.name)}</b><small>${esc(panelHost(s.url))}</small></span></button></li>`).join('')
+          + '</ul>';
+      }
+    }
+    if (apps.length) {
+      h += `<h4>${esc(T('panel.yours'))}</h4><ul class="pa-list">`
+        + apps.map((a) => `<li class="pa-mine"><button class="pa-row" data-act="panel-app" data-url="${esc(a.url)}">${panelIcon(a)}<span><b>${esc(panelName(a.url))}</b><small>${esc(panelHost(a.url))}</small></span></button><button class="icon-btn sm" data-act="panel-remove" data-url="${esc(a.url)}" title="${esc(T('panel.remove'))}" aria-label="${esc(T('panel.remove'))}">${icon('x')}</button></li>`).join('')
+        + '</ul>';
+    }
+    return h;
+  }
+  function sendPanelRect() {
+    let v = null;
+    if (panelIsOpen() && !pn.adding && S.panel.url) {
+      const r = pn.body.getBoundingClientRect();
+      v = { x: Math.round(r.left), y: Math.round(r.top), width: Math.round(r.width), height: Math.round(r.height) };
+    }
+    const key = JSON.stringify(v);
+    if (key === pn.rectKey) return;
+    pn.rectKey = key;
+    gz.cmd('panel-rect', v);
+  }
+  new ResizeObserver(sendPanelRect).observe(pn.body);
+  window.addEventListener('resize', () => { if (S && S.panel && S.panel.open) renderPanel(); });
+  function panelSetAdding(on) {
+    pn.adding = on;
+    pn.addKey = '';
+    renderPanel();
+    if (on) { const i = $('#pa-url'); if (i) i.focus(); }
+  }
+  pn.btn.addEventListener('click', () => gz.cmd('panel-toggle'));
+  pn.root.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-act]');
+    if (!b || b.disabled) return;
+    const act = b.dataset.act;
+    const url = b.dataset.url;
+    if (act === 'panel-adding') { if (S.panel.url) panelSetAdding(!pn.adding); else { const i = $('#pa-url'); if (i) i.focus(); } return; }
+    if (act === 'panel-app') { pn.adding = false; if (url === S.panel.url) renderPanel(); else gz.cmd('panel-open', url); return; }
+    if (act === 'panel-add') { pn.adding = false; gz.cmd('panel-add', url); return; }
+    if (act === 'panel-add-page') { pn.adding = false; gz.cmd('panel-add-page'); return; }
+    if (act === 'panel-remove') { gz.cmd('panel-remove', url); return; }
+    gz.cmd(act);
+  });
+  pn.root.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const input = $('#pa-url');
+    let v = input ? input.value.trim() : '';
+    if (!v) return;
+    if (!/^https?:\/\//i.test(v)) v = `https://${v}`;
+    try { v = new URL(v).href; } catch { input.classList.add('bad'); return; }
+    if (!/^https?:/i.test(v)) { input.classList.add('bad'); return; }
+    pn.adding = false;
+    gz.cmd('panel-add', v);
+  });
+  pn.root.addEventListener('input', (e) => { if (e.target.id === 'pa-url') e.target.classList.remove('bad'); });
+  // width: drag the left edge (the UI covers the pages meanwhile so the pointer keeps reaching it)
+  pn.grip.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    pn.drag = { pointerId: e.pointerId, right: pn.root.getBoundingClientRect().right };
+    pn.dragW = panelWidth();
+    pn.grip.setPointerCapture(e.pointerId);
+    body.classList.add('panel-dragging');
+    Overlay.open('panel-drag', { layer: false, onClose: () => endPanelDrag() });
+  });
+  window.addEventListener('pointermove', (e) => {
+    if (!pn.drag || e.pointerId !== pn.drag.pointerId) return;
+    pn.dragW = Math.round(Math.max(PANEL_MIN, Math.min(PANEL_MAX, pn.drag.right - e.clientX)));
+    document.documentElement.style.setProperty('--panel-w', `${panelWidth()}px`);
+  });
+  function endPanelDrag() {
+    if (!pn.drag) return;
+    pn.drag = null;
+    body.classList.remove('panel-dragging');
+    pn.dragW = panelWidth();
+    gz.cmd('panel-width', pn.dragW);
+  }
+  const releasePanel = (e) => { if (pn.drag && e.pointerId === pn.drag.pointerId) Overlay.close('panel-drag'); };
+  window.addEventListener('pointerup', releasePanel, true);
+  window.addEventListener('pointercancel', releasePanel, true);
+
   // ------------------------------------------------------------ QR code
   // Below the address bar: the page address as a QR code (dark on white so phones read it in
   // any theme), with copy and save as PNG.
@@ -1888,6 +2046,7 @@
     renderDownloadsButton();
     renderMedia();
     renderWorkspaces();
+    renderPanel();
     renderExtensions();
     // a downloaded update shows as a button next to the menu until Trim restarts
     const ready = !!(s.update && s.update.status === 'ready');

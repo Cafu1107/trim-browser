@@ -499,6 +499,8 @@
   "set.toolbar": "Araç çubuğu",
   "set.showHome": "Ana sayfa düğmesi",
   "set.showHomeDesc": "Yeni sekme sayfasına tek tıkla dön.",
+  "set.showPanel": "Yan panel düğmesi",
+  "set.showPanelDesc": "WhatsApp, Telegram gibi siteleri sağda bir panelde açık tut.",
   "set.showShield": "Engelleme kalkanı",
   "set.showShieldDesc": "Adres çubuğunda bu sayfada engellenen reklam ve izleyici sayısını gösterir.",
   "set.bookmarksBar": "Yer imleri çubuğu",
@@ -911,5 +913,23 @@
   "err.dangerContinue": "Riski anlıyorum, yine de aç",
   "err.dangerSource": "Kaynak: uBlock Origin “Badware risks” listesi",
   "set.siteZoom": "Yakınlaştırma",
-  "nt.readingMore": "{n} okunmadı"
+  "nt.readingMore": "{n} okunmadı",
+
+  "panel.title": "Yan panel",
+  "panel.tip": "Yan panel: sohbet, çeviri gibi siteler sekmelerin yanında",
+  "panel.toggle": "Yan paneli aç / kapat",
+  "panel.add": "Uygulama ekle",
+  "panel.addBtn": "Ekle",
+  "panel.addPage": "Bu sayfayı ekle",
+  "panel.urlPh": "Site adresi, ör. web.whatsapp.com",
+  "panel.suggest": "Öneriler",
+  "panel.yours": "Paneldekiler",
+  "panel.empty": "Sohbet, çeviri, takvim gibi siteleri sekmelerin yanında açık tut. Panel kapanınca sayfası da kapanır, bellek harcamaz.",
+  "panel.full": "Panele en fazla 8 uygulama eklenebilir. Yenisi için birini kaldır.",
+  "panel.back": "Geri",
+  "panel.reload": "Yenile",
+  "panel.openTab": "Sekmede aç",
+  "panel.close": "Paneli kapat",
+  "panel.remove": "Panelden kaldır",
+  "panel.resize": "Genişliği ayarlamak için sürükle"
 }
