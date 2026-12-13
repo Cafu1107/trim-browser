@@ -117,6 +117,8 @@ Your profile (settings, history, bookmarks, session) is stored in `%APPDATA%\Tri
 | Ctrl+Shift+, | Switch between vertical and horizontal tabs |
 | Ctrl+Shift+Del | Clear browsing data |
 | Ctrl+Shift+S | Screenshot |
+| Ctrl+Shift+E | Side panel |
+| Ctrl+M | Mute / unmute the tab |
 | Ctrl + / − / 0 | Zoom |
 | F11 / F12 | Full screen / developer tools |
 

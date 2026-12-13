@@ -38,6 +38,8 @@ function matchShortcut(input) {
       case 'KeyS': return shift ? ['screenshot'] : null;
       case 'KeyB': return shift ? ['toggle-bookmarks-bar'] : null;
       case 'KeyA': return shift ? ['tab-search'] : null;
+      case 'KeyE': return shift ? ['panel-toggle'] : null;
+      case 'KeyM': return shift ? null : ['mute-active'];
       default: {
         const m = /^Digit([1-9])$/.exec(code);
         if (m && !shift) return ['select-tab', Number(m[1])];

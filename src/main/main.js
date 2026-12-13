@@ -123,6 +123,7 @@ function createProfile(isPrivate) {
   profile.downloads = new Downloads(ses, {
     changed: () => windowsOf(profile).forEach((w) => w.changed()),
     started: (d) => { const w = focusedOf(profile); if (w) w.send('download-started', d); },
+    finished: (d) => { const w = focusedOf(profile); if (w) w.downloadFinished(d); },
     options: () => ({ dir: S().downloadDir, ask: S().askDownload }),
   });
   profile.permissions = permissions.install(ses, {

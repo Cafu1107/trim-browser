@@ -955,5 +955,9 @@
   "panel.openTab": "Open in a tab",
   "panel.close": "Close panel",
   "panel.remove": "Remove from panel",
-  "panel.resize": "Drag to change the width"
+  "panel.resize": "Drag to change the width",
+  "cmd.muteTab": "Mute / unmute tab",
+  "ui.tabMuted": "Tab muted",
+  "ui.tabUnmuted": "Tab unmuted",
+  "dl.doneToast": "{name} downloaded"
 }

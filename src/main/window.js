@@ -963,7 +963,7 @@ class Window {
         label: tr('ws.moveTab'),
         submenu: this.workspaces.filter((x) => x.id !== this.wsActive).map((x) => ({ label: x.name || tr('ws.default'), click: () => this.wsMoveTab(t.id, x.id) })),
       }] : []),
-      { label: t.muted ? tr('menu.unmute') : tr('menu.mute'), enabled: !!t.view, click: () => tabs.setMuted(t, !t.muted) },
+      { label: t.muted ? tr('menu.unmute') : tr('menu.mute'), enabled: !!t.view, ...(t.id === tabs.activeId ? { accelerator: 'Ctrl+M', registerAccelerator: false } : {}), click: () => tabs.setMuted(t, !t.muted) },
       { label: tr('menu.sleep'), enabled: !!t.view && t.id !== tabs.activeId, click: () => this.core.countSleep(tabs.sleep(t)) },
       { type: 'separator' },
       ...this.groupItems(t),
@@ -1025,6 +1025,12 @@ class Window {
       'group-close': (id) => tabs.closeGroup(id),
       'tab-menu': (id) => this.tabMenu(id),
       'mute-tab': (id) => { const t = tabs.get(id); if (t) tabs.setMuted(t, !t.muted); },
+      'mute-active': () => {
+        const t = tabs.active;
+        if (!t || !t.view) return;
+        tabs.setMuted(t, !t.muted);
+        this.send('cmd', { name: 'toast', text: this.core.t(t.muted ? 'ui.tabMuted' : 'ui.tabUnmuted') });
+      },
       'pin-tab': (id) => { const t = (typeof id === 'number' && tabs.get(id)) || tabs.active; if (t) tabs.pin(t.id, !t.pinned); },
       navigate: (a) => {
         const t = (a && a.id && tabs.get(a.id)) || tabs.active;
@@ -1143,6 +1149,12 @@ class Window {
     } catch (err) {
       console.error('[cmd]', name, err);
     }
+  }
+
+  // A download finished: a note at the bottom of the page with "Show in folder".
+  downloadFinished(d) {
+    const name = d.name.length > 44 ? `${d.name.slice(0, 42)}…` : d.name;
+    this.send('cmd', { name: 'toast', text: this.core.t('dl.doneToast', { name }), act: 'download', arg: { id: d.id, action: 'show' }, actLabel: this.core.t('dl.show') });
   }
 
   onInput(e, input) {

@@ -22,11 +22,13 @@ function folderFor(dir) {
 
 class Downloads {
   // options(): { dir, ask } — the download folder ('' = default) and whether to ask each time
-  constructor(session, { changed, started, options = () => ({}) }) {
+  // finished(d): a download that completed (not cancelled or broken off)
+  constructor(session, { changed, started, finished, options = () => ({}) }) {
     this.list = [];
     this.items = new Map();
     this.changed = changed;
     this.started = started;
+    this.finished = finished;
     this.options = options;
     this._n = 0;
     session.on('will-download', (_e, item) => this._add(item));
@@ -84,6 +86,7 @@ class Downloads {
       d.state = state; // completed | cancelled | interrupted
       this.items.delete(d.id);
       this.changed();
+      if (state === 'completed' && this.finished) this.finished(d);
     });
     this.changed();
     if (!d.pending) this.started(d);

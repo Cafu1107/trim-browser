@@ -955,5 +955,9 @@
   "panel.openTab": "In einem Tab öffnen",
   "panel.close": "Seitenleiste schließen",
   "panel.remove": "Aus der Seitenleiste entfernen",
-  "panel.resize": "Ziehen, um die Breite zu ändern"
+  "panel.resize": "Ziehen, um die Breite zu ändern",
+  "cmd.muteTab": "Tab stummschalten / Ton an",
+  "ui.tabMuted": "Tab stummgeschaltet",
+  "ui.tabUnmuted": "Ton des Tabs wieder an",
+  "dl.doneToast": "{name} heruntergeladen"
 }

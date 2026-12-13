@@ -1101,7 +1101,8 @@
     { id: 'workspaces', key: 'ws.title', icon: 'spaces', when: () => !!S.workspaces },
     { id: 'ws-new', key: 'ws.new', icon: 'plus', when: () => !!S.workspaces && S.workspaces.list.length < 12 },
     { id: 'save-page', key: 'ui.savePage', icon: 'download', when: () => { const t = active(); return !!(t && /^https?:/i.test(t.url)); } },
-    { id: 'panel-toggle', key: 'panel.toggle', icon: 'panel' },
+    { id: 'panel-toggle', key: 'panel.toggle', icon: 'panel', kbd: 'Ctrl+Shift+E' },
+    { id: 'mute-active', key: 'cmd.muteTab', icon: 'mute', kbd: 'Ctrl+M', when: () => { const t = active(); return !!(t && /^https?:/i.test(t.url)); } },
     { id: 'bookmark-all-tabs', key: 'bm.allTabs', icon: 'star', when: () => S.tabs.filter((t) => /^https?:/i.test(t.url)).length > 1 },
     { id: 'qr', key: 'qr.create', icon: 'qr', when: () => { const t = active(); return !!(t && /^https?:/i.test(t.url)); } },
     { id: 'view-source', key: 'ui.viewSource', icon: 'code', when: () => { const t = active(); return !!(t && /^https?:/i.test(t.url)); } },
@@ -2051,7 +2052,7 @@
     else if (name === 'tab-search') openPalette('tabs');
     else if (name === 'workspaces') openWorkspaces();
     else if (name === 'qr') openQr();
-    else if (name === 'toast') showToast(String(c.text || ''), c.act ? { label: String(c.actLabel || ''), run: () => { gz.cmd(c.act); hideToast(); } } : null);
+    else if (name === 'toast') showToast(String(c.text || ''), c.act ? { label: String(c.actLabel || ''), run: () => { gz.cmd(c.act, c.arg); hideToast(); } } : null);
   });
 
   function render(s) {

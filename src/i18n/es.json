@@ -955,5 +955,9 @@
   "panel.openTab": "Abrir en una pestaña",
   "panel.close": "Cerrar el panel",
   "panel.remove": "Quitar del panel",
-  "panel.resize": "Arrastra para cambiar el ancho"
+  "panel.resize": "Arrastra para cambiar el ancho",
+  "cmd.muteTab": "Silenciar / activar sonido de la pestaña",
+  "ui.tabMuted": "Pestaña silenciada",
+  "ui.tabUnmuted": "Sonido de la pestaña activado",
+  "dl.doneToast": "{name} descargado"
 }

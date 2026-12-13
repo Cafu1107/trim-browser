@@ -955,5 +955,9 @@
   "panel.openTab": "Sekmede aç",
   "panel.close": "Paneli kapat",
   "panel.remove": "Panelden kaldır",
-  "panel.resize": "Genişliği ayarlamak için sürükle"
+  "panel.resize": "Genişliği ayarlamak için sürükle",
+  "cmd.muteTab": "Sekmenin sesini kapat / aç",
+  "ui.tabMuted": "Sekmenin sesi kapatıldı",
+  "ui.tabUnmuted": "Sekmenin sesi açıldı",
+  "dl.doneToast": "{name} indirildi"
 }
