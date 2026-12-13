@@ -878,5 +878,16 @@
   "rl.addTab": "Zur Leseliste hinzufügen",
   "rl.addPage": "Seite zur Leseliste hinzufügen",
   "ctx.readLater": "Seite zur Leseliste hinzufügen",
-  "ctx.readLaterLink": "Link zur Leseliste hinzufügen"
+  "ctx.readLaterLink": "Link zur Leseliste hinzufügen",
+  "ws.title": "Arbeitsbereiche",
+  "ws.default": "Haupt",
+  "ws.numbered": "Arbeitsbereich {n}",
+  "ws.rename": "Umbenennen",
+  "ws.delete": "Arbeitsbereich löschen",
+  "ws.deleteConfirm": "Erneut klicken, um ihn mit seinen Tabs zu löschen",
+  "ws.tabs": "Tabs: {n}",
+  "ws.new": "Neuer Arbeitsbereich",
+  "ws.note": "Tabs in anderen Arbeitsbereichen schlafen und kommen beim Wechseln zurück.",
+  "ws.intro": "Getrennte Tab-Sätze, etwa für Arbeit und Zuhause. Nur der offene Bereich belegt Speicher.",
+  "ws.moveTab": "In Arbeitsbereich verschieben"
 }

@@ -878,5 +878,16 @@
   "rl.addTab": "Okuma listesine ekle",
   "rl.addPage": "Sayfayı okuma listesine ekle",
   "ctx.readLater": "Sayfayı okuma listesine ekle",
-  "ctx.readLaterLink": "Bağlantıyı okuma listesine ekle"
+  "ctx.readLaterLink": "Bağlantıyı okuma listesine ekle",
+  "ws.title": "Çalışma alanları",
+  "ws.default": "Ana",
+  "ws.numbered": "Çalışma alanı {n}",
+  "ws.rename": "Yeniden adlandır",
+  "ws.delete": "Çalışma alanını sil",
+  "ws.deleteConfirm": "Sekmeleriyle birlikte silmek için yeniden tıkla",
+  "ws.tabs": "Sekme: {n}",
+  "ws.new": "Yeni çalışma alanı",
+  "ws.note": "Diğer alanlardaki sekmeler uyur, geçince geri gelir.",
+  "ws.intro": "Ayrı sekme takımları tut, örneğin iş ve ev için. Yalnızca açık olan alan bellek kullanır.",
+  "ws.moveTab": "Çalışma alanına taşı"
 }

@@ -289,12 +289,13 @@ class TabManager {
     this.host.layout();
   }
 
-  close(id) {
+  // forget: not offered by "reopen closed tab" (a tab moved to another workspace)
+  close(id, { forget = false } = {}) {
     const tab = this.get(id ?? this.activeId);
     if (!tab) return;
     const i = this.indexOf(tab);
     const url = tab.displayUrl || tab.url;
-    if (!url.startsWith(NEWTAB)) {
+    if (!forget && !url.startsWith(NEWTAB)) {
       this.closed.push({ url, title: tab.title, favicon: tab.favicon, index: i, groupId: tab.groupId || null, pinned: !!tab.pinned });
       if (this.closed.length > 25) this.closed.shift();
     }
@@ -318,6 +319,22 @@ class TabManager {
       else this.host.lastTabClosed();
     } else if (partner) this._show();
     this.host.changed();
+  }
+
+  // Workspace switch: drop every tab (views closed, memory freed) without touching the
+  // closed-tabs list. The caller fills the strip again right away.
+  clearAll() {
+    for (const t of this.tabs) {
+      if (!t.view) continue;
+      this.host.detach(t.view);
+      t.view.webContents.close();
+      t.view = null;
+    }
+    this.tabs = [];
+    this.groups.clear();
+    this.splits.clear();
+    this.attached.clear();
+    this.activeId = null;
   }
 
   reopen() {

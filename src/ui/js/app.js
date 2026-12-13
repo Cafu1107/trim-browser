@@ -14,7 +14,7 @@
     palette: $('#palette'), palInput: $('#pal-input'), palList: $('#pal-list'),
     findbar: $('#findbar'), findInput: $('#find-input'), findCount: $('#find-count'),
     extActions: $('#ext-actions'),
-    reader: $('#btn-reader'), pip: $('#btn-pip'), translate: $('#btn-translate'), tlPop: $('#tl-pop'), key: $('#btn-key'), pwPop: $('#pw-pop'), media: $('#btn-media'), mediaPop: $('#media-pop'), tabCard: $('#tab-card'),
+    reader: $('#btn-reader'), pip: $('#btn-pip'), translate: $('#btn-translate'), tlPop: $('#tl-pop'), key: $('#btn-key'), pwPop: $('#pw-pop'), media: $('#btn-media'), mediaPop: $('#media-pop'), tabCard: $('#tab-card'), ws: $('#btn-ws'), wsPop: $('#ws-pop'),
     star: $('#btn-star'), bmbar: $('#bmbar'), bmItems: $('#bm-items'), bmMore: $('#bm-more'),
     bmPop: $('#bm-pop'), bpTitle: $('#bp-title'), bpName: $('#bp-name'), bpFolder: $('#bp-folder'), bpFolderRow: $('#bp-folder-row'),
     shot: $('#shot'), shotImg: $('#shot-img'), shotSel: $('#shot-sel'), toast: $('#toast'), toastText: $('#toast .toast-text'), toastAct: $('#toast .toast-act'),
@@ -589,6 +589,7 @@
   els.update.addEventListener('click', () => gz.cmd('update-install'));
   els.dl.addEventListener('click', () => openDownloads());
   els.media.addEventListener('click', () => openMedia());
+  els.ws.addEventListener('click', () => openWorkspaces());
 
   // ------------------------------------------------------------ omnibox + suggestions
   let sugSeq = 0;
@@ -800,6 +801,7 @@
       ${mi('history', 'clock', T('ui.history'), 'Ctrl+H')}
       ${mi('bookmarks', 'star', T('ui.bookmarks'), 'Ctrl+Shift+O')}
       ${S.private ? '' : mi('reading-list', 'readlist', T('rl.title'))}
+      ${S.workspaces ? mi('workspaces', 'spaces', T('ws.title')) : ''}
       ${mi('passwords', 'key', T('pw.title'))}
       ${mi('downloads', 'download', T('ui.downloads'), 'Ctrl+J')}
       ${mi('find', 'find', T('ui.find'), 'Ctrl+F')}
@@ -1071,6 +1073,8 @@
     { id: 'passwords', key: 'pw.manage', icon: 'key' },
     { id: 'reading-add', key: 'rl.addPage', icon: 'readlist', when: () => { const t = active(); return !S.private && !!(t && /^https?:/i.test(t.url)); } },
     { id: 'reading-list', key: 'rl.title', icon: 'readlist', when: () => !S.private },
+    { id: 'workspaces', key: 'ws.title', icon: 'spaces', when: () => !!S.workspaces },
+    { id: 'ws-new', key: 'ws.new', icon: 'plus', when: () => !!S.workspaces && S.workspaces.list.length < 12 },
     { id: 'save-page', key: 'ui.savePage', icon: 'download', when: () => { const t = active(); return !!(t && /^https?:/i.test(t.url)); } },
     { id: 'view-source', key: 'ui.viewSource', icon: 'code', when: () => { const t = active(); return !!(t && /^https?:/i.test(t.url)); } },
     { id: 'translate', key: 'cmd.translate', icon: 'translate', when: () => { const t = active(); return !!(t && /^https?:/i.test(t.url)); } },
@@ -1689,6 +1693,96 @@
     if (b.dataset.act === 'media-go') { gz.cmd('activate-tab', id); Overlay.close('media'); gz.cmd('focus-page'); } else gz.cmd(b.dataset.act, id);
   });
 
+  // ------------------------------------------------------------ workspaces
+  // A chip left of the address bar (once there are two or more) and a panel to switch,
+  // rename, delete and add workspaces. Other workspaces' tabs are asleep.
+  const ws = { renaming: null, armed: null };
+  const wsName = (x) => x.name || T('ws.default');
+  function wsHtml() {
+    const w = S.workspaces;
+    const many = w.list.length > 1;
+    const rows = w.list.map((x) => {
+      const on = x.id === w.active;
+      const name = ws.renaming === x.id
+        ? `<input class="ws-input" data-act="ws-name" value="${esc(x.name)}" maxlength="40" spellcheck="false" aria-label="${esc(T('ws.rename'))}">`
+        : `<span class="ws-name">${esc(wsName(x))}</span>`;
+      const del = many ? `<button class="icon-btn${ws.armed === x.id ? ' armed' : ''}" data-act="ws-del" title="${esc(T(ws.armed === x.id ? 'ws.deleteConfirm' : 'ws.delete'))}" aria-label="${esc(T('ws.delete'))}">${icon('trash')}</button>` : '';
+      return `<li data-id="${x.id}" class="${on ? 'on' : ''}"><button class="ws-go" data-act="ws-go"${on ? ' aria-current="true"' : ''}><span class="ws-dot" data-color="${x.color}"></span>${ws.renaming === x.id ? '' : name}
+        <span class="ws-count">${esc(T('ws.tabs', { n: x.count }))}</span>${on ? icon('check') : ''}</button>${ws.renaming === x.id ? name : ''}
+        <button class="icon-btn" data-act="ws-rename" title="${esc(T('ws.rename'))}" aria-label="${esc(T('ws.rename'))}">${icon('pencil')}</button>${del}</li>`;
+    }).join('');
+    const add = w.list.length < 12 ? `<button class="bp-btn ws-new" data-act="ws-new">${icon('plus')}${T.html('ws.new')}</button>` : '';
+    return `<div class="dp-head"><b>${T.html('ws.title')}</b></div><ul class="ws-list">${rows}</ul>${add}<p class="tl-note">${T.html(many ? 'ws.note' : 'ws.intro')}</p>`;
+  }
+  function renderWorkspaces() {
+    const w = S.workspaces;
+    const show = !!(w && w.list.length > 1);
+    els.ws.hidden = !show;
+    if (show) {
+      const cur = w.list.find((x) => x.id === w.active) || w.list[0];
+      const k = `${cur.id}|${cur.color}|${wsName(cur)}`;
+      if (els.ws._k !== k) {
+        els.ws._k = k;
+        els.ws.innerHTML = `<span class="ws-dot" data-color="${cur.color}"></span><span>${esc(wsName(cur))}</span>`;
+        els.ws.setAttribute('aria-label', `${T('ws.title')}: ${wsName(cur)}`);
+      }
+    }
+    if (Overlay.name === 'workspaces' && !ws.renaming) {
+      if (!w) Overlay.close('workspaces');
+      else els.wsPop.innerHTML = wsHtml();
+    }
+  }
+  function openWorkspaces() {
+    if (Overlay.name === 'workspaces') { Overlay.close(); return; }
+    if (!S.workspaces) return;
+    ws.renaming = null;
+    ws.armed = null;
+    els.wsPop.innerHTML = wsHtml();
+    const anchor = els.ws.hidden ? els.menuBtn : els.ws;
+    if (els.ws.hidden) anchorBelow(els.wsPop, anchor, 300);
+    else {
+      const r = anchor.getBoundingClientRect();
+      els.wsPop.style.top = `${r.bottom + 6}px`;
+      els.wsPop.style.left = `${Math.max(8, r.left)}px`;
+      els.wsPop.style.setProperty('--origin', `${r.width / 2}px top`);
+    }
+    Overlay.open('workspaces', { el: els.wsPop, onClose: () => { ws.renaming = null; ws.armed = null; } });
+  }
+  function wsCommitName(input) {
+    const id = Number(input.closest('li').dataset.id);
+    ws.renaming = null;
+    gz.cmd('ws-update', { id, name: input.value });
+  }
+  els.wsPop.addEventListener('click', (e) => {
+    const b = e.target.closest('button[data-act]');
+    if (!b) return;
+    const li = b.closest('li[data-id]');
+    const id = li ? Number(li.dataset.id) : null;
+    const act = b.dataset.act;
+    if (act === 'ws-go') { if (id !== S.workspaces.active) gz.cmd('ws-switch', id); Overlay.close('workspaces'); return; }
+    if (act === 'ws-new') { gz.cmd('ws-new'); Overlay.close('workspaces'); return; }
+    if (act === 'ws-rename') {
+      ws.renaming = id;
+      ws.armed = null;
+      els.wsPop.innerHTML = wsHtml();
+      const input = els.wsPop.querySelector('.ws-input');
+      if (input) { input.focus(); input.select(); }
+      return;
+    }
+    if (act === 'ws-del') {
+      if (ws.armed !== id) { ws.armed = id; els.wsPop.innerHTML = wsHtml(); return; }
+      ws.armed = null;
+      gz.cmd('ws-delete', id);
+    }
+  });
+  els.wsPop.addEventListener('keydown', (e) => {
+    if (!e.target.matches('.ws-input')) return;
+    if (e.key === 'Enter') { e.preventDefault(); wsCommitName(e.target); } else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); ws.renaming = null; els.wsPop.innerHTML = wsHtml(); }
+  });
+  els.wsPop.addEventListener('focusout', (e) => {
+    if (e.target.matches('.ws-input') && ws.renaming !== null) wsCommitName(e.target);
+  });
+
   // ------------------------------------------------------------ toast
   // A short note at the bottom of the page area with at most one action. Clicks on the page
   // still go through (and dismiss it).
@@ -1734,6 +1828,7 @@
     else if (name === 'screenshot') startShot();
     else if (name === 'pw-offer' || name === 'pw-open') openPasswords(true);
     else if (name === 'tab-search') openPalette('tabs');
+    else if (name === 'workspaces') openWorkspaces();
     else if (name === 'toast') showToast(String(c.text || ''), c.act ? { label: String(c.actLabel || ''), run: () => { gz.cmd(c.act); hideToast(); } } : null);
   });
 
@@ -1758,6 +1853,7 @@
     renderToolbar();
     renderDownloadsButton();
     renderMedia();
+    renderWorkspaces();
     renderExtensions();
     // a downloaded update shows as a button next to the menu until Trim restarts
     const ready = !!(s.update && s.update.status === 'ready');

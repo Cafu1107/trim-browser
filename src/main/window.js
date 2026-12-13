@@ -3,7 +3,7 @@
 // App-wide things (settings, stores, profiles, other windows) live in `core` (main.js).
 const path = require('path');
 const { BaseWindow, WebContentsView, Menu, screen, dialog, app, clipboard } = require('electron');
-const { TabManager } = require('./tabs');
+const { TabManager, GROUP_COLORS } = require('./tabs');
 const { showContextMenu } = require('./contextmenu');
 const { matchShortcut } = require('./shortcuts');
 const reader = require('./reader');
@@ -62,6 +62,7 @@ class Window {
     if (opts.restore) this._restore(opts.restore, opts.urls || []);
     else if (opts.urls && opts.urls.length) opts.urls.forEach((u) => this.tabs.create(u));
     else this.tabs.create(NEWTAB);
+    this._loadWorkspaces(opts.restore);
   }
 
   get S() { return this.core.settings(); }
@@ -283,6 +284,7 @@ class Window {
       update: this.core.update(),
       translateTo: this.translateTarget(),
       extensions: this.extensionState(),
+      workspaces: this.workspaceState(),
     };
   }
 
@@ -421,7 +423,99 @@ class Window {
       })),
       groups: this.tabs.groupsSnapshot(),
       active: Math.max(0, this.tabs.tabs.findIndex((t) => t.id === this.tabs.activeId)),
+      // the live tabs above belong to wsActive; the others keep their tabs here
+      workspaces: this.workspaces && this.workspaces.length > 1 ? this.workspaces.map(({ id, name, color, data }) => ({ id, name, color, data })) : undefined,
+      wsActive: this.workspaces && this.workspaces.length > 1 ? this.wsActive : undefined,
     };
+  }
+
+  // ------------------------------------------------------------ workspaces
+  // Named sets of tabs in one window. Only the current one has live tabs; switching saves
+  // its tabs like a session, closes them (memory comes back) and restores the other set
+  // asleep, its active tab awake. Private windows have none.
+  _loadWorkspaces(data) {
+    this.workspaces = [{ id: 1, name: '', color: 'blue', data: null }];
+    this.wsActive = 1;
+    const list = data && Array.isArray(data.workspaces) ? data.workspaces : [];
+    if (this.private || list.length < 2) return;
+    const seen = new Set();
+    const clean = list.slice(0, 12).filter((x) => x && Number.isInteger(x.id) && x.id > 0 && !seen.has(x.id) && seen.add(x.id)).map((x) => ({
+      id: x.id,
+      name: typeof x.name === 'string' ? x.name.trim().slice(0, 40) : '',
+      color: GROUP_COLORS.includes(x.color) ? x.color : 'grey',
+      data: x.id === data.wsActive ? null : (x.data && Array.isArray(x.data.tabs) ? { tabs: x.data.tabs.slice(0, 300), groups: Array.isArray(x.data.groups) ? x.data.groups : [], active: x.data.active | 0 } : { tabs: [] }),
+    }));
+    if (clean.length < 2 || !clean.some((x) => x.id === data.wsActive)) return;
+    this.workspaces = clean;
+    this.wsActive = data.wsActive;
+  }
+  workspaceState() {
+    if (this.private) return null;
+    return {
+      active: this.wsActive,
+      list: this.workspaces.map((x) => ({
+        id: x.id, name: x.name, color: x.color,
+        count: x.id === this.wsActive ? this.tabs.tabs.length : (x.data ? x.data.tabs.length : 0),
+      })),
+    };
+  }
+  wsCreate(name) {
+    if (this.private || this.workspaces.length >= 12) return null;
+    const id = Math.max(...this.workspaces.map((x) => x.id)) + 1;
+    const used = new Set(this.workspaces.map((x) => x.color));
+    const color = GROUP_COLORS.find((c) => !used.has(c)) || GROUP_COLORS[this.workspaces.length % GROUP_COLORS.length];
+    const given = typeof name === 'string' ? name.trim().slice(0, 40) : '';
+    this.workspaces.push({ id, name: given || this.core.t('ws.numbered', { n: this.workspaces.length + 1 }), color, data: { tabs: [] } });
+    return id;
+  }
+  wsSwitch(id) {
+    const target = this.workspaces.find((x) => x.id === id);
+    if (this.private || !target || id === this.wsActive) return false;
+    const cur = this.workspaces.find((x) => x.id === this.wsActive);
+    const d = this.sessionData();
+    cur.data = { tabs: d.tabs, groups: d.groups, active: d.active };
+    if (this.htmlFullscreen && this.tabs.active) this.setHtmlFullscreen(this.tabs.active, false);
+    this.tabs.clearAll();
+    this.wsActive = id;
+    const data = target.data || { tabs: [] };
+    target.data = null;
+    this._restore(data, []);
+    this.changed();
+    this.core.saveSession();
+    this.focusPageOrAddress();
+    return true;
+  }
+  wsUpdate(id, patch = {}) {
+    const ws = this.workspaces.find((x) => x.id === id);
+    if (!ws) return false;
+    if (typeof patch.name === 'string') ws.name = patch.name.trim().slice(0, 40);
+    if (GROUP_COLORS.includes(patch.color)) ws.color = patch.color;
+    this.changed();
+    this.core.saveSession();
+    return true;
+  }
+  wsDelete(id) {
+    const i = this.workspaces.findIndex((x) => x.id === id);
+    if (i < 0 || this.workspaces.length < 2) return false;
+    if (id === this.wsActive) this.wsSwitch((this.workspaces[i + 1] || this.workspaces[i - 1]).id);
+    this.workspaces.splice(this.workspaces.findIndex((x) => x.id === id), 1);
+    this.changed();
+    this.core.saveSession();
+    return true;
+  }
+  // Send a tab to another workspace (it goes there asleep, at the end).
+  wsMoveTab(tabId, id) {
+    const t = this.tabs.get(tabId);
+    const ws = this.workspaces.find((x) => x.id === id);
+    if (!t || !ws || id === this.wsActive) return false;
+    const url = t.displayUrl || t.url;
+    if (!ws.data) ws.data = { tabs: [] };
+    if (!url.startsWith(NEWTAB)) ws.data.tabs.push({ url, title: t.title, favicon: t.favicon, pinned: t.pinned || undefined });
+    if (this.tabs.tabs.length === 1) this.tabs.create(NEWTAB);
+    this.tabs.close(t.id, { forget: true });
+    this.changed();
+    this.core.saveSession();
+    return true;
   }
 
   _restore(data, extraUrls) {
@@ -778,6 +872,10 @@ class Window {
       { label: tr('menu.reload'), click: () => tabs.reload(t) },
       { label: tr('menu.duplicate'), click: () => tabs.create(t.displayUrl || t.url, { index: i + 1 }) },
       ...(!this.private && /^https?:/i.test(t.displayUrl || t.url) ? [{ label: tr('rl.addTab'), click: () => this.readingAddTab(t) }] : []),
+      ...(this.workspaces.length > 1 ? [{
+        label: tr('ws.moveTab'),
+        submenu: this.workspaces.filter((x) => x.id !== this.wsActive).map((x) => ({ label: x.name || tr('ws.default'), click: () => this.wsMoveTab(t.id, x.id) })),
+      }] : []),
       { label: t.muted ? tr('menu.unmute') : tr('menu.mute'), enabled: !!t.view, click: () => tabs.setMuted(t, !t.muted) },
       { label: tr('menu.sleep'), enabled: !!t.view && t.id !== tabs.activeId, click: () => this.core.countSleep(tabs.sleep(t)) },
       { type: 'separator' },
@@ -882,6 +980,12 @@ class Window {
       'media-toggle': (id) => this.mediaToggle(Number(id)),
       'reading-add': (id) => this.readingAddTab((typeof id === 'number' && tabs.get(id)) || tabs.active),
       'reading-list': () => this.openInternal('trim://reading/'),
+      'ws-switch': (id) => this.wsSwitch(Number(id)),
+      'ws-new': (name) => { const id = this.wsCreate(name); if (id) this.wsSwitch(id); },
+      'ws-update': (a) => a && this.wsUpdate(Number(a.id), a),
+      'ws-delete': (id) => this.wsDelete(Number(id)),
+      'ws-move-tab': (a) => a && this.wsMoveTab(Number(a.tab), Number(a.ws)),
+      'workspaces': () => this.send('cmd', { name: 'workspaces' }),
       'preview-refresh': () => { for (const t of this.tabs.shown()) this.captureThumb(t, 2000); },
       bookmarks: () => this.openInternal('trim://bookmarks/'),
       'bookmark-page': (a) => this.bookmarkPage(a === 'click'),

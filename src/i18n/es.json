@@ -878,5 +878,16 @@
   "rl.addTab": "Añadir a la lista de lectura",
   "rl.addPage": "Añadir página a la lista de lectura",
   "ctx.readLater": "Añadir página a la lista de lectura",
-  "ctx.readLaterLink": "Añadir enlace a la lista de lectura"
+  "ctx.readLaterLink": "Añadir enlace a la lista de lectura",
+  "ws.title": "Espacios de trabajo",
+  "ws.default": "Principal",
+  "ws.numbered": "Espacio {n}",
+  "ws.rename": "Cambiar nombre",
+  "ws.delete": "Eliminar espacio",
+  "ws.deleteConfirm": "Haz clic de nuevo para eliminarlo con sus pestañas",
+  "ws.tabs": "Pestañas: {n}",
+  "ws.new": "Nuevo espacio de trabajo",
+  "ws.note": "Las pestañas de otros espacios duermen y vuelven al cambiar.",
+  "ws.intro": "Mantén conjuntos de pestañas separados, por ejemplo para trabajo y casa. Solo el espacio abierto usa memoria.",
+  "ws.moveTab": "Mover a espacio de trabajo"
 }

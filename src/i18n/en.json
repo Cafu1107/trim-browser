@@ -878,5 +878,16 @@
   "rl.addTab": "Add to reading list",
   "rl.addPage": "Add page to reading list",
   "ctx.readLater": "Add page to reading list",
-  "ctx.readLaterLink": "Add link to reading list"
+  "ctx.readLaterLink": "Add link to reading list",
+  "ws.title": "Workspaces",
+  "ws.default": "Main",
+  "ws.numbered": "Workspace {n}",
+  "ws.rename": "Rename",
+  "ws.delete": "Delete workspace",
+  "ws.deleteConfirm": "Click again to delete it with its tabs",
+  "ws.tabs": "Tabs: {n}",
+  "ws.new": "New workspace",
+  "ws.note": "Tabs in other workspaces sleep and come back when you switch.",
+  "ws.intro": "Keep separate sets of tabs, for work and home for example. Only the open workspace uses memory.",
+  "ws.moveTab": "Move to workspace"
 }
