@@ -226,6 +226,16 @@ function saveSession() {
   if (sync) sync.tabsChanged();
 }
 
+// Tabs another computer sent here: they open in the background, with a note to go to them.
+function receiveTabs(list) {
+  const w = focusedOf(normalProfile);
+  if (!w) { openWindow({ urls: list.map((x) => x.url) }); return; }
+  let tab = null;
+  for (const x of list) tab = w.tabs.create(x.url, { activate: false, title: x.title });
+  const last = list[list.length - 1];
+  w.send('cmd', { name: 'toast', text: i18n.t('ui.tabGot', { from: last.from || '?', title: last.title }), act: 'activate-tab', arg: tab.id, actLabel: i18n.t('ui.tabGotShow') });
+}
+
 // The open tabs other computers see through sync: normal windows only, every workspace.
 function openTabsForSync() {
   const out = [];
@@ -903,6 +913,10 @@ function setupIpc() {
     }
     if (kind === 'tabs') return paletteTabs(w);
     if (kind === 'closed-tabs') return w.tabs.recentlyClosed(10);
+    if (kind === 'other-tabs') {
+      if (w.private || !sync) return [];
+      return sync.otherTabs().flatMap((d) => d.tabs.map((t) => ({ ...t, from: d.name, favicon: stores.historyIndex.faviconOf(t.url) }))).slice(0, 300);
+    }
     if (kind === 'history') return w.private ? [] : stores.historyIndex.query(String(arg || ''), 8);
     if (kind === 'bookmarks') return bookmarks.search(String(arg || ''), 6).map((b) => ({ ...b, favicon: b.favicon || stores.historyIndex.faviconOf(b.url) }));
     if (kind === 'bookmark-folders') return bookmarks.folders();
@@ -1115,6 +1129,7 @@ async function start() {
     bookmarks,
     vault,
     tabs: openTabsForSync,
+    received: receiveTabs,
     changed: (st) => { for (const w of windows) w.tabs.forEachInternal((wc) => wc.send('page:event', 'sync', st)); },
   });
   bookmarks.onChange(() => sync.schedule());

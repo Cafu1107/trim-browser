@@ -969,6 +969,7 @@ class Window {
       { label: tr('menu.reload'), click: () => tabs.reload(t) },
       { label: tr('menu.duplicate'), click: () => tabs.create(t.displayUrl || t.url, { index: i + 1 }) },
       ...(!this.private && /^https?:/i.test(t.displayUrl || t.url) ? [{ label: tr('rl.addTab'), click: () => this.readingAddTab(t) }] : []),
+      ...this.sendItems(t),
       ...(this.workspaces.length > 1 ? [{
         label: tr('ws.moveTab'),
         submenu: this.workspaces.filter((x) => x.id !== this.wsActive).map((x) => ({ label: x.name || tr('ws.default'), click: () => this.wsMoveTab(t.id, x.id) })),
@@ -987,6 +988,25 @@ class Window {
       { label: tr('menu.reopenClosed'), accelerator: 'CmdOrCtrl+Shift+T', enabled: tabs.closed.length > 0, click: () => tabs.reopen() },
       { label: tr('bm.allTabs'), enabled: tabs.tabs.filter((x) => /^https?:/i.test(x.displayUrl || x.url)).length > 1, click: () => this.bookmarkAllTabs() },
     ]).popup({ window: this.win });
+  }
+
+  // "Send to your other computer" (sync on, a web page, a normal window).
+  sendItems(t) {
+    const sync = this.core.sync;
+    const url = t.displayUrl || t.url;
+    if (this.private || !sync || !/^https?:/i.test(url)) return [];
+    const targets = sync.targets();
+    if (!targets.length) return [];
+    return [{
+      label: this.core.t('ui.sendTab'),
+      submenu: targets.map((d) => ({ label: d.name || '?', click: () => this.sendTab(t, d) })),
+    }];
+  }
+
+  sendTab(t, d) {
+    const ok = this.core.sync.send(d.id, { url: t.displayUrl || t.url, title: t.title });
+    this.send('cmd', { name: 'toast', text: this.core.t(ok ? 'ui.tabSent' : 'ui.tabSendFailed', { name: d.name || '?' }) });
+    return ok;
   }
 
   navHistory() {

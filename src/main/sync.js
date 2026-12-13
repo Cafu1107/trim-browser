@@ -47,6 +47,10 @@ const POLL_MS = 45_000;
 const WAIT_MS = 2500; // after a local change
 const TABS_WAIT_MS = 30_000; // after the open tabs changed
 const MAX_TABS = 200; // open tabs shared per computer
+const MAX_SENT = 20; // tabs waiting to reach another computer
+const SENT_MS = 14 * 24 * 3600 * 1000; // a sent tab nobody picked up is dropped after this
+const isDevice = (v) => typeof v === 'string' && /^[0-9a-f]{16}$/.test(v);
+const isSendId = (v) => typeof v === 'string' && /^[A-Za-z0-9_-]{8,32}$/.test(v);
 
 const b64 = (buf) => Buffer.from(buf).toString('base64');
 const short = (s) => crypto.createHash('sha256').update(s).digest('hex').slice(0, 24);
@@ -169,11 +173,13 @@ class Sync {
   // store: JsonStore 'sync'. bookmarks: Bookmarks. vault: passwords.Vault.
   // changed(): the status changed (the settings page shows it).
   // tabs(): this computer's open tabs [{ url, title }] (private windows left out).
-  constructor({ store, bookmarks, vault, tabs = () => [], changed = () => {} }) {
+  // received([{ url, title, from }]): tabs another computer sent to this one.
+  constructor({ store, bookmarks, vault, tabs = () => [], received = () => {}, changed = () => {} }) {
     this.store = store;
     this.bookmarks = bookmarks;
     this.vault = vault;
     this.tabs = tabs;
+    this.received = received;
     this.changed = changed;
     const d = store.data;
     if (!d.device || !/^[0-9a-f]{16}$/.test(d.device)) { d.device = crypto.randomBytes(8).toString('hex'); store.save(); }
@@ -330,6 +336,24 @@ class Sync {
     this.schedule(TABS_WAIT_MS);
   }
 
+  // Send a tab to another computer (one from this.devices): it opens there on its next run.
+  send(to, { url, title } = {}) {
+    if (!this.enabled || !isDevice(to) || to === this.d.device || !this.devices.some((x) => x.id === to && !x.self)) return false;
+    const [t] = cleanTabs([{ url, title }]);
+    if (!t) return false;
+    const box = Array.isArray(this.d.outbox) ? this.d.outbox : [];
+    box.push({ id: crypto.randomBytes(9).toString('base64url'), to, url: t.url, title: t.title, at: Date.now() });
+    this.d.outbox = box.slice(-MAX_SENT);
+    this.store.save();
+    this.schedule(500);
+    return true;
+  }
+
+  // Other computers, for "Send to": [{ id, name }]
+  targets() {
+    return this.enabled ? this.devices.filter((x) => !x.self && x.id).map(({ id, name }) => ({ id, name })) : [];
+  }
+
   // Other computers' open tabs, newest computer first.
   otherTabs() {
     if (!this.enabled || this.d.tabs === false) return [];
@@ -388,7 +412,7 @@ class Sync {
         const p = await unseal(fs.readFileSync(f, 'utf8'), (salt, kdf) => this._key(salt, kdf));
         if (!p || typeof p !== 'object') continue;
         others.push(p);
-        devices.push({ name: String(p.name || '').slice(0, 80), when: num(p.written), self: false });
+        devices.push({ id: isDevice(p.device) ? p.device : '', name: String(p.name || '').slice(0, 80), when: num(p.written), self: false });
         p.file = f;
       } catch (err) {
         if (err.code === 'pass') locked++;
@@ -406,6 +430,26 @@ class Sync {
         .map((p) => ({ device: short(String(p.device || p.file)), name: String(p.name || '').slice(0, 80), when: num(p.written), tabs: cleanTabs(p.tabs) }))
         .filter((x) => x.tabs.length);
     } else this.remoteTabs = [];
+    // --- tabs sent between computers: ours wait in the outbox until the other side says it got
+    // them; theirs addressed to us open here once
+    const got = new Set(Array.isArray(d.got) ? d.got.filter(isSendId) : []);
+    const arrived = [];
+    for (const p of others) {
+      if (!Array.isArray(p.send)) continue;
+      for (const x of p.send.slice(0, MAX_SENT)) {
+        if (!x || x.to !== d.device || !isSendId(x.id) || got.has(x.id)) continue;
+        const [t] = cleanTabs([x]);
+        got.add(x.id);
+        if (t) arrived.push({ ...t, from: String(p.name || '').slice(0, 80) });
+      }
+    }
+    d.got = [...got].slice(-100);
+    const acked = new Set();
+    for (const p of others) if (Array.isArray(p.got)) for (const id of p.got.slice(-100)) if (isSendId(id)) acked.add(id);
+    const now = Date.now();
+    d.outbox = (Array.isArray(d.outbox) ? d.outbox : []).filter((x) => !acked.has(x.id) && now - num(x.at) < SENT_MS);
+    if (d.outbox.length) payload.send = d.outbox.map(({ id, to, url, title }) => ({ id, to, url, title }));
+    if (d.got.length) payload.got = d.got;
     // --- this computer's file, when something changed
     const sum = hashOf(payload);
     if (sum !== d.written || !fs.existsSync(this.file)) {
@@ -417,8 +461,9 @@ class Sync {
       fs.renameSync(tmp, this.file);
       d.written = sum;
     }
-    devices.unshift({ name: payload.name, when: Date.now(), self: true });
+    devices.unshift({ id: d.device, name: payload.name, when: Date.now(), self: true });
     this.devices = devices;
+    if (arrived.length) { try { this.received(arrived); } catch (err) { console.error('sync: received', err); } }
     if (locked) throw fail('pass');
   }
 

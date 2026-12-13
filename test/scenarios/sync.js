@@ -16,7 +16,7 @@ const assert = (c, m) => { if (!c) throw new Error(`assert: ${m}`); };
 
 const PASS = 'mavi-balon-ucar-7';
 
-module.exports = async ({ api, wait, waitFor, page, shot }) => {
+module.exports = async ({ api, wait, waitFor, page, ui, shot }) => {
   const folder = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'trim-sync-')), 'Trim Sync');
   const w = api.current;
   const A = { bm: api.bookmarks, vault: api.vault, sync: api.sync };
@@ -177,6 +177,55 @@ module.exports = async ({ api, wait, waitFor, page, shot }) => {
     A.sync.setWhat({ tabs: true });
     await A.sync.run();
     assert(A.sync.otherTabs().length === 1, 'on again');
+    // tab search (Ctrl+Shift+A) lists them too; Enter opens one in a new tab
+    const nPal = w.tabs.tabs.length;
+    w.onInput({ preventDefault() {} }, { type: 'keyDown', control: true, shift: true, code: 'KeyA' });
+    await waitFor(() => ui('!document.getElementById("palette").hidden && document.getElementById("pal-list").innerText.includes("Diğer bilgisayarlar")'), 'tab search shows the other computer', 4000);
+    await ui(`(() => { const i = document.getElementById('pal-input'); i.value = 'sekme5.trim'; i.dispatchEvent(new Event('input')); })()`);
+    await wait(200);
+    // the same page is also among the recently closed ("Open all" above): the other computer's comes last
+    const palHits = await ui('[...document.querySelectorAll("#pal-list .sg")].map((r) => r.innerText)');
+    assert(palHits.length === 2 && palHits[1].includes(ot[0].name), `filtered (${palHits})`);
+    const closedN = w.tabs.recentlyClosed().length;
+    await ui(`document.getElementById('pal-input').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }))`);
+    await ui(`document.getElementById('pal-input').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))`);
+    await waitFor(() => w.tabs.tabs.length === nPal + 1 && (w.tabs.active.url || '').includes('sekme5'), 'opened in a new tab', 4000);
+    assert(w.tabs.recentlyClosed().length === closedN, 'a new tab, not a reopened one');
+    w.tabs.close(w.tabs.activeId);
+    // --- send a tab: A -> B arrives once and A's outbox empties; B -> A opens in A's window
+    const tA = A.sync.targets();
+    assert(tA.length === 1 && tA[0].id === B.sync.d.device, `A can send to B (${JSON.stringify(tA)})`);
+    assert(!A.sync.send(A.sync.d.device, { url: 'https://x.trim.test/' }), 'not to itself');
+    assert(!A.sync.send(B.sync.d.device, { url: 'file:///C:/x.txt' }), 'web pages only');
+    assert(A.sync.send(B.sync.d.device, { url: 'https://gonder.trim.test/', title: 'Gönderilen' }), 'A sends');
+    const gotB = [];
+    B.sync.received = (list) => gotB.push(...list);
+    await A.sync.run();
+    assert(!fs.readFileSync(file(A.sync), 'utf8').includes('gonder'), 'the sent tab is encrypted');
+    await B.sync.run();
+    assert(gotB.length === 1 && gotB[0].url === 'https://gonder.trim.test/' && gotB[0].from, `B got it (${JSON.stringify(gotB)})`);
+    await B.sync.run();
+    assert(gotB.length === 1, 'only once');
+    await A.sync.run();
+    assert(!A.sync.d.outbox.length, 'A\'s outbox empty once B has it');
+    const nTabs = w.tabs.tabs.length;
+    const activeBefore = w.tabs.activeId;
+    assert(B.sync.send(A.sync.d.device, { url: 'https://geldi.trim.test/', title: 'Geldi' }), 'B sends');
+    await B.sync.run();
+    await A.sync.run();
+    await waitFor(() => w.tabs.tabs.length === nTabs + 1, 'the sent tab opened on A');
+    const sent = w.tabs.tabs.find((t) => t.url === 'https://geldi.trim.test/');
+    assert(sent && w.tabs.activeId === activeBefore, 'in the background');
+    await waitFor(() => ui('!document.querySelector("#toast").hidden && document.querySelector("#toast .toast-text").textContent.includes("Geldi")'), 'a note says so');
+    await ui('document.querySelector("#toast .toast-act").click()');
+    await waitFor(() => w.tabs.activeId === sent.id, '"Show" goes to it');
+    const items = w.sendItems(sent);
+    assert(items.length === 1 && items[0].submenu.length === 1 && items[0].label === 'Diğer bilgisayara gönder', 'the tab menu offers "Send to"');
+    assert(!w.sendItems(w.tabs.tabs.find((t) => t.url.startsWith('trim://')) || { url: 'trim://x' }).length, 'not for Trim pages');
+    w.tabs.close(sent.id);
+    await waitFor(() => w.tabs.activeId === activeBefore || w.tabs.active.url.startsWith('trim://history'), 'back');
+    w.tabs.activate(activeBefore);
+
     w.run('navigate', { input: 'trim://settings/#sync' });
     await waitFor(() => !w.tabs.active.loading && w.tabs.active.url.startsWith('trim://settings'), 'settings again');
     await waitFor(() => page('document.getElementById("sync-tb-sw").getAttribute("aria-checked") === "true"'), 'tabs switch shows on');
