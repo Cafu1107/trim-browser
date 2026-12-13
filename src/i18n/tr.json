@@ -846,5 +846,11 @@
   "ui.calcCopy": "Kopyala",
   "ui.calcCopied": "{v} kopyalandı.",
   "ctx.savePage": "Sayfayı farklı kaydet…",
-  "ctx.viewSource": "Sayfa kaynağını görüntüle"
+  "ctx.viewSource": "Sayfa kaynağını görüntüle",
+  "media.title": "Çalan medya",
+  "media.play": "Oynat",
+  "media.pause": "Duraklat",
+  "media.mute": "Sekmenin sesini kapat",
+  "media.unmute": "Sekmenin sesini aç",
+  "media.goTo": "Sekmeye git"
 }

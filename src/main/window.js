@@ -562,6 +562,17 @@ class Window {
     if (target) { this.tabs.navigate(t, target); this.focusPage(); }
   }
 
+  // ---- media button: tabs whose media played with sound
+  async mediaList() {
+    const list = this.tabs.tabs.filter((t) => t.view && t.heard);
+    return Promise.all(list.map(async (t) => ({ id: t.id, info: await reader.mediaInfo(t.view.webContents) })));
+  }
+  async mediaToggle(id) {
+    const t = this.tabs.get(id);
+    if (!t || !t.view || !t.heard) return 0;
+    return reader.media(t.view.webContents, t.playing ? 'pause' : 'play');
+  }
+
   async pip(tabId) {
     const t = Number.isInteger(tabId) ? this.tabs.get(tabId) : this.tabs.active;
     if (t && t.view) await reader.pip(t.view.webContents);
@@ -830,6 +841,7 @@ class Window {
       reader: () => this.toggleReader(),
       'reader-exit': () => { const t = tabs.active; if (t && t.url.startsWith('trim://reader')) this.exitReader(t); },
       pip: (id) => this.pip(id),
+      'media-toggle': (id) => this.mediaToggle(Number(id)),
       bookmarks: () => this.openInternal('trim://bookmarks/'),
       'bookmark-page': (a) => this.bookmarkPage(a === 'click'),
       'bookmark-update': (a) => this.bookmarkUpdate(a),

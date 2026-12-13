@@ -846,5 +846,11 @@
   "ui.calcCopy": "Copy",
   "ui.calcCopied": "Copied {v}.",
   "ctx.savePage": "Save page as…",
-  "ctx.viewSource": "View page source"
+  "ctx.viewSource": "View page source",
+  "media.title": "Media playing",
+  "media.play": "Play",
+  "media.pause": "Pause",
+  "media.mute": "Mute tab",
+  "media.unmute": "Unmute tab",
+  "media.goTo": "Go to tab"
 }

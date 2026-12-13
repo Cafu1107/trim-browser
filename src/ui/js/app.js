@@ -14,7 +14,7 @@
     palette: $('#palette'), palInput: $('#pal-input'), palList: $('#pal-list'),
     findbar: $('#findbar'), findInput: $('#find-input'), findCount: $('#find-count'),
     extActions: $('#ext-actions'),
-    reader: $('#btn-reader'), pip: $('#btn-pip'), translate: $('#btn-translate'), tlPop: $('#tl-pop'), key: $('#btn-key'), pwPop: $('#pw-pop'),
+    reader: $('#btn-reader'), pip: $('#btn-pip'), translate: $('#btn-translate'), tlPop: $('#tl-pop'), key: $('#btn-key'), pwPop: $('#pw-pop'), media: $('#btn-media'), mediaPop: $('#media-pop'),
     star: $('#btn-star'), bmbar: $('#bmbar'), bmItems: $('#bm-items'), bmMore: $('#bm-more'),
     bmPop: $('#bm-pop'), bpTitle: $('#bp-title'), bpName: $('#bp-name'), bpFolder: $('#bp-folder'), bpFolderRow: $('#bp-folder-row'),
     shot: $('#shot'), shotImg: $('#shot-img'), shotSel: $('#shot-sel'), toast: $('#toast'), toastText: $('#toast .toast-text'), toastAct: $('#toast .toast-act'),
@@ -525,6 +525,7 @@
   els.menuBtn.addEventListener('click', () => openMenu());
   els.update.addEventListener('click', () => gz.cmd('update-install'));
   els.dl.addEventListener('click', () => openDownloads());
+  els.media.addEventListener('click', () => openMedia());
 
   // ------------------------------------------------------------ omnibox + suggestions
   let sugSeq = 0;
@@ -1575,6 +1576,53 @@
     if (e.key === 'Enter' && e.target.matches('input[data-act="pw-user"]')) { e.preventDefault(); els.pwPop.querySelector('button[data-act="pw-save"]').click(); }
   });
 
+  // ------------------------------------------------------------ media
+  // The note button: every tab whose audio or video played with sound, with play / pause,
+  // mute and a way back to the tab. Titles come from the page's Media Session, if it has one.
+  let mediaInfo = new Map();
+  const mediaTabs = () => (S ? S.tabs.filter((t) => t.media) : []);
+  function mediaHtml() {
+    const rows = mediaTabs().map((t) => {
+      const info = mediaInfo.get(t.id);
+      const title = (info && info.title) || t.title || display(t.url);
+      const sub = (info && info.artist) || hostOf(t.url);
+      const playing = t.media === 'playing';
+      const fav = t.favicon ? `<img src="${esc(t.favicon)}" alt="">` : icon('music');
+      return `<li data-id="${t.id}"><button class="md-go" data-act="media-go" title="${esc(T('media.goTo'))}"><span class="md-ico">${fav}</span>
+        <span class="md-text"><b>${esc(title)}</b><span>${esc(sub)}</span></span></button>
+        <button class="icon-btn" data-act="media-toggle" title="${esc(T(playing ? 'media.pause' : 'media.play'))}" aria-label="${esc(T(playing ? 'media.pause' : 'media.play'))}">${icon(playing ? 'pause' : 'play')}</button>
+        <button class="icon-btn" data-act="mute-tab" title="${esc(T(t.muted ? 'media.unmute' : 'media.mute'))}" aria-label="${esc(T(t.muted ? 'media.unmute' : 'media.mute'))}">${icon(t.muted ? 'mute' : 'volume')}</button></li>`;
+    }).join('');
+    return `<div class="dp-head"><b>${T.html('media.title')}</b></div><ul class="md-list">${rows}</ul>`;
+  }
+  function renderMedia() {
+    const list = mediaTabs();
+    els.media.hidden = list.length === 0;
+    els.media.classList.toggle('playing', list.some((t) => t.media === 'playing' && !t.muted));
+    if (Overlay.name !== 'media') return;
+    if (!list.length) Overlay.close('media');
+    else els.mediaPop.innerHTML = mediaHtml();
+  }
+  async function openMedia() {
+    if (Overlay.name === 'media') { Overlay.close(); return; }
+    const info = await gz.query('media');
+    mediaInfo = new Map((info || []).map((m) => [m.id, m.info]));
+    if (!mediaTabs().length) return;
+    els.mediaPop.innerHTML = mediaHtml();
+    anchorBelow(els.mediaPop, els.media, 320);
+    Overlay.open('media', { el: els.mediaPop });
+  }
+  els.mediaPop.addEventListener('error', (e) => {
+    if (e.target.tagName === 'IMG') e.target.parentElement.innerHTML = icon('music');
+  }, true);
+  els.mediaPop.addEventListener('click', (e) => {
+    const b = e.target.closest('button[data-act]');
+    const li = e.target.closest('li[data-id]');
+    if (!b || !li) return;
+    const id = Number(li.dataset.id);
+    if (b.dataset.act === 'media-go') { gz.cmd('activate-tab', id); Overlay.close('media'); gz.cmd('focus-page'); } else gz.cmd(b.dataset.act, id);
+  });
+
   // ------------------------------------------------------------ toast
   // A short note at the bottom of the page area with at most one action. Clicks on the page
   // still go through (and dismiss it).
@@ -1642,6 +1690,7 @@
     if (activeChanged && findOpen) closeFind(false);
     renderToolbar();
     renderDownloadsButton();
+    renderMedia();
     renderExtensions();
     // a downloaded update shows as a button next to the menu until Trim restarts
     const ready = !!(s.update && s.update.status === 'ready');

@@ -846,5 +846,11 @@
   "ui.calcCopy": "Kopieren",
   "ui.calcCopied": "{v} kopiert.",
   "ctx.savePage": "Seite speichern unter…",
-  "ctx.viewSource": "Seitenquelltext anzeigen"
+  "ctx.viewSource": "Seitenquelltext anzeigen",
+  "media.title": "Medienwiedergabe",
+  "media.play": "Abspielen",
+  "media.pause": "Pausieren",
+  "media.mute": "Tab stummschalten",
+  "media.unmute": "Tab-Ton einschalten",
+  "media.goTo": "Zum Tab wechseln"
 }

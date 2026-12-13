@@ -786,6 +786,7 @@ function setupIpc() {
     if (kind === 'site-clear') return siteInfo.clear(w);
     if (kind === 'pw-site') return w.passwordSite();
     if (kind === 'pw-generate') return passwords.generate();
+    if (kind === 'media') return w.mediaList();
     if (kind.startsWith('shot-')) {
       const shots = w.shots || (w.shots = new Screenshots());
       if (kind === 'shot-start') return shots.start(w);

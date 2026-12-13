@@ -121,4 +121,36 @@ async function hasVideo(wc) {
   return false;
 }
 
-module.exports = { readerable, parse, remember, get, pip, hasVideo };
+// Media controls (the media button): pause what plays in every frame, or play again what we
+// paused (else the first started one). Elements we paused are remembered per frame.
+const MEDIA = (action) => `(() => {
+  const k = Symbol.for('trim.media'), all = [...document.querySelectorAll('video, audio')];
+  if (${JSON.stringify(action)} === 'pause') {
+    const p = all.filter((m) => !m.paused);
+    p.forEach((m) => m.pause());
+    if (p.length) window[k] = p;
+    return p.length;
+  }
+  let r = (window[k] || []).filter((m) => m.isConnected && m.paused);
+  if (!r.length) r = all.filter((m) => m.paused && m.currentTime > 0 && !m.ended).slice(0, 1);
+  r.forEach((m) => { m.play().catch(() => {}); });
+  window[k] = [];
+  return r.length;
+})()`;
+async function media(wc, action) {
+  if (!wc || wc.isDestroyed()) return 0;
+  let n = (await inWorld(wc, MEDIA(action), true)) || 0;
+  for (const frame of wc.mainFrame.framesInSubtree) {
+    if (frame === wc.mainFrame || (action === 'play' && n)) continue;
+    try { n += (await frame.executeJavaScript(MEDIA(action), true)) || 0; } catch { /* frame gone */ }
+  }
+  return n;
+}
+// What the page says is playing (Media Session API), if it says anything.
+async function mediaInfo(wc) {
+  const m = await inWorld(wc, `(() => { const m = navigator.mediaSession && navigator.mediaSession.metadata;
+    return m ? { title: String(m.title || '').slice(0, 200), artist: String(m.artist || '').slice(0, 200) } : null; })()`);
+  return m && typeof m === 'object' ? m : null;
+}
+
+module.exports = { readerable, parse, remember, get, pip, hasVideo, media, mediaInfo };

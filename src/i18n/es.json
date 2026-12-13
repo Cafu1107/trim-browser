@@ -846,5 +846,11 @@
   "ui.calcCopy": "Copiar",
   "ui.calcCopied": "{v} copiado.",
   "ctx.savePage": "Guardar página como…",
-  "ctx.viewSource": "Ver código fuente"
+  "ctx.viewSource": "Ver código fuente",
+  "media.title": "Multimedia en reproducción",
+  "media.play": "Reproducir",
+  "media.pause": "Pausar",
+  "media.mute": "Silenciar pestaña",
+  "media.unmute": "Activar sonido de la pestaña",
+  "media.goTo": "Ir a la pestaña"
 }

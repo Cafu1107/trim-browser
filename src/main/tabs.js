@@ -195,6 +195,7 @@ class TabManager {
       if (host.navigating) host.navigating(tab);
       tab.playing = false;
       tab.hasVideo = false;
+      tab.heard = false;
       this._look(tab, details.url);
     });
 
@@ -248,8 +249,9 @@ class TabManager {
       }, 50);
     });
 
-    wc.on('audio-state-changed', (e) => { tab.audible = !!e.audible; changed(); });
-    wc.on('media-started-playing', () => { tab.playing = true; changed(); if (host.mediaStarted) host.mediaStarted(tab); });
+    // `heard`: media in this page has played with sound since it loaded (the media button lists it)
+    wc.on('audio-state-changed', (e) => { tab.audible = !!e.audible; if (tab.audible && tab.playing) tab.heard = true; changed(); });
+    wc.on('media-started-playing', () => { tab.playing = true; if (tab.audible) tab.heard = true; changed(); if (host.mediaStarted) host.mediaStarted(tab); });
     wc.on('media-paused', () => { tab.playing = false; changed(); });
     wc.on('did-finish-load', () => { if (!isInternal(wc.getURL()) && host.loaded) host.loaded(tab); });
     wc.on('enter-html-full-screen', () => host.setHtmlFullscreen(tab, true));
@@ -747,6 +749,7 @@ class TabManager {
         // password manager: saved sign-ins for this page, a sign-in waiting to be saved
         pw: t.pwInfo || t.pwPending ? { saved: t.pwInfo ? t.pwInfo.saved : 0, form: !!t.pwInfo, offer: !!t.pwPending } : null,
         pipable: !!(t.playing && t.hasVideo && t.view),
+        media: t.view && t.heard ? (t.playing ? 'playing' : 'paused') : null,
         zoom: wc ? Math.round(wc.getZoomFactor() * 100) : 100,
         canGoBack: wc ? wc.navigationHistory.canGoBack() : false,
         canGoForward: wc ? wc.navigationHistory.canGoForward() : false,

@@ -24,7 +24,7 @@ for (const lang of LANGS) {
 }
 
 // Keys used in code: any string literal / {{key}} / data-i18n value shaped like "<prefix>.<name>".
-const PREFIX = /^(window|menu|ctx|perm|mode|ui|dl|pal|cmd|ob|nt|set|err|hist|bm|task|reader|theme|group|split|setup|si|shot|tl|ext|pw)\.[A-Za-z0-9]+$/;
+const PREFIX = /^(window|menu|ctx|perm|mode|ui|dl|pal|cmd|ob|nt|set|err|hist|bm|task|reader|theme|group|split|setup|si|shot|tl|ext|pw|media)\.[A-Za-z0-9]+$/;
 const files = [];
 (function walk(d) {
   for (const e of fs.readdirSync(d, { withFileTypes: true })) {
@@ -35,7 +35,7 @@ const files = [];
 const used = new Set();
 for (const f of files) {
   const src = fs.readFileSync(f, 'utf8');
-  for (const m of src.matchAll(/['"`{]([a-z]+\.[A-Za-z0-9]+)['"`}]/g)) if (PREFIX.test(m[1]) && !/\.(js|css|html|json)$/.test(m[1])) used.add(m[1]);
+  for (const m of src.matchAll(/['"`{]([a-z]+\.[A-Za-z0-9]+)['"`}]/g)) if (PREFIX.test(m[1]) && !/\.(js|css|html|json|net|com|org|io)$/.test(m[1])) used.add(m[1]);
   for (const m of src.matchAll(/`(mode)\.\$\{/g)) { used.add(`${m[1]}.optimize`); used.add(`${m[1]}.advanced`); }
 }
 for (const k of used) if (!(k in base)) errors.push(`code uses missing key ${k}`);
