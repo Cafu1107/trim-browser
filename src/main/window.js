@@ -476,6 +476,7 @@ class Window {
           extensionItems: this.profile.extensions ? this.profile.extensions.contextMenuItems(tab.view.webContents, params) : [],
           savePage: /^https?:/i.test(tab.url) ? () => this.savePage(tab) : null,
           viewSource: /^https?:/i.test(tab.url) ? () => this.viewSource(tab) : null,
+          readLater: this.private ? null : (url, title) => (url ? this.readingAdd({ url, title }) : this.readingAddTab(tab)),
           password: params.formControlType === 'input-password' && passwords.trustworthy(tab.view.webContents.getURL()) ? {
             generate: () => this.passwordGenerate(tab, passwords.generate()),
             saved: () => { this.tabs.activate(tab.id); this.send('cmd', { name: 'pw-open' }); },
@@ -561,6 +562,17 @@ class Window {
       if (prev && prev.url === target) { h.goBack(); this.focusPage(); return; }
     }
     if (target) { this.tabs.navigate(t, target); this.focusPage(); }
+  }
+
+  // ---- reading list (normal windows only)
+  readingAdd(page) {
+    if (this.private || !page || !/^https?:/i.test(page.url || '')) return false;
+    const item = this.core.reading.add(page);
+    if (item) this.send('cmd', { name: 'toast', text: this.core.t('rl.added'), act: 'reading-list', actLabel: this.core.t('rl.open') });
+    return !!item;
+  }
+  readingAddTab(t) {
+    return !!t && this.readingAdd({ url: t.displayUrl || t.url, title: t.title, favicon: t.favicon });
   }
 
   // ---- tab hover preview. A picture can only be taken of a page on screen (capturePage never
@@ -765,6 +777,7 @@ class Window {
       { label: t.pinned ? tr('menu.unpin') : tr('menu.pin'), click: () => tabs.pin(t.id, !t.pinned) },
       { label: tr('menu.reload'), click: () => tabs.reload(t) },
       { label: tr('menu.duplicate'), click: () => tabs.create(t.displayUrl || t.url, { index: i + 1 }) },
+      ...(!this.private && /^https?:/i.test(t.displayUrl || t.url) ? [{ label: tr('rl.addTab'), click: () => this.readingAddTab(t) }] : []),
       { label: t.muted ? tr('menu.unmute') : tr('menu.mute'), enabled: !!t.view, click: () => tabs.setMuted(t, !t.muted) },
       { label: tr('menu.sleep'), enabled: !!t.view && t.id !== tabs.activeId, click: () => this.core.countSleep(tabs.sleep(t)) },
       { type: 'separator' },
@@ -867,6 +880,8 @@ class Window {
       'reader-exit': () => { const t = tabs.active; if (t && t.url.startsWith('trim://reader')) this.exitReader(t); },
       pip: (id) => this.pip(id),
       'media-toggle': (id) => this.mediaToggle(Number(id)),
+      'reading-add': (id) => this.readingAddTab((typeof id === 'number' && tabs.get(id)) || tabs.active),
+      'reading-list': () => this.openInternal('trim://reading/'),
       'preview-refresh': () => { for (const t of this.tabs.shown()) this.captureThumb(t, 2000); },
       bookmarks: () => this.openInternal('trim://bookmarks/'),
       'bookmark-page': (a) => this.bookmarkPage(a === 'click'),

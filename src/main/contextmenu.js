@@ -7,7 +7,7 @@ function truncate(s, n) {
 }
 
 // Native right-click menu for web pages.
-function showContextMenu({ win, wc, params, t, openTab, openSplit, openPrivate, search, pip, reader, darkSite, translate, password, savePage, viewSource, extensionItems = [] }) {
+function showContextMenu({ win, wc, params, t, openTab, openSplit, openPrivate, search, pip, reader, darkSite, translate, password, savePage, viewSource, readLater, extensionItems = [] }) {
   const p = params;
   const items = [];
   const sep = () => { if (items.length && items[items.length - 1].type !== 'separator') items.push({ type: 'separator' }); };
@@ -26,6 +26,7 @@ function showContextMenu({ win, wc, params, t, openTab, openSplit, openPrivate, 
     if (openSplit && /^(https?|file):/i.test(p.linkURL)) items.push({ label: t('ctx.openLinkSplit'), click: () => openSplit(p.linkURL) });
     if (openPrivate && /^https?:/i.test(p.linkURL)) items.push({ label: t('ctx.openLinkPrivate'), click: () => openPrivate(p.linkURL) });
     items.push({ label: t('ctx.copyLink'), click: () => clipboard.writeText(p.linkURL) });
+    if (readLater && /^https?:/i.test(p.linkURL)) items.push({ label: t('ctx.readLaterLink'), click: () => readLater(p.linkURL, (p.linkText || '').trim()) });
     sep();
   }
 
@@ -80,6 +81,7 @@ function showContextMenu({ win, wc, params, t, openTab, openSplit, openPrivate, 
       { type: 'separator' },
       ...(reader ? [{ label: t('ctx.reader'), accelerator: 'F9', click: reader }] : []),
       ...(translate ? [{ label: translate.label, click: translate.run }] : []),
+      ...(readLater && savePage ? [{ label: t('ctx.readLater'), click: () => readLater() }] : []),
       ...(savePage ? [{ label: t('ctx.savePage'), click: savePage }] : []),
       { label: t('ctx.print'), accelerator: 'CmdOrCtrl+P', click: () => wc.print() },
       ...(viewSource ? [{ label: t('ctx.viewSource'), click: viewSource }] : []),

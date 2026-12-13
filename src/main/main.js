@@ -32,6 +32,7 @@ const { Screenshots } = require('./screenshot');
 const { Extensions } = require('./extensions');
 const permissions = require('./permissions');
 const passwords = require('./passwords');
+const { ReadingList } = require('./reading');
 const PASSWORD_PRELOAD = path.join(__dirname, '..', 'preload', 'passwords.js');
 const i18n = require('./i18n');
 const { Window } = require('./window');
@@ -64,6 +65,7 @@ let stores = null;
 let bookmarks = null;
 let normalProfile = null;
 let vault = null; // the password manager (passwords.js)
+let reading = null; // the reading list (reading.js)
 let privateProfile = null;
 let privateSeq = 0;
 const windows = [];
@@ -705,6 +707,10 @@ function pageInvoke({ w, tab }, cmd, arg) {
       return stores.historyIndex.remove(urls);
     }
     case 'history-clear': return clearData({ history: true });
+    case 'reading-list': return reading.list();
+    case 'reading-read': return !!(arg && reading.setRead(Number(arg.id), !!arg.read));
+    case 'reading-remove': return reading.remove(Number(arg));
+    case 'reading-clear-read': return reading.clearRead();
     case 'pw-list': return vault.list();
     case 'pw-reveal': return vault.password(Number(arg));
     case 'pw-copy': return vault.password(Number(arg)).then((p) => p != null && passwords.copySecret(p).then(() => true));
@@ -925,6 +931,7 @@ const core = {
   get history() { return stores.historyIndex; },
   get bookmarks() { return bookmarks; },
   get vault() { return vault; },
+  get reading() { return reading; },
   t: (key, vars) => i18n.t(key, vars),
   colors,
   theme,
@@ -957,6 +964,10 @@ async function start() {
   nativeTheme.on('updated', () => { if (stores && S().theme === 'system') broadcastTheme(); });
   app.on('web-contents-created', hardenWebContents);
   setupIpc();
+  reading = new ReadingList(stores.reading);
+  reading.onChange(() => {
+    for (const w of windows) w.tabs.forEachInternal((wc) => wc.send('page:event', 'reading', null));
+  });
   vault = new passwords.Vault(stores.passwords);
   vault.onChange(() => {
     for (const w of windows) {
@@ -1038,6 +1049,7 @@ module.exports = {
   get stores() { return stores; },
   get bookmarks() { return bookmarks; },
   get vault() { return vault; },
+  get reading() { return reading; },
   updater,
   settings: () => S(),
 };

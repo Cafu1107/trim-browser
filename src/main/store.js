@@ -169,11 +169,12 @@ function createStores(defaultSettings) {
     bookmarks: new JsonStore('bookmarks', { nextId: 1, bar: [], other: [] }),
     sites: new JsonStore('sites', { shieldOff: [] }),
     passwords: new JsonStore('passwords', { nextId: 1, entries: [], never: [] }),
+    reading: new JsonStore('reading', { nextId: 1, items: [] }),
   };
   stores.historyIndex = new History(stores.history);
   // Called while quitting: no retry timers then, write in place if the rename fails.
   stores.flushAll = () => {
-    for (const k of ['settings', 'session', 'history', 'stats', 'bookmarks', 'sites', 'passwords']) stores[k].flush(true);
+    for (const k of ['settings', 'session', 'history', 'stats', 'bookmarks', 'sites', 'passwords', 'reading']) stores[k].flush(true);
   };
   return stores;
 }

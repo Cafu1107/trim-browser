@@ -799,6 +799,7 @@
       <div class="msep"></div>
       ${mi('history', 'clock', T('ui.history'), 'Ctrl+H')}
       ${mi('bookmarks', 'star', T('ui.bookmarks'), 'Ctrl+Shift+O')}
+      ${S.private ? '' : mi('reading-list', 'readlist', T('rl.title'))}
       ${mi('passwords', 'key', T('pw.title'))}
       ${mi('downloads', 'download', T('ui.downloads'), 'Ctrl+J')}
       ${mi('find', 'find', T('ui.find'), 'Ctrl+F')}
@@ -1068,6 +1069,8 @@
     { id: 'screenshot', key: 'cmd.screenshot', icon: 'crop', kbd: 'Ctrl+Shift+S' },
     { id: 'tab-search', key: 'ui.tabSearch', icon: 'find', kbd: 'Ctrl+Shift+A' },
     { id: 'passwords', key: 'pw.manage', icon: 'key' },
+    { id: 'reading-add', key: 'rl.addPage', icon: 'readlist', when: () => { const t = active(); return !S.private && !!(t && /^https?:/i.test(t.url)); } },
+    { id: 'reading-list', key: 'rl.title', icon: 'readlist', when: () => !S.private },
     { id: 'save-page', key: 'ui.savePage', icon: 'download', when: () => { const t = active(); return !!(t && /^https?:/i.test(t.url)); } },
     { id: 'view-source', key: 'ui.viewSource', icon: 'code', when: () => { const t = active(); return !!(t && /^https?:/i.test(t.url)); } },
     { id: 'translate', key: 'cmd.translate', icon: 'translate', when: () => { const t = active(); return !!(t && /^https?:/i.test(t.url)); } },
@@ -1731,6 +1734,7 @@
     else if (name === 'screenshot') startShot();
     else if (name === 'pw-offer' || name === 'pw-open') openPasswords(true);
     else if (name === 'tab-search') openPalette('tabs');
+    else if (name === 'toast') showToast(String(c.text || ''), c.act ? { label: String(c.actLabel || ''), run: () => { gz.cmd(c.act); hideToast(); } } : null);
   });
 
   function render(s) {
