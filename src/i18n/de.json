@@ -910,5 +910,6 @@
   "err.dangerBack": "Zurück in Sicherheit",
   "err.dangerContinue": "Ich verstehe das Risiko, trotzdem öffnen",
   "err.dangerSource": "Quelle: uBlock-Origin-Liste „Badware risks“",
-  "set.siteZoom": "Zoom"
+  "set.siteZoom": "Zoom",
+  "nt.readingMore": "{n} ungelesen"
 }

@@ -910,5 +910,6 @@
   "err.dangerBack": "Güvenli yere dön",
   "err.dangerContinue": "Riski anlıyorum, yine de aç",
   "err.dangerSource": "Kaynak: uBlock Origin “Badware risks” listesi",
-  "set.siteZoom": "Yakınlaştırma"
+  "set.siteZoom": "Yakınlaştırma",
+  "nt.readingMore": "{n} okunmadı"
 }

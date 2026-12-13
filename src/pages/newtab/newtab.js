@@ -68,7 +68,31 @@
     renderStats(stats, settings);
   });
   api.invoke('topsites').then(renderSites);
+
+  // Reading list: the newest unread pages; opening one marks it read.
+  let unread = [];
+  function renderReading(list) {
+    unread = (Array.isArray(list) ? list : []).filter((x) => !x.read);
+    $('#reading').hidden = !unread.length || document.body.classList.contains('private');
+    $('#rl-n').textContent = unread.length > 4 ? ` · ${T('nt.readingMore', { n: unread.length })}` : '';
+    $('#rl-items').innerHTML = unread.slice(0, 4).map((x) => {
+      const h = host(x.url);
+      const letter = h.charAt(0).toUpperCase();
+      const ico = x.favicon ? `<img src="${esc(x.favicon)}" alt="" data-letter="${esc(letter)}">` : esc(letter);
+      return `<a class="site" href="${esc(x.url)}" title="${esc(x.url)}" data-id="${x.id}"><span class="fav">${ico}</span><span class="name">${esc(x.title || h)}</span><span class="host">${esc(h)}</span></a>`;
+    }).join('');
+  }
+  const loadReading = () => api.invoke('reading-list').then(renderReading).catch(() => {});
+  $('#rl-items').addEventListener('click', (e) => {
+    const a = e.target.closest('a[data-id]');
+    if (a) api.invoke('reading-read', { id: Number(a.dataset.id), read: true });
+  });
+  $('#rl-items').addEventListener('error', (e) => {
+    if (e.target.tagName === 'IMG') e.target.replaceWith(document.createTextNode(e.target.dataset.letter || '•'));
+  }, true);
+  loadReading();
   api.on((name, data) => {
+    if (name === 'reading') loadReading();
     if (name === 'settings') {
       applySettings(data, engines);
       api.invoke('stats').then((st) => renderStats(st, data));

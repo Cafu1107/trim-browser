@@ -749,7 +749,7 @@ function pageInvoke({ w, tab }, cmd, arg) {
       return stores.historyIndex.remove(urls);
     }
     case 'history-clear': return clearData({ history: true });
-    case 'reading-list': return reading.list();
+    case 'reading-list': return w.private ? [] : reading.list();
     case 'reading-read': return !!(arg && reading.setRead(Number(arg.id), !!arg.read));
     case 'reading-remove': return reading.remove(Number(arg));
     case 'reading-clear-read': return reading.clearRead();

@@ -72,6 +72,19 @@ module.exports = async ({ api, wait, waitFor, ui, page, shot, log }) => {
     await page('document.getElementById("clear-read").click()');
     await waitFor(() => list().length === 1 && list()[0].id === idA, 'read pages cleared');
 
+    // --- the new tab page shows unread pages; opening one there marks it read
+    w.run('new-tab');
+    await waitFor(() => w.tabs.active.url.startsWith('trim://newtab'), 'new tab');
+    await waitFor(() => page('!document.getElementById("reading").hidden && document.querySelectorAll("#rl-items a").length === 1'), 'reading list on new tab');
+    assert(await page('document.querySelector("#rl-items a").textContent.includes("Balon rotaları")'), 'unread item shown');
+    await page('document.querySelector("#rl-items a").click()');
+    await waitFor(() => w.tabs.active.url === `${base}/a`, 'opened from new tab');
+    await waitFor(() => api.reading.items.find((x) => x.id === idA).read, 'marked read from new tab');
+    w.run('new-tab');
+    await waitFor(() => w.tabs.active.url.startsWith('trim://newtab'), 'another new tab');
+    await wait(500);
+    assert(await page('document.getElementById("reading").hidden'), 'nothing unread: section hidden');
+
     // --- stored on disk
     api.stores.reading.flush();
     assert(require('fs').readFileSync(api.stores.reading.file, 'utf8').includes('Balon rotaları'), 'saved to disk');

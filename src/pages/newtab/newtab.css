@@ -75,3 +75,7 @@ body.fx-image .when, body.fx-image .label, body.fx-image .stats { text-shadow: 0
 body.fx-image .nt-search { background: rgba(14, 14, 20, 0.6); border-color: rgba(255, 255, 255, 0.14); backdrop-filter: blur(14px); }
 body.fx-image .sites { padding: 6px; margin: 0 -6px; border-radius: 12px; background: rgba(14, 14, 20, 0.45); backdrop-filter: blur(12px); }
 body.fx-image .site:hover { background: rgba(255, 255, 255, 0.08); }
+.reading { margin-top: 28px; }
+.reading[hidden] { display: none; }
+.reading .label a { color: inherit; text-decoration: none; }
+.reading .label a:hover { color: var(--text-2); text-decoration: underline; }
