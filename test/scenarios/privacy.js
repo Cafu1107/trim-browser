@@ -97,8 +97,10 @@ module.exports = async ({ api, wait, waitFor, ui, page, shot, log, run }) => {
     await wait(200);
     assert((await ses.cookies.get({ domain: 'shop.trim.test' })).length === 2, 'first click only asks');
     await shot('91-site-panel-confirm');
+    // the confirmation lasts 4 s; a slow screenshot (busy machine) can outlast it
+    if (!(await ui('document.querySelector(\'#site-pop [data-act="si-clear"]\').classList.contains("danger")'))) await ui('document.querySelector(\'#site-pop [data-act="si-clear"]\').click()');
     await ui('document.querySelector(\'#site-pop [data-act="si-clear"]\').click()');
-    await waitFor(() => ui('document.querySelector("#site-pop .si-cookies").textContent === T("si.cleared")'), 'cleared message');
+    await waitFor(() => ui('document.querySelector("#site-pop .si-cookies").textContent === T("si.cleared")'), 'cleared message', 15000);
     assert((await ses.cookies.get({ domain: 'shop.trim.test' })).length === 0, 'cookies deleted');
     await loaded();
     await shot('92-site-panel-cleared');
