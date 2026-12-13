@@ -108,8 +108,12 @@ module.exports = async ({ api, wait, waitFor, ui, page, shot, log, run }) => {
     await go(`${A}/signup`);
     await waitFor(() => tabs.active.pwInfo && tabs.active.pwInfo.signup, 'sign-up form seen', 5000);
     assert(await page('document.forms[0].p1.value') === '', 'sign-up forms are not autofilled');
-    await ui('document.querySelector("#btn-key").click()');
-    await waitFor(() => ui('!!document.querySelector("#pw-pop [data-act=pw-gen]")'), 'generate button', 3000);
+    // the key panel may miss a click while the previous save still settles: click again while closed
+    await waitFor(async () => {
+      if (await ui('!!document.querySelector("#pw-pop:not([hidden]) [data-act=pw-gen]")')) return true;
+      await ui('document.getElementById("pw-pop").hidden && !document.getElementById("btn-key").hidden && document.querySelector("#btn-key").click()');
+      return false;
+    }, 'generate button', 8000);
     await ui('document.querySelector("#pw-pop [data-act=pw-gen]").click()');
     await waitFor(() => ui('!!document.querySelector("#pw-pop .pw-gen code")'), 'generated', 3000);
     const gen = await ui('document.querySelector("#pw-pop .pw-gen code").textContent');

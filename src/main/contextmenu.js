@@ -26,7 +26,7 @@ function highlightLink(pageUrl, text) {
   return `${u.href}#:~:text=${frag}`;
 }
 
-function showContextMenu({ win, wc, params, t, openTab, openSplit, openPrivate, search, pip, reader, darkSite, translate, password, savePage, viewSource, readLater, qrCode, extensionItems = [] }) {
+function showContextMenu({ win, wc, params, t, openTab, openSplit, openPrivate, search, pip, reader, darkSite, translate, password, savePage, viewSource, readLater, qrCode, spellcheck, extensionItems = [] }) {
   const p = params;
   const items = [];
   const sep = () => { if (items.length && items[items.length - 1].type !== 'separator') items.push({ type: 'separator' }); };
@@ -82,6 +82,7 @@ function showContextMenu({ win, wc, params, t, openTab, openSplit, openPrivate, 
       { label: t('ctx.paste'), accelerator: 'CmdOrCtrl+V', enabled: f.canPaste, click: () => wc.paste() },
       { label: t('ctx.selectAll'), accelerator: 'CmdOrCtrl+A', enabled: f.canSelectAll, click: () => wc.selectAll() },
     );
+    if (spellcheck) items.push({ type: 'separator' }, { label: t('ctx.spellcheck'), type: 'checkbox', checked: spellcheck.on, click: spellcheck.toggle });
     sep();
   } else if (p.selectionText && p.selectionText.trim()) {
     items.push(

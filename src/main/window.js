@@ -75,6 +75,7 @@ class Window {
         win: this.win, wc, params, t: this.core.t,
         openTab: (url, activate) => this.tabs.create(url, { activate }),
         search: (text) => this.tabs.create(searchUrl(text, this.S.searchEngine)),
+        spellcheck: this.spellcheckChoice(),
       }),
       placed: () => { if (this.overlayOpen && this.win && !this.win.isDestroyed()) this.win.contentView.addChildView(this.ui); },
     });
@@ -634,6 +635,7 @@ class Window {
           savePage: /^https?:/i.test(tab.url) ? () => this.savePage(tab) : null,
           viewSource: /^https?:/i.test(tab.url) ? () => this.viewSource(tab) : null,
           qrCode: /^https?:/i.test(tab.displayUrl || tab.url) ? () => { this.tabs.activate(tab.id); this.openQr(); } : null,
+          spellcheck: this.spellcheckChoice(),
           readLater: this.private ? null : (url, title) => (url ? this.readingAdd({ url, title }) : this.readingAddTab(tab)),
           password: params.formControlType === 'input-password' && passwords.trustworthy(tab.view.webContents.getURL()) ? {
             generate: () => this.passwordGenerate(tab, passwords.generate()),
@@ -729,6 +731,12 @@ class Window {
     if (item) this.send('cmd', { name: 'toast', text: this.core.t('rl.added'), act: 'reading-list', actLabel: this.core.t('rl.open') });
     return !!item;
   }
+  // The text field menu's spellcheck switch (the setting, for every window).
+  spellcheckChoice() {
+    const on = this.S.spellcheck !== false;
+    return { on, toggle: () => this.core.setSetting('spellcheck', !on) };
+  }
+
   // Every web page open in this window, into a new folder under "Other bookmarks".
   bookmarkAllTabs() {
     const seen = new Set();

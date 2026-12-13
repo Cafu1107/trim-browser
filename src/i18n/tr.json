@@ -16,6 +16,7 @@
 
   "ctx.noSuggestions": "Öneri yok",
   "ctx.addToDictionary": "Sözlüğe ekle",
+  "ctx.spellcheck": "Yazım denetimi",
   "ctx.openLinkNewTab": "Bağlantıyı yeni sekmede aç",
   "ctx.openLinkSplit": "Bağlantıyı bölünmüş görünümde aç",
   "ctx.openLinkPrivate": "Bağlantıyı gizli pencerede aç",
@@ -407,6 +408,8 @@
   "set.webrtcDesc": "Görüntülü görüşme kullanan siteler bilgisayarının yerel ağ adreslerini göremez. Görüşmeler çalışmaya devam eder.",
   "set.translateOffer": "Çeviri öner",
   "set.translateOfferDesc": "Başka dildeki sayfalarda adres çubuğunda çeviri düğmesi gösterir. Çeviri yalnızca sen istediğinde yapılır ve sayfanın metni Google Çeviri'ye gönderilir.",
+  "set.spellcheck": "Yazım denetimi",
+  "set.spellcheckDesc": "Metin kutularında yanlış yazılan kelimelerin altını çizer (arayüz dili + İngilizce). Sözlük bu bilgisayarda çalışır.",
   "set.extensions": "Eklentiler",
   "set.extInstalled": "Kurulu eklentiler",
   "set.extensionsDesc": "Chrome Web Store'daki eklentilerin çoğu Trim'de çalışır. Bir eklenti eklemeden önce Trim ne yapabileceğini sorar. Gizli pencerelerde eklentiler kapalıdır.",

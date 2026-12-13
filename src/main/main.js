@@ -136,6 +136,8 @@ function createProfile(isPrivate) {
 const SPELL = { tr: ['tr', 'en-US'], en: ['en-US'], de: ['de', 'en-US'], es: ['es', 'en-US'] };
 function setSpellcheck(ses) {
   try { ses.setSpellCheckerLanguages(SPELL[i18n.language] || ['en-US']); } catch { /* dictionary not available */ }
+  // after the languages: setting them turns spell checking back on
+  try { ses.setSpellCheckerEnabled(S().spellcheck !== false); } catch { /* older session */ }
 }
 
 async function dropPrivateProfile() {
@@ -334,6 +336,7 @@ function applySideEffects(key) {
     setCustomSearch(S().customSearch);
     if (!S().customSearch && S().searchEngine === 'custom') S().searchEngine = 'google';
   }
+  if (key === 'spellcheck') for (const p of [normalProfile, privateProfile]) if (p) setSpellcheck(p.session);
   if (key === 'language') {
     i18n.setLanguage(S().language);
     setKeywordLanguage(i18n.language);

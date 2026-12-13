@@ -16,6 +16,7 @@
 
   "ctx.noSuggestions": "No suggestions",
   "ctx.addToDictionary": "Add to dictionary",
+  "ctx.spellcheck": "Spell check",
   "ctx.openLinkNewTab": "Open link in new tab",
   "ctx.openLinkSplit": "Open link in split view",
   "ctx.openLinkPrivate": "Open link in private window",
@@ -407,6 +408,8 @@
   "set.webrtcDesc": "Sites that use video calls can't see your computer's local network addresses. Calls keep working.",
   "set.translateOffer": "Offer to translate",
   "set.translateOfferDesc": "Shows a translate button in the address bar on pages in another language. Pages are only translated when you ask, and their text is sent to Google Translate.",
+  "set.spellcheck": "Spell check",
+  "set.spellcheckDesc": "Underlines misspelt words in text fields (interface language + English). The dictionary runs on this computer.",
   "set.extensions": "Extensions",
   "set.extInstalled": "Installed extensions",
   "set.extensionsDesc": "Most extensions from the Chrome Web Store work in Trim. Before adding one, Trim tells you what it can do. Extensions are off in private windows.",

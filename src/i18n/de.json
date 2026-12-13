@@ -16,6 +16,7 @@
 
   "ctx.noSuggestions": "Keine Vorschläge",
   "ctx.addToDictionary": "Zum Wörterbuch hinzufügen",
+  "ctx.spellcheck": "Rechtschreibprüfung",
   "ctx.openLinkNewTab": "Link in neuem Tab öffnen",
   "ctx.openLinkSplit": "Link in geteilter Ansicht öffnen",
   "ctx.openLinkPrivate": "Link in privatem Fenster öffnen",
@@ -407,6 +408,8 @@
   "set.webrtcDesc": "Websites mit Videoanrufen sehen die lokalen Netzwerkadressen deines Computers nicht. Anrufe funktionieren weiter.",
   "set.translateOffer": "Übersetzung anbieten",
   "set.translateOfferDesc": "Zeigt auf Seiten in anderen Sprachen eine Übersetzen-Schaltfläche in der Adressleiste. Übersetzt wird nur auf deinen Wunsch; der Text der Seite wird an Google Übersetzer gesendet.",
+  "set.spellcheck": "Rechtschreibprüfung",
+  "set.spellcheckDesc": "Unterstreicht falsch geschriebene Wörter in Textfeldern (Oberflächensprache + Englisch). Das Wörterbuch läuft auf diesem Computer.",
   "set.extensions": "Erweiterungen",
   "set.extInstalled": "Installierte Erweiterungen",
   "set.extensionsDesc": "Die meisten Erweiterungen aus dem Chrome Web Store laufen in Trim. Vor dem Hinzufügen zeigt Trim, was eine Erweiterung darf. In privaten Fenstern sind Erweiterungen aus.",

@@ -16,6 +16,7 @@
 
   "ctx.noSuggestions": "No hay sugerencias",
   "ctx.addToDictionary": "Añadir al diccionario",
+  "ctx.spellcheck": "Corrector ortográfico",
   "ctx.openLinkNewTab": "Abrir enlace en una pestaña nueva",
   "ctx.openLinkSplit": "Abrir enlace en vista dividida",
   "ctx.openLinkPrivate": "Abrir enlace en una ventana privada",
@@ -407,6 +408,8 @@
   "set.webrtcDesc": "Los sitios con videollamadas no ven las direcciones de red local de tu ordenador. Las llamadas siguen funcionando.",
   "set.translateOffer": "Ofrecer traducción",
   "set.translateOfferDesc": "Muestra un botón de traducir en la barra de direcciones en páginas de otro idioma. Solo se traduce cuando lo pides, y el texto de la página se envía a Google Translate.",
+  "set.spellcheck": "Corrector ortográfico",
+  "set.spellcheckDesc": "Subraya las palabras mal escritas en los campos de texto (idioma de la interfaz + inglés). El diccionario funciona en este ordenador.",
   "set.extensions": "Extensiones",
   "set.extInstalled": "Extensiones instaladas",
   "set.extensionsDesc": "La mayoría de las extensiones de Chrome Web Store funcionan en Trim. Antes de añadir una, Trim te dice qué puede hacer. Las extensiones están desactivadas en ventanas privadas.",
