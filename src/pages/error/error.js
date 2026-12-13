@@ -36,7 +36,13 @@
   let tips = [];
   const n = Number(code);
   const https = code === 'https' && /^http:/i.test(url);
-  if (https) {
+  const danger = code === 'danger' && /^https?:/i.test(url);
+  if (danger) {
+    title = 'err.dangerTitle';
+    text = 'err.dangerText';
+    tips = ['err.dangerTip1', 'err.dangerTip2'];
+    document.title = T('err.dangerDoc');
+  } else if (https) {
     title = 'err.httpsTitle';
     text = 'err.httpsText';
     tips = ['err.httpsTip1', 'err.httpsTip2'];
@@ -57,7 +63,19 @@
   $('#title').textContent = T(title);
   $('#desc').innerHTML = T.html(text, { host: H });
   $('#tips').innerHTML = tips.map((k) => `<li>${T.html(k)}</li>`).join('');
-  $('#code').textContent = code === 'crash' ? T('err.crashReason', { reason: desc }) : https ? (desc || T('err.error')) : `${desc || T('err.error')} (${code})`;
+  $('#code').textContent = code === 'crash' ? T('err.crashReason', { reason: desc }) : danger ? T('err.dangerSource') : https ? (desc || T('err.error')) : `${desc || T('err.error')} (${code})`;
+  if (danger) {
+    // Leaving is the main button; opening the site anyway is a small link-like second choice.
+    $('#retry').textContent = T('err.dangerBack');
+    $('#retry').addEventListener('click', () => window.trim.invoke('danger-back', url));
+    $('#continue').hidden = false;
+    $('#continue').textContent = T('err.dangerContinue');
+    $('#continue').classList.add('quiet');
+    $('#continue').addEventListener('click', () => window.trim.invoke('danger-continue', url));
+    $('.ico').classList.add('danger');
+    $('.ico').innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.2 19.5 6v5.6c0 4.3-3.1 7.9-7.5 9.2-4.4-1.3-7.5-4.9-7.5-9.2V6L12 3.2z"/><path d="M12 8.5v4.2M12 15.8v.01"/></svg>';
+    return;
+  }
   if (https) {
     // The safe choice is the main button; going on over HTTP is the second one.
     $('#retry').textContent = T('err.httpsBack');

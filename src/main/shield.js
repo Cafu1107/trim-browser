@@ -5,6 +5,7 @@
 const { ipcMain } = require('electron');
 const { Request } = require('@ghostery/adblocker');
 const adblock = require('./adblock');
+const badware = require('./badware');
 const { fallbackMatch, hostOf } = require('./trackers');
 const { siteOf } = require('./sites');
 const { cleanUrl } = require('./cleanurl');
@@ -34,12 +35,15 @@ const GPC_SCRIPT = `try { Object.defineProperty(Navigator.prototype, 'globalPriv
 class Shield {
   // enabled / httpsOnly / cleanLinks / gpc: () => boolean (the settings); sites: Sites;
   // onBlocked(webContentsId)
-  constructor(session, { enabled, httpsOnly, cleanLinks = () => false, gpc = () => false, sites, onBlocked }) {
+  constructor(session, { enabled, httpsOnly, cleanLinks = () => false, gpc = () => false, safeBrowsing = () => false, sites, onBlocked }) {
     this.session = session;
     this.enabled = enabled;
     this.httpsOnly = httpsOnly;
     this.cleanLinks = cleanLinks;
     this.gpc = gpc;
+    this.safeBrowsing = safeBrowsing;
+    this.dangerAllowed = new Set(); // hosts the user chose to open anyway (until the app quits)
+    this.dangers = new Map(); // webContentsId -> { url, at } of the page load we stopped
     this.cleaned = new Map(); // webContentsId -> { url, at } of the last address we cleaned
     this.sites = sites;
     this.onBlocked = onBlocked;
@@ -99,6 +103,7 @@ class Shield {
 
   _request(d) {
     if (d.resourceType === 'mainFrame') {
+      if (this._danger(d)) return { cancel: true };
       const up = this._upgrade(d);
       return up.redirectURL || up.cancel ? up : this._clean(d);
     }
@@ -180,6 +185,29 @@ class Shield {
     if (!last.failed && [-105, -137, -106, -21].includes(code)) return null;
     this.upgrades.delete(webContentsId);
     return last.http;
+  }
+
+  // ---------------------------------------------------------------- dangerous sites
+  // A page load to a site on the badware list is stopped; the tab's failed load then shows
+  // the warning page (failedDanger), which can let the site through for this session.
+  _danger(d) {
+    if (!d.webContentsId || !this.safeBrowsing()) return false;
+    const host = hostOf(d.url);
+    if (!host || this.dangerAllowed.has(host) || !badware.dangerous(d.url)) return false;
+    this.dangers.set(d.webContentsId, { url: d.url, at: Date.now() });
+    return true;
+  }
+  failedDanger(webContentsId, url) {
+    const hit = this.dangers.get(webContentsId);
+    if (!hit || Date.now() - hit.at > UPGRADE_TTL || hit.url !== url) return false;
+    this.dangers.delete(webContentsId);
+    return true;
+  }
+  allowDanger(url) {
+    const host = hostOf(url);
+    if (!host || !/^https?:/i.test(url)) return false;
+    this.dangerAllowed.add(host);
+    return true;
   }
 
   // "Continue to the site" on the warning page.

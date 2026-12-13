@@ -579,6 +579,7 @@ class Window {
       focused: (tab) => { if (tab.id !== this.tabs.activeId && this.tabs.shown().includes(tab)) this.tabs.activate(tab.id); },
       decorateView: (v) => v.setBorderRadius(this._radius()),
       httpsFailed: (id, url, code) => this.profile.shield.failedUpgrade(id, url, code),
+      dangerFailed: (id, url) => this.profile.shield.failedDanger(id, url),
       visited: (url, title, fav) => { if (!this.private) this.core.history.visit(url, title, fav); },
       titled: (url, title) => { if (!this.private) this.core.history.update(url, { title }); },
       favicon: (url, fav) => { if (!this.private) this.core.history.update(url, { favicon: fav }); },

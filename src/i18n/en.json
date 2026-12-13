@@ -899,5 +899,15 @@
   "qr.save": "Save",
   "qr.copied": "QR code copied",
   "qr.create": "Create QR code for this page",
-  "ctx.qrCode": "Create QR code for this page"
+  "ctx.qrCode": "Create QR code for this page",
+  "set.safeBrowsing": "Dangerous site warning",
+  "set.safeBrowsingDesc": "Warns before opening sites known for malware, scams and fake downloads (uBlock Origin’s badware list, checked on this computer)",
+  "err.dangerTitle": "This site may be dangerous",
+  "err.dangerText": "{host} is on a list of sites known for malware, scams, fake downloads or stolen sign-ins. Trim stopped it before it loaded.",
+  "err.dangerTip1": "If a message or ad sent you here, don’t trust it.",
+  "err.dangerTip2": "Look for the official site through a search engine instead.",
+  "err.dangerDoc": "Dangerous site",
+  "err.dangerBack": "Go back to safety",
+  "err.dangerContinue": "I understand the risk, open it",
+  "err.dangerSource": "Source: uBlock Origin “Badware risks” list"
 }

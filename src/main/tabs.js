@@ -235,6 +235,8 @@ class TabManager {
       // -3 = aborted (user navigated away, download started). Never loop on our own pages.
       if (!isMainFrame || code === -3 || isInternal(url)) return;
       // HTTPS-only upgraded this load and it failed: offer the http:// address instead.
+      // a site on the dangerous-sites list: the warning page instead of an error
+      if (host.dangerFailed && host.dangerFailed(wc.id, url)) { wc.loadURL(errorPageUrl(url, 'danger', '')).catch(() => {}); return; }
       const insecure = host.httpsFailed(wc.id, url, code);
       wc.loadURL(insecure ? errorPageUrl(insecure, 'https', desc) : errorPageUrl(url, code, desc)).catch(() => {});
     });

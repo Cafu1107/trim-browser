@@ -33,6 +33,7 @@ const { Extensions } = require('./extensions');
 const permissions = require('./permissions');
 const passwords = require('./passwords');
 const { ReadingList } = require('./reading');
+const badware = require('./badware');
 const PASSWORD_PRELOAD = path.join(__dirname, '..', 'preload', 'passwords.js');
 const i18n = require('./i18n');
 const { Window } = require('./window');
@@ -104,6 +105,7 @@ function createProfile(isPrivate) {
     httpsOnly: () => S().httpsOnly,
     cleanLinks: () => S().cleanLinks,
     gpc: () => S().gpc,
+    safeBrowsing: () => S().safeBrowsing,
     sites: profile.sites,
     onBlocked: (wcId) => {
       for (const w of windowsOf(profile)) {
@@ -713,6 +715,25 @@ function pageInvoke({ w, tab }, cmd, arg) {
     case 'site-reset': w.profile.sites.reset(String(arg || '')); return w.profile.sites.list();
     case 'default-browser': return defaultBrowserState();
     case 'default-browser-set': return defaultBrowser.choose().then(defaultBrowserState);
+    case 'danger-back': {
+      // Back past the stopped load (Chromium keeps an entry for it) and the warning itself.
+      if (!tab.url.startsWith('trim://error') || !tab.view) return false;
+      const h = tab.view.webContents.navigationHistory;
+      const bad = String(arg || '');
+      const entries = h.getAllEntries();
+      for (let i = h.getActiveIndex() - 1; i >= 0; i--) {
+        const e = entries[i].url;
+        if (e !== bad && !e.startsWith('trim://error')) { h.goToIndex(i); return true; }
+      }
+      w.tabs.navigate(tab, 'trim://newtab/');
+      return true;
+    }
+    case 'danger-continue': {
+      // Only the warning page (trim://error) may let a dangerous site through.
+      if (!tab.url.startsWith('trim://error') || !w.profile.shield.allowDanger(String(arg || ''))) return false;
+      w.tabs.navigate(tab, String(arg));
+      return true;
+    }
     case 'https-continue': {
       // Only the HTTPS warning page (trim://error) may let a site through over HTTP.
       if (!tab.url.startsWith('trim://error') || !w.profile.shield.allowHttp(String(arg || ''))) return false;
@@ -1016,6 +1037,8 @@ async function start() {
   adblock.onChange((st) => { for (const w of windows) w.tabs.forEachInternal((wc) => wc.send('page:event', 'adblock', st)); });
   adblock.load();
   setInterval(() => adblock.load(), 6 * 3600 * 1000);
+  badware.load().catch(() => {});
+  setInterval(() => badware.load().catch(() => {}), 6 * 3600 * 1000);
   updater.onChange(broadcastUpdate);
   updater.start(S().autoUpdate);
   setInterval(sweepTabs, 30_000);
@@ -1077,6 +1100,7 @@ module.exports = {
   get bookmarks() { return bookmarks; },
   get vault() { return vault; },
   get reading() { return reading; },
+  badware,
   setOnBattery,
   batterySaving,
   updater,

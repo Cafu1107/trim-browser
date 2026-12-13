@@ -899,5 +899,15 @@
   "qr.save": "Guardar",
   "qr.copied": "Código QR copiado",
   "qr.create": "Crear código QR para esta página",
-  "ctx.qrCode": "Crear código QR para esta página"
+  "ctx.qrCode": "Crear código QR para esta página",
+  "set.safeBrowsing": "Aviso de sitios peligrosos",
+  "set.safeBrowsingDesc": "Avisa antes de abrir sitios conocidos por malware, estafas y descargas falsas (lista badware de uBlock Origin, comprobada en este equipo)",
+  "err.dangerTitle": "Este sitio puede ser peligroso",
+  "err.dangerText": "{host} está en una lista de sitios conocidos por malware, estafas, descargas falsas o robo de credenciales. Trim lo detuvo antes de cargarlo.",
+  "err.dangerTip1": "Si un mensaje o anuncio te trajo aquí, no confíes en él.",
+  "err.dangerTip2": "Busca el sitio oficial con un buscador.",
+  "err.dangerDoc": "Sitio peligroso",
+  "err.dangerBack": "Volver a un lugar seguro",
+  "err.dangerContinue": "Entiendo el riesgo, abrirlo",
+  "err.dangerSource": "Fuente: lista «Badware risks» de uBlock Origin"
 }

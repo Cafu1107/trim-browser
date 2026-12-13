@@ -899,5 +899,15 @@
   "qr.save": "Speichern",
   "qr.copied": "QR-Code kopiert",
   "qr.create": "QR-Code für diese Seite erstellen",
-  "ctx.qrCode": "QR-Code für diese Seite erstellen"
+  "ctx.qrCode": "QR-Code für diese Seite erstellen",
+  "set.safeBrowsing": "Warnung vor gefährlichen Seiten",
+  "set.safeBrowsingDesc": "Warnt vor Seiten, die für Malware, Betrug und gefälschte Downloads bekannt sind (Badware-Liste von uBlock Origin, auf diesem Computer geprüft)",
+  "err.dangerTitle": "Diese Seite könnte gefährlich sein",
+  "err.dangerText": "{host} steht auf einer Liste von Seiten, die für Malware, Betrug, gefälschte Downloads oder gestohlene Anmeldedaten bekannt sind. Trim hat sie vor dem Laden gestoppt.",
+  "err.dangerTip1": "Wenn dich eine Nachricht oder Anzeige hierher geschickt hat, vertraue ihr nicht.",
+  "err.dangerTip2": "Suche die offizielle Seite lieber über eine Suchmaschine.",
+  "err.dangerDoc": "Gefährliche Seite",
+  "err.dangerBack": "Zurück in Sicherheit",
+  "err.dangerContinue": "Ich verstehe das Risiko, trotzdem öffnen",
+  "err.dangerSource": "Quelle: uBlock-Origin-Liste „Badware risks“"
 }
