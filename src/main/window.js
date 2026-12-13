@@ -729,6 +729,21 @@ class Window {
     if (item) this.send('cmd', { name: 'toast', text: this.core.t('rl.added'), act: 'reading-list', actLabel: this.core.t('rl.open') });
     return !!item;
   }
+  // Every web page open in this window, into a new folder under "Other bookmarks".
+  bookmarkAllTabs() {
+    const seen = new Set();
+    const list = this.tabs.tabs.map((t) => ({ url: t.displayUrl || t.url, title: t.title, favicon: t.favicon }))
+      .filter((x) => /^https?:/i.test(x.url) && !seen.has(x.url) && seen.add(x.url));
+    if (!list.length) return null;
+    const date = new Date().toLocaleDateString(i18n.language || undefined, { day: 'numeric', month: 'long', year: 'numeric' });
+    const bm = this.core.bookmarks;
+    const folder = bm.addFolder({ title: this.core.t('bm.tabsFolder', { date }), parent: 'other' });
+    if (!folder) return null;
+    for (const x of list) bm.add({ ...x, parent: folder.id });
+    this.send('cmd', { name: 'toast', text: this.core.t('bm.allAdded', { n: list.length }), act: 'bookmarks', actLabel: this.core.t('bm.show') });
+    return folder;
+  }
+
   readingAddTab(t) {
     return !!t && this.readingAdd({ url: t.displayUrl || t.url, title: t.title, favicon: t.favicon });
   }
@@ -952,6 +967,7 @@ class Window {
       { label: tr('menu.closeRight'), enabled: right.length > 0, click: () => closeMany(right) },
       { type: 'separator' },
       { label: tr('menu.reopenClosed'), accelerator: 'CmdOrCtrl+Shift+T', enabled: tabs.closed.length > 0, click: () => tabs.reopen() },
+      { label: tr('bm.allTabs'), enabled: tabs.tabs.filter((x) => /^https?:/i.test(x.displayUrl || x.url)).length > 1, click: () => this.bookmarkAllTabs() },
     ]).popup({ window: this.win });
   }
 
@@ -1054,6 +1070,7 @@ class Window {
       'workspaces': () => this.send('cmd', { name: 'workspaces' }),
       'preview-refresh': () => { for (const t of this.tabs.shown()) this.captureThumb(t, 2000); },
       bookmarks: () => this.openInternal('trim://bookmarks/'),
+      'bookmark-all-tabs': () => this.bookmarkAllTabs(),
       'bookmark-page': (a) => this.bookmarkPage(a === 'click'),
       'bookmark-update': (a) => this.bookmarkUpdate(a),
       'bookmark-remove': (id) => this.core.bookmarks.remove(Number(id)),
