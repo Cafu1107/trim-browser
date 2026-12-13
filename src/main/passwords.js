@@ -148,6 +148,39 @@ class Vault {
     return this.entries.length !== n;
   }
 
+  // ---- sync (sync.js): every entry with its password, and applying a merged result.
+  async syncEntries() {
+    const out = [];
+    for (const e of [...this.entries]) {
+      const p = await this._dec(e.secret, e);
+      if (p == null) continue;
+      out.push({ origin: e.origin, username: e.username, password: p, created: e.created || 0, updated: e.updated || e.created || 0 });
+    }
+    return out;
+  }
+
+  // upserts: [{ origin, username, password, created, updated }], removes: [{ origin, username }]
+  async syncApply(upserts, removes) {
+    if (!this.available()) return false;
+    let n = 0;
+    for (const u of upserts) {
+      const secret = await this._enc(u.password);
+      const e = this.find(u.origin, u.username);
+      if (e) { e.secret = secret; e.updated = u.updated; } else {
+        this.entries.push({ id: this.store.data.nextId++, origin: u.origin, username: u.username, secret, created: u.created || u.updated, updated: u.updated, used: 0 });
+      }
+      n++;
+    }
+    const gone = new Set(removes.map((r) => `${r.origin}\n${r.username}`));
+    if (gone.size) {
+      const before = this.entries.length;
+      this.store.data.entries = this.entries.filter((e) => !gone.has(`${e.origin}\n${e.username}`));
+      n += before - this.entries.length;
+    }
+    if (n) this._changed();
+    return true;
+  }
+
   isNever(origin) { return this.store.data.never.includes(origin); }
   setNever(origin, on, quiet = false) {
     const list = this.store.data.never.filter((o) => o !== origin);

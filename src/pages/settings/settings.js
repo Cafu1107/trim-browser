@@ -322,8 +322,101 @@
   }
   window.addEventListener('hashchange', jump);
 
+  // ------------------------------------------------------------ sync
+  let syncSt = null;
+  let syncFolder = '';
+  const ago = (ts) => {
+    const s = Math.round((ts - Date.now()) / 1000);
+    const rtf = new Intl.RelativeTimeFormat(document.documentElement.lang || undefined, { numeric: 'auto' });
+    const a = Math.abs(s);
+    if (a < 45) return rtf.format(0, 'second');
+    if (a < 3600) return rtf.format(Math.round(s / 60), 'minute');
+    if (a < 86400) return rtf.format(Math.round(s / 3600), 'hour');
+    return rtf.format(Math.round(s / 86400), 'day');
+  };
+  const SYNC_ERR = { folder: 'set.syncErrFolder', pass: 'set.syncErrPass', crypto: 'set.syncErrCrypto', io: 'set.syncErrIo' };
+  function renderSync(st) {
+    if (!st || typeof st !== 'object') return;
+    syncSt = st;
+    const setup = !$('#sync-setup').hidden;
+    if (st.enabled) $('#sync-setup').hidden = true;
+    $('#sync-off').hidden = st.enabled || setup;
+    $('#sync-on').hidden = !st.enabled;
+    if (!st.enabled) {
+      if (!syncFolder) syncFolder = st.suggested || '';
+      $('#sync-setup-folder').textContent = syncFolder || T('set.syncNoFolder');
+      $('#sync-pass').placeholder = T('set.syncPassPh', { n: st.minPass });
+      return;
+    }
+    $('#sync-folder').textContent = st.folder;
+    $('#sync-folder').title = st.folder;
+    $('#sync-devices').textContent = st.devices.length
+      ? st.devices.map((d) => (d.self ? T('set.syncThis', { name: d.name }) : `${d.name} · ${ago(d.when)}`)).join('\n')
+      : '—';
+    $('#sync-bm-sw').setAttribute('aria-checked', String(!!st.bookmarks));
+    $('#sync-pw-sw').setAttribute('aria-checked', String(!!st.passwords));
+    $('#sync-last').textContent = st.busy ? T('set.syncBusy') : st.last ? T('set.syncLast', { when: ago(st.last) }) : T('set.syncNever');
+    const err = st.error && SYNC_ERR[st.error] ? T(SYNC_ERR[st.error]) : '';
+    $('#sync-err').textContent = err;
+    $('#sync-err').classList.toggle('bad', !!err);
+  }
+  function syncSetup(open) {
+    $('#sync-setup').hidden = !open;
+    $('#sync-off').hidden = open;
+    $('#sync-msg').textContent = '';
+    $('#sync-pass').value = '';
+    $('#sync-pass2').value = '';
+    if (open) { renderSync(syncSt); $('#sync-pass').focus(); }
+  }
+  $('#sync-setup-btn').addEventListener('click', () => syncSetup(true));
+  $('#sync-cancel').addEventListener('click', () => syncSetup(false));
+  $('#sync-setup-pick').addEventListener('click', async () => {
+    const p = await api.invoke('sync-pick', syncFolder);
+    if (p) { syncFolder = p; $('#sync-setup-folder').textContent = p; }
+  });
+  $('#sync-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const msg = $('#sync-msg');
+    const pass = $('#sync-pass').value;
+    const min = (syncSt && syncSt.minPass) || 10;
+    const bookmarks = $('#sync-bm').checked;
+    const passwords = $('#sync-pw').checked;
+    if (!syncFolder) { msg.textContent = T('set.syncErrNoFolder'); return; }
+    if ([...pass].length < min) { msg.textContent = T('set.syncErrShort', { n: min }); $('#sync-pass').focus(); return; }
+    if (pass !== $('#sync-pass2').value) { msg.textContent = T('set.syncErrMatch'); $('#sync-pass2').focus(); return; }
+    if (!bookmarks && !passwords) { msg.textContent = T('set.syncErrNone'); return; }
+    msg.textContent = '';
+    $('#sync-go').disabled = true;
+    try {
+      const r = await api.invoke('sync-enable', { folder: syncFolder, passphrase: pass, bookmarks, passwords });
+      if (r && r.ok) { syncSetup(false); renderSync(r.status); } else {
+        msg.textContent = T({ folder: 'set.syncErrFolder', short: 'set.syncErrShort', pass: 'set.syncErrPassSetup', crypto: 'set.syncErrCrypto' }[r && r.error] || 'set.syncErrIo', { n: min });
+      }
+    } finally { $('#sync-go').disabled = false; }
+  });
+  $('#sync-bm-sw').addEventListener('click', () => api.invoke('sync-what', { bookmarks: !(syncSt && syncSt.bookmarks) }).then(renderSync));
+  $('#sync-pw-sw').addEventListener('click', () => api.invoke('sync-what', { passwords: !(syncSt && syncSt.passwords) }).then(renderSync));
+  $('#sync-now').addEventListener('click', () => api.invoke('sync-now').then(renderSync));
+  // Turning it off asks once more on the same button for a few seconds.
+  let syncOffTimer = 0;
+  $('#sync-off-btn').addEventListener('click', async () => {
+    const b = $('#sync-off-btn');
+    if (!syncOffTimer) {
+      b.textContent = T('set.syncOffSure');
+      syncOffTimer = setTimeout(() => { syncOffTimer = 0; b.textContent = T('set.syncOff'); }, 4000);
+      return;
+    }
+    clearTimeout(syncOffTimer);
+    syncOffTimer = 0;
+    b.textContent = T('set.syncOff');
+    renderSync(await api.invoke('sync-disable'));
+  });
+  api.invoke('sync').then(renderSync);
+  setInterval(() => { if (syncSt && syncSt.enabled && !document.hidden) renderSync(syncSt); }, 30_000);
+
   api.on((name, data) => {
     if (name === 'settings') { settings = data; render(); }
+    if (name === 'sync') renderSync(data);
     if (name === 'adblock') lists(data);
     if (name === 'update') update(data);
     if (name === 'sites') loadSites();

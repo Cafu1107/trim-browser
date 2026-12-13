@@ -1,6 +1,9 @@
 'use strict';
 // Bookmarks: two root lists ("bar" = bookmarks bar, "other" = other bookmarks) holding
 // { id, type: 'url', title, url, added } and { id, type: 'folder', title, children, added }.
+// For sync (sync.js) nodes also get a `gid` (the same on every computer) and `mod` (when the
+// node itself or, for a folder, the order of its children last changed; data.rootMod for the
+// two roots).
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
@@ -30,6 +33,19 @@ class Bookmarks {
   }
 
   _id() { return this.data.nextId++; }
+
+  // A list's order changed: note when, on the folder that holds it (or the root).
+  _stamp(list) {
+    const now = Date.now();
+    for (const r of ROOTS) {
+      if (list === this.data[r]) {
+        if (!this.data.rootMod || typeof this.data.rootMod !== 'object') this.data.rootMod = {};
+        this.data.rootMod[r] = now;
+        return;
+      }
+    }
+    this._walk((n) => { if (n.type === 'folder' && n.children === list) { n.mod = now; return false; } return true; });
+  }
 
   // Depth-first walk over every node: fn(node, parentList, index, rootName).
   _walk(fn) {
@@ -69,6 +85,7 @@ class Bookmarks {
     const node = { id: this._id(), type: 'url', title: cleanTitle(title, url) || url, url, added: Date.now() };
     if (okIcon(favicon)) node.favicon = favicon;
     list.splice(Number.isInteger(index) ? Math.max(0, Math.min(index, list.length)) : list.length, 0, node);
+    this._stamp(list);
     this._changed();
     return node;
   }
@@ -78,6 +95,7 @@ class Bookmarks {
     if (!list) return null;
     const node = { id: this._id(), type: 'folder', title: cleanTitle(title) || 'Folder', children: [], added: Date.now() };
     list.splice(Number.isInteger(index) ? Math.max(0, Math.min(index, list.length)) : list.length, 0, node);
+    this._stamp(list);
     this._changed();
     return node;
   }
@@ -90,6 +108,7 @@ class Bookmarks {
       if (!okUrl(patch.url)) return null;
       hit.node.url = patch.url;
     }
+    hit.node.mod = Date.now();
     this._changed();
     return hit.node;
   }
@@ -110,6 +129,9 @@ class Bookmarks {
     hit.list.splice(hit.index, 1);
     const i = Number.isInteger(index) ? Math.max(0, Math.min(index, target.length)) : target.length;
     target.splice(i, 0, hit.node);
+    hit.node.mod = Date.now();
+    this._stamp(hit.list);
+    if (target !== hit.list) this._stamp(target);
     this._changed();
     return true;
   }
@@ -118,6 +140,7 @@ class Bookmarks {
     const hit = this.get(id);
     if (!hit) return false;
     hit.list.splice(hit.index, 1);
+    this._stamp(hit.list);
     this._changed();
     return true;
   }
@@ -209,9 +232,11 @@ class Bookmarks {
       if (other.length) children.push({ id: this._id(), type: 'folder', title: cleanTitle(browserName) || 'Imported', children: other, added: Date.now() });
       this.data.bar.push({ id: this._id(), type: 'folder', title: cleanTitle(browserName) || 'Imported', children, added: Date.now() });
     }
+    this._stamp(this.data.bar);
+    this._stamp(this.data.other);
     this._changed();
     return { ok: true, count };
   }
 }
 
-module.exports = { Bookmarks, ROOTS };
+module.exports = { Bookmarks, ROOTS, okUrl, cleanTitle };

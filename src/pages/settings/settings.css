@@ -98,13 +98,13 @@ section > .row:only-of-type { border-radius: 12px; }
 
 /* text settings: own search engine, start page */
 .field { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.field input {
+.field input:not([type=checkbox]) {
   flex: 1; min-width: 240px; height: 34px; padding: 0 12px; border-radius: 9px;
   background: var(--raise-2); border: 0; outline: 0; color: var(--text);
   box-shadow: inset 0 0 0 1px var(--line);
 }
 .field input::placeholder { color: var(--text-3); }
-.field input:focus { box-shadow: inset 0 0 0 1.5px var(--accent); }
+.field input:not([type=checkbox]):focus { box-shadow: inset 0 0 0 1.5px var(--accent); }
 .field-msg { flex-basis: 100%; min-height: 0; font-size: 12.5px; color: var(--mint); }
 .field-msg:empty { display: none; }
 .field-msg.bad { color: var(--danger); }
@@ -127,3 +127,18 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
 
 .dl-dir { overflow-wrap: anywhere; }
 .dl-acts { display: flex; gap: 8px; flex: none; }
+
+/* sync */
+#sync-off, #sync-setup { border-radius: 12px; }
+.sync-group > .row:first-child { border-radius: 12px 12px 0 0; }
+.sync-group > .row:last-child { border-radius: 0 0 12px 12px; }
+.sync-line { display: flex; align-items: center; justify-content: space-between; gap: 12px; color: var(--text-2); font-size: 13px; }
+.sync-form input[type=password] { flex: 1 1 220px; }
+.sync-checks { display: flex; gap: 18px; flex-basis: 100%; }
+.sync-checks label { display: flex; align-items: center; gap: 8px; color: var(--text-2); font-size: 13px; }
+.sync-checks input { accent-color: var(--accent); width: 15px; height: 15px; }
+.sync-acts { display: flex; gap: 8px; justify-content: flex-end; flex-basis: 100%; }
+.sync-warn { margin: 0; color: var(--text-3); font-size: 12.5px; }
+.sync-devices { white-space: pre-line; }
+.row span.sync-err:empty { display: none; }
+.row span.sync-err.bad { color: var(--danger); }

@@ -27,6 +27,7 @@ const { Shield } = require('./shield');
 const { Sites, siteOf } = require('./sites');
 const adblock = require('./adblock');
 const { Downloads, folderFor } = require('./downloads');
+const { Sync } = require('./sync');
 const signin = require('./signin');
 const { Screenshots } = require('./screenshot');
 const { Extensions } = require('./extensions');
@@ -69,6 +70,7 @@ let bookmarks = null;
 let normalProfile = null;
 let vault = null; // the password manager (passwords.js)
 let reading = null; // the reading list (reading.js)
+let sync = null; // bookmark and password sync between computers (sync.js)
 let privateProfile = null;
 let privateSeq = 0;
 const windows = [];
@@ -664,6 +666,16 @@ async function pickDownloadDir(w) {
   return setSetting('downloadDir', r.filePaths[0]) ? publicSettings() : null;
 }
 
+// The sync folder: only picked here, saved when sync is turned on.
+async function pickSyncDir(w, current) {
+  const r = await dialog.showOpenDialog(w.win, {
+    title: i18n.t('set.syncFolder'),
+    defaultPath: typeof current === 'string' && path.isAbsolute(current) ? current : (Sync.suggested() || app.getPath('documents')),
+    properties: ['openDirectory', 'createDirectory'],
+  });
+  return r.canceled || !r.filePaths[0] ? null : r.filePaths[0];
+}
+
 // ---------------------------------------------------------------- passwords: import / export
 // A CSV from Chrome, Edge, Firefox, Bitwarden, Proton Pass… (url, username, password columns).
 async function importPasswords(w) {
@@ -812,6 +824,12 @@ function pageInvoke({ w, tab }, cmd, arg) {
     case 'newtab-image': return setNewtabImage(arg);
     case 'download-dir-pick': return pickDownloadDir(w);
     case 'download-dir': return folderFor(S().downloadDir);
+    case 'sync': return sync.status();
+    case 'sync-pick': return pickSyncDir(w, arg);
+    case 'sync-enable': return sync.enable(arg || {});
+    case 'sync-disable': return sync.disable() && sync.status();
+    case 'sync-now': return sync.run();
+    case 'sync-what': return sync.setWhat(arg || {});
     case 'newtab-image-remove': return removeNewtabImage();
     case 'replay-onboarding':
       S().onboarded = false;
@@ -1008,6 +1026,7 @@ const core = {
   get bookmarks() { return bookmarks; },
   get vault() { return vault; },
   get reading() { return reading; },
+  get sync() { return sync; },
   batterySaving,
   setSetting,
   t: (key, vars) => i18n.t(key, vars),
@@ -1053,6 +1072,15 @@ async function start() {
       w.tabs.forEachInternal((wc) => wc.send('page:event', 'passwords', null));
     }
   });
+  sync = new Sync({
+    store: stores.sync,
+    bookmarks,
+    vault,
+    changed: (st) => { for (const w of windows) w.tabs.forEachInternal((wc) => wc.send('page:event', 'sync', st)); },
+  });
+  bookmarks.onChange(() => sync.schedule());
+  vault.onChange(() => sync.schedule());
+  vault.ready.then(() => sync.start());
   passwords.install({ vault, settings: S, find: (wc) => { for (const w of windows) { const tab = w.tabOf(wc); if (tab) return { w, tab }; } return null; } });
   normalProfile = createProfile(false);
   // Chrome extensions (normal windows only); loading them doesn't hold up the first window.
@@ -1134,6 +1162,7 @@ module.exports = {
   get bookmarks() { return bookmarks; },
   get vault() { return vault; },
   get reading() { return reading; },
+  get sync() { return sync; },
   badware,
   adblock,
   setOnBattery,
