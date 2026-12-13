@@ -2,7 +2,8 @@
 // One browser window: native window, the UI layer view, its tabs and window-level commands.
 // App-wide things (settings, stores, profiles, other windows) live in `core` (main.js).
 const path = require('path');
-const { BaseWindow, WebContentsView, Menu, screen, dialog, app, clipboard } = require('electron');
+const fs = require('fs');
+const { BaseWindow, WebContentsView, Menu, screen, dialog, app, clipboard, ClipboardItem } = require('electron');
 const { TabManager, GROUP_COLORS } = require('./tabs');
 const { showContextMenu } = require('./contextmenu');
 const { matchShortcut } = require('./shortcuts');
@@ -13,6 +14,7 @@ const { STORE: EXT_STORE } = require('./extensions');
 const { NEWTAB, resolveInput, searchUrl } = require('./url');
 const { siteOf } = require('./sites');
 const passwords = require('./passwords');
+const qr = require('./qr');
 
 const SRC = path.join(__dirname, '..');
 
@@ -333,6 +335,37 @@ class Window {
     try { await wc.savePage(r.filePath, type); } catch (e) { console.error('save page:', e.message); }
   }
 
+  // ---- QR code for the active page (to open it on a phone)
+  qrInfo() {
+    const t = this.tabs.active;
+    const url = t && (t.displayUrl || t.url);
+    if (!url || !/^https?:/i.test(url)) return null;
+    const m = qr.matrix(url);
+    return m ? { url, title: t.title, ...m } : null;
+  }
+  openQr() { if (this.qrInfo()) this.send('cmd', { name: 'qr' }); }
+  async qrCopy() {
+    const i = this.qrInfo();
+    const img = i && qr.png(i.url);
+    if (!img) return false;
+    await clipboard.write([new ClipboardItem({ 'image/png': new Blob([img.toPNG()], { type: 'image/png' }) })]);
+    return true;
+  }
+  async qrSave() {
+    const i = this.qrInfo();
+    const img = i && qr.png(i.url);
+    if (!img) return false;
+    let host = 'page';
+    try { host = new URL(i.url).hostname.replace(/^www\./, '') || host; } catch { /* keep */ }
+    const r = await dialog.showSaveDialog(this.win, {
+      defaultPath: path.join(app.getPath('downloads'), `QR ${host.replace(/[\\/:*?"<>|]+/g, ' ')}.png`),
+      filters: [{ name: 'PNG', extensions: ['png'] }],
+    });
+    if (r.canceled || !r.filePath) return false;
+    await fs.promises.writeFile(r.filePath, img.toPNG());
+    return true;
+  }
+
   viewSource(t) {
     const url = t && (t.displayUrl || t.url);
     if (!url || !/^https?:/i.test(url)) return;
@@ -571,6 +604,7 @@ class Window {
           extensionItems: this.profile.extensions ? this.profile.extensions.contextMenuItems(tab.view.webContents, params) : [],
           savePage: /^https?:/i.test(tab.url) ? () => this.savePage(tab) : null,
           viewSource: /^https?:/i.test(tab.url) ? () => this.viewSource(tab) : null,
+          qrCode: /^https?:/i.test(tab.displayUrl || tab.url) ? () => { this.tabs.activate(tab.id); this.openQr(); } : null,
           readLater: this.private ? null : (url, title) => (url ? this.readingAdd({ url, title }) : this.readingAddTab(tab)),
           password: params.formControlType === 'input-password' && passwords.trustworthy(tab.view.webContents.getURL()) ? {
             generate: () => this.passwordGenerate(tab, passwords.generate()),
@@ -981,6 +1015,8 @@ class Window {
       'media-toggle': (id) => this.mediaToggle(Number(id)),
       'reading-add': (id) => this.readingAddTab((typeof id === 'number' && tabs.get(id)) || tabs.active),
       'reading-list': () => this.openInternal('trim://reading/'),
+      qr: () => this.openQr(),
+      'qr-save': () => this.qrSave(),
       'ws-switch': (id) => this.wsSwitch(Number(id)),
       'ws-new': (name) => { const id = this.wsCreate(name); if (id) this.wsSwitch(id); },
       'ws-update': (a) => a && this.wsUpdate(Number(a.id), a),

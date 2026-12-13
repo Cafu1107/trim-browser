@@ -860,3 +860,11 @@ body.reduced #btn-media.playing::after { animation: none; }
 .ws-list .icon-btn.armed { color: var(--danger); background: color-mix(in srgb, var(--danger) 14%, transparent); }
 .ws-new { align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; }
 .ws-new .i { width: 15px; height: 15px; }
+
+/* QR code */
+#qr-pop { width: 280px; padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+.qr-box { align-self: center; width: 200px; height: 200px; border-radius: 10px; overflow: hidden; box-shadow: 0 0 0 1px var(--line-2); }
+.qr-box svg { display: block; width: 100%; height: 100%; }
+.qr-url { margin: 0; text-align: center; color: var(--text-2); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#qr-pop .bp-btn { display: inline-flex; align-items: center; gap: 6px; }
+#qr-pop .bp-btn .i { width: 15px; height: 15px; }

@@ -14,7 +14,7 @@
     palette: $('#palette'), palInput: $('#pal-input'), palList: $('#pal-list'),
     findbar: $('#findbar'), findInput: $('#find-input'), findCount: $('#find-count'),
     extActions: $('#ext-actions'),
-    reader: $('#btn-reader'), pip: $('#btn-pip'), translate: $('#btn-translate'), tlPop: $('#tl-pop'), key: $('#btn-key'), pwPop: $('#pw-pop'), media: $('#btn-media'), mediaPop: $('#media-pop'), tabCard: $('#tab-card'), ws: $('#btn-ws'), wsPop: $('#ws-pop'),
+    reader: $('#btn-reader'), pip: $('#btn-pip'), translate: $('#btn-translate'), tlPop: $('#tl-pop'), key: $('#btn-key'), pwPop: $('#pw-pop'), media: $('#btn-media'), mediaPop: $('#media-pop'), tabCard: $('#tab-card'), ws: $('#btn-ws'), wsPop: $('#ws-pop'), qrPop: $('#qr-pop'),
     star: $('#btn-star'), bmbar: $('#bmbar'), bmItems: $('#bm-items'), bmMore: $('#bm-more'),
     bmPop: $('#bm-pop'), bpTitle: $('#bp-title'), bpName: $('#bp-name'), bpFolder: $('#bp-folder'), bpFolderRow: $('#bp-folder-row'),
     shot: $('#shot'), shotImg: $('#shot-img'), shotSel: $('#shot-sel'), toast: $('#toast'), toastText: $('#toast .toast-text'), toastAct: $('#toast .toast-act'),
@@ -1078,6 +1078,7 @@
     { id: 'workspaces', key: 'ws.title', icon: 'spaces', when: () => !!S.workspaces },
     { id: 'ws-new', key: 'ws.new', icon: 'plus', when: () => !!S.workspaces && S.workspaces.list.length < 12 },
     { id: 'save-page', key: 'ui.savePage', icon: 'download', when: () => { const t = active(); return !!(t && /^https?:/i.test(t.url)); } },
+    { id: 'qr', key: 'qr.create', icon: 'qr', when: () => { const t = active(); return !!(t && /^https?:/i.test(t.url)); } },
     { id: 'view-source', key: 'ui.viewSource', icon: 'code', when: () => { const t = active(); return !!(t && /^https?:/i.test(t.url)); } },
     { id: 'translate', key: 'cmd.translate', icon: 'translate', when: () => { const t = active(); return !!(t && /^https?:/i.test(t.url)); } },
     { id: 'fullscreen', key: 'cmd.fullscreen', icon: 'expand', kbd: 'F11' },
@@ -1785,6 +1786,36 @@
     if (e.target.matches('.ws-input') && ws.renaming !== null) wsCommitName(e.target);
   });
 
+  // ------------------------------------------------------------ QR code
+  // Below the address bar: the page address as a QR code (dark on white so phones read it in
+  // any theme), with copy and save as PNG.
+  function qrSvg(m) {
+    let d = '';
+    for (let r = 0; r < m.size; r++) for (let c = 0; c < m.size; c++) if (m.rows[r][c] === '1') d += `M${c + 4} ${r + 4}h1v1h-1z`;
+    const n = m.size + 8;
+    return `<svg viewBox="0 0 ${n} ${n}" shape-rendering="crispEdges" role="img" aria-label="${esc(T('qr.title'))}"><rect width="${n}" height="${n}" fill="#fff"/><path d="${d}" fill="#000"/></svg>`;
+  }
+  async function openQr() {
+    if (Overlay.name === 'qr') { Overlay.close(); return; }
+    const m = await gz.query('qr');
+    if (!m) return;
+    els.qrPop.innerHTML = `<div class="tl-head">${icon('qr')}<div><b>${T.html('qr.title')}</b><span>${T.html('qr.hint')}</span></div></div>
+      <div class="qr-box">${qrSvg(m)}</div><p class="qr-url" title="${esc(m.url)}">${esc(display(m.url))}</p>
+      <div class="pw-acts"><span></span><button class="bp-btn" data-act="qr-copy">${icon('copy')}${T.html('qr.copy')}</button><button class="bp-btn primary" data-act="qr-save">${icon('download')}${T.html('qr.save')}</button></div>`;
+    const r = els.omnibox.getBoundingClientRect();
+    const w = 280;
+    const left = Math.max(8, Math.min(window.innerWidth - w - 8, r.right - w));
+    els.qrPop.style.top = `${r.bottom + 6}px`;
+    els.qrPop.style.left = `${left}px`;
+    els.qrPop.style.setProperty('--origin', `${w - 30}px top`);
+    Overlay.open('qr', { el: els.qrPop });
+  }
+  els.qrPop.addEventListener('click', async (e) => {
+    const b = e.target.closest('button[data-act]');
+    if (!b) return;
+    if (b.dataset.act === 'qr-copy') { const ok = await gz.query('qr-copy'); Overlay.close('qr'); if (ok) showToast(T('qr.copied')); } else if (b.dataset.act === 'qr-save') { Overlay.close('qr'); gz.cmd('qr-save'); }
+  });
+
   // ------------------------------------------------------------ toast
   // A short note at the bottom of the page area with at most one action. Clicks on the page
   // still go through (and dismiss it).
@@ -1831,6 +1862,7 @@
     else if (name === 'pw-offer' || name === 'pw-open') openPasswords(true);
     else if (name === 'tab-search') openPalette('tabs');
     else if (name === 'workspaces') openWorkspaces();
+    else if (name === 'qr') openQr();
     else if (name === 'toast') showToast(String(c.text || ''), c.act ? { label: String(c.actLabel || ''), run: () => { gz.cmd(c.act); hideToast(); } } : null);
   });
 

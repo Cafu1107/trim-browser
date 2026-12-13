@@ -892,5 +892,12 @@
   "ws.moveTab": "Move to workspace",
   "set.batterySaver": "Battery saver",
   "set.batterySaverDesc": "On battery power: tabs sleep after 5 minutes at most, fewer animations, tab previews without pictures",
-  "set.batteryNow": "Running on battery: battery saver is on now."
+  "set.batteryNow": "Running on battery: battery saver is on now.",
+  "qr.title": "QR code for this page",
+  "qr.hint": "Scan it with a phone camera to open the page there.",
+  "qr.copy": "Copy",
+  "qr.save": "Save",
+  "qr.copied": "QR code copied",
+  "qr.create": "Create QR code for this page",
+  "ctx.qrCode": "Create QR code for this page"
 }

@@ -892,5 +892,12 @@
   "ws.moveTab": "In Arbeitsbereich verschieben",
   "set.batterySaver": "Energiesparmodus",
   "set.batterySaverDesc": "Im Akkubetrieb: Tabs schlafen nach höchstens 5 Minuten, weniger Animationen, Tab-Vorschau ohne Bild",
-  "set.batteryNow": "Akkubetrieb: Der Energiesparmodus ist jetzt aktiv."
+  "set.batteryNow": "Akkubetrieb: Der Energiesparmodus ist jetzt aktiv.",
+  "qr.title": "QR-Code für diese Seite",
+  "qr.hint": "Mit der Handykamera scannen, um die Seite dort zu öffnen.",
+  "qr.copy": "Kopieren",
+  "qr.save": "Speichern",
+  "qr.copied": "QR-Code kopiert",
+  "qr.create": "QR-Code für diese Seite erstellen",
+  "ctx.qrCode": "QR-Code für diese Seite erstellen"
 }

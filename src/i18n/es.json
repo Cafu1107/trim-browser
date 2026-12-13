@@ -892,5 +892,12 @@
   "ws.moveTab": "Mover a espacio de trabajo",
   "set.batterySaver": "Ahorro de batería",
   "set.batterySaverDesc": "Con batería: las pestañas se suspenden a los 5 minutos como máximo, menos animaciones, vista previa sin imagen",
-  "set.batteryNow": "Funcionando con batería: el ahorro de batería está activo."
+  "set.batteryNow": "Funcionando con batería: el ahorro de batería está activo.",
+  "qr.title": "Código QR de esta página",
+  "qr.hint": "Escanéalo con la cámara del móvil para abrir la página allí.",
+  "qr.copy": "Copiar",
+  "qr.save": "Guardar",
+  "qr.copied": "Código QR copiado",
+  "qr.create": "Crear código QR para esta página",
+  "ctx.qrCode": "Crear código QR para esta página"
 }

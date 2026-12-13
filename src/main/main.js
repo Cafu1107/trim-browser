@@ -815,6 +815,8 @@ function setupIpc() {
     if (kind === 'pw-generate') return passwords.generate();
     if (kind === 'media') return w.mediaList();
     if (kind === 'tab-preview') return w.tabPreview(arg);
+    if (kind === 'qr') return w.qrInfo();
+    if (kind === 'qr-copy') return w.qrCopy();
     if (kind.startsWith('shot-')) {
       const shots = w.shots || (w.shots = new Screenshots());
       if (kind === 'shot-start') return shots.start(w);
