@@ -187,6 +187,17 @@ class SidePanel {
     });
     wc.on('page-title-updated', (_e, t) => { this.title = String(t || '').slice(0, 200); this.host.changed(); });
     wc.on('render-process-gone', () => { if (this.view === view) setTimeout(() => this.open && this.view === view && this.reload(), 500); });
+    // the page closed itself (window.close(), as extension side panels do) or went with its
+    // window: drop the dead view, and like Chrome close the panel
+    wc.once('destroyed', () => {
+      if (this.view !== view) return;
+      this.view = null;
+      this.loading = false;
+      const win = this.host.win();
+      if (!win || win.isDestroyed()) return;
+      try { win.contentView.removeChildView(view); } catch { /* already gone */ }
+      if (this.open) { this.open = false; this.extPage = null; this.host.changed(); }
+    });
     this.view = view;
     const win = this.host.win();
     if (win && !win.isDestroyed()) win.contentView.addChildView(view);
@@ -200,7 +211,9 @@ class SidePanel {
     this.loading = false;
     const win = this.host.win();
     if (win && !win.isDestroyed()) win.contentView.removeChildView(view);
-    if (!view.webContents.isDestroyed()) view.webContents.close();
+    // when the window is closing, the view and its page may already be gone with it
+    const wc = view.webContents;
+    if (wc && !wc.isDestroyed()) wc.close();
   }
 
   dispose() { this._destroy(); }

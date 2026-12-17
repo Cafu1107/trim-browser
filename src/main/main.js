@@ -1178,6 +1178,11 @@ const core = {
   runApp,
 };
 
+// Every window wears Trim's icon, also ones Trim doesn't make itself (extension popups,
+// windows an extension opens): without one Windows shows the exe's, Electron's when run from source.
+const APP_ICON = path.join(__dirname, '..', '..', 'assets', process.platform === 'win32' ? 'icon.ico' : 'icon.png');
+app.on('browser-window-created', (_e, win) => { try { win.setIcon(APP_ICON); } catch { /* closed already */ } });
+
 // TRIM_TIMING=1: how long startup takes, step by step (seconds since the process started).
 const mark = process.env.TRIM_TIMING ? (what) => console.log(`[timing] ${process.uptime().toFixed(3)}s ${what}`) : () => {};
 if (process.env.TRIM_TIMING) {
