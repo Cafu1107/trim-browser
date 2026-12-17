@@ -34,6 +34,37 @@ const targetOf = (url) => errorTarget(url) || readerTarget(url);
 
 // Owns tab data and each tab's WebContentsView. Window concerns (attaching views,
 // layout, z-order) are delegated to `host` so this file stays about tabs.
+// Navigation history kept for a tab without a page: up to 25 entries around the current one,
+// web and trim:// pages only, page state (scroll, forms) when it is small.
+const HIST_MAX = 25;
+const PAGE_STATE_MAX = 16_000;
+function snapshotHistory(wc) {
+  try {
+    const h = wc.navigationHistory;
+    const all = h.getAllEntries();
+    let index = h.getActiveIndex();
+    if (!all.length || index < 0) return null;
+    let start = Math.max(0, index - (HIST_MAX - 5));
+    const entries = all.slice(start, start + HIST_MAX).map((e) => {
+      const out = { url: e.url, title: e.title || '' };
+      if (typeof e.pageState === 'string' && e.pageState.length <= PAGE_STATE_MAX) out.pageState = e.pageState;
+      return out;
+    });
+    index -= start;
+    return validHistory({ entries, index }, all[h.getActiveIndex()].url);
+  } catch { return null; }
+}
+// What restore() gets: well-formed, its current entry the tab's address (else a plain load).
+function validHistory(h, url) {
+  if (!h || !Array.isArray(h.entries) || !Number.isInteger(h.index)) return null;
+  const entries = h.entries.filter((e) => e && typeof e.url === 'string' && /^(https?|trim):/i.test(e.url) && e.url.length <= 4096)
+    .slice(0, HIST_MAX)
+    .map((e) => ({ url: e.url, title: String(e.title || '').slice(0, 300), ...(typeof e.pageState === 'string' && e.pageState.length <= PAGE_STATE_MAX ? { pageState: e.pageState } : {}) }));
+  if (entries.length !== h.entries.length || h.index < 0 || h.index >= entries.length) return null;
+  if (url && entries[h.index].url !== url) return null;
+  return { entries, index: h.index };
+}
+
 class TabManager {
   constructor(host) {
     this.host = host;
@@ -69,6 +100,7 @@ class TabManager {
       lastActive: Date.now(),
       openerId: opts.openerId || null,
       pinned: !!opts.pinned,
+      history: validHistory(opts.history, url),
     };
     const pc = this.pinnedCount();
     let index = Number.isInteger(opts.index) ? this._safeIndex(Math.max(0, Math.min(opts.index, this.tabs.length))) : this.tabs.length;
@@ -145,7 +177,19 @@ class TabManager {
     tab.crashed = false;
     this._wire(tab);
     if (this.host.viewCreated) this.host.viewCreated(tab);
-    view.webContents.loadURL(tab.url).catch(() => { /* handled by did-fail-load */ });
+    // Back to where the page was (its back/forward list, scroll, form contents) when it slept
+    // or when the session was saved; a plain load otherwise.
+    const hist = validHistory(tab.history, tab.url);
+    tab.history = null;
+    if (hist) view.webContents.navigationHistory.restore(hist).catch(() => { /* did-fail-load */ });
+    else view.webContents.loadURL(tab.url).catch(() => { /* handled by did-fail-load */ });
+  }
+
+  // The tab's navigation list as it can be restored later (asleep or after a restart).
+  historyOf(tab) {
+    if (!tab) return null;
+    if (!tab.view) return tab.history || null;
+    return snapshotHistory(tab.view.webContents);
   }
 
   // Give a sleeping tab its contents without showing it (extensions creating background tabs).
@@ -670,6 +714,7 @@ class TabManager {
     if (!tab || !url) return;
     tab.url = url;
     tab.displayUrl = null;
+    tab.history = null;
     if (!tab.view) {
       if (this.shown().includes(tab)) this._show();
       else tab.sleeping = true;
@@ -729,6 +774,7 @@ class TabManager {
       tab.url = url;
       tab.displayUrl = targetOf(url);
     }
+    tab.history = snapshotHistory(wc);
     tab.view = null;
     tab.sleeping = true;
     tab.loading = false;

@@ -46,6 +46,13 @@ function onScreen(b) {
 
 let nextWindowId = 1;
 
+// In the session file only the current entry keeps its page state (scroll, forms): the file is
+// written often and stays small.
+function lightHistory(h) {
+  if (!h) return undefined;
+  return { index: h.index, entries: h.entries.map((e, i) => (i === h.index ? e : { url: e.url, title: e.title })) };
+}
+
 class Window {
   constructor(core, profile, opts = {}) {
     this.id = nextWindowId++;
@@ -489,6 +496,7 @@ class Window {
       bounds: this.bounds(),
       tabs: this.tabs.tabs.map((t) => ({
         url: t.displayUrl || t.url, title: t.title, favicon: t.favicon, group: t.groupId || undefined, pinned: t.pinned || undefined,
+        hist: this.private ? undefined : lightHistory(this.tabs.historyOf(t)),
         split: this.tabs.unit(t)[0] === t && t.splitId ? this.tabs.splits.get(t.splitId).ratio : undefined,
       })),
       groups: this.tabs.groupsSnapshot(),
@@ -592,7 +600,7 @@ class Window {
     const list = (Array.isArray(data.tabs) ? data.tabs : []).filter((t) => t && typeof t.url === 'string' && t.url).slice(0, 300);
     if (!list.length && !extraUrls.length) { this.tabs.create(NEWTAB); return; }
     const active = extraUrls.length ? -1 : Math.min(Math.max(0, data.active | 0), list.length - 1);
-    const pairs = list.map((t, i) => [this.tabs.create(t.url, { sleeping: i !== active, activate: false, title: t.title, favicon: t.favicon, pinned: t.pinned === true }), t.pinned === true ? undefined : t.group]);
+    const pairs = list.map((t, i) => [this.tabs.create(t.url, { sleeping: i !== active, activate: false, title: t.title, favicon: t.favicon, pinned: t.pinned === true, history: t.hist }), t.pinned === true ? undefined : t.group]);
     const splits = [];
     list.forEach((t, i) => { if (typeof t.split === 'number' && list[i + 1] && list[i + 1].group === t.group) splits.push([pairs[i][0], t.split]); });
     this.tabs.restoreSplits(splits);
