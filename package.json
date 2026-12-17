@@ -1,7 +1,7 @@
 {
   "name": "trim-browser",
   "productName": "Trim",
-  "version": "0.3.3",
+  "version": "0.3.4",
   "description": "A lean, customizable desktop browser: Optimize or Advanced mode, low RAM/CPU.",
   "main": "src/main/main.js",
   "private": true,
