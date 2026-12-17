@@ -1,0 +1,9 @@
+{
+  "manifest_version": 3,
+  "name": "Trim side panel test",
+  "version": "1.0",
+  "action": { "default_title": "Side panel test" },
+  "side_panel": { "default_path": "panel.html" },
+  "permissions": ["sidePanel", "storage"],
+  "background": { "service_worker": "sw.js" }
+}

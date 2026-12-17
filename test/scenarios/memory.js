@@ -33,5 +33,8 @@ module.exports = async ({ api, wait, waitFor, log, run }) => {
     const out = require('child_process').execSync(`powershell -NoProfile -Command "Get-CimInstance Win32_Process | Where-Object { @(${orphans.join(',')}) -contains $_.ProcessId } | ForEach-Object { $_.CommandLine }"`, { encoding: 'utf8' });
     for (const line of out.split(/\r?\n/).filter(Boolean)) log('orphan:', line.replace(/--[\w-]*field-trial[^ ]*|--enable-features=[^ ]*|--disable-features=[^ ]*|--variations[^ ]*/g, '').slice(0, 600));
   }
+  global.gc && global.gc();
+  const mu = process.memoryUsage();
+  log('main process:', JSON.stringify(Object.fromEntries(Object.entries(mu).map(([k, v]) => [k, Math.round(v / 1048576)]))));
   log('MEMORY', JSON.stringify({ processes: m.length, privateMB: sum('privateBytes'), workingSetMB: sum('workingSetSize'), byTypeMB: byType, cpuPct: Math.round(cpu * 10) / 10, tabs: tabs.tabs.length }));
 };

@@ -5,11 +5,15 @@
 // "Add to Chrome" work on chromewebstore.google.com, keeps the files in <userData>/Extensions
 // and updates them. Trim asks before every install and draws the toolbar buttons itself.
 const path = require('path');
-const { app, dialog, session } = require('electron');
+const { app, dialog, session, ipcMain } = require('electron');
 const { ElectronChromeExtensions } = require('electron-chrome-extensions');
 const webStore = require('electron-chrome-web-store');
 
 const STORE = 'https://chromewebstore.google.com/category/extensions';
+const SIDE_PANEL_PRELOAD = path.join(__dirname, '..', 'preload', 'sidepanel.js');
+const sidePanelOwners = new WeakMap(); // session -> Extensions (one IPC handler for all)
+// A side panel page inside the extension: a relative path without tricks.
+const cleanPanelPath = (p) => (typeof p === 'string' && p.length <= 512 && !/^[a-z][a-z0-9+.-]*:|^\/\/|\.\.|\\/i.test(p) ? p.replace(/^\/+/, '') : null);
 
 // Permissions worth naming in the install prompt -> i18n key.
 const PERM_KEYS = {
@@ -58,6 +62,24 @@ class Extensions {
 
   async start() {
     const ses = this.session;
+    // chrome.sidePanel: registered before the library's preload, which freezes chrome.*
+    for (const type of ['frame', 'service-worker']) ses.registerPreloadScript({ id: `trim-side-panel-${type}`, type, filePath: SIDE_PANEL_PRELOAD });
+    sidePanelOwners.set(ses, this);
+    if (process.env.TRIM_DEBUG_EXT) ses.on('preload-error', (_e, file, err) => console.log('[preload-error]', file, err && err.message));
+    const handler = (e, id, fn, arg) => {
+      const owner = sidePanelOwners.get(e.type === 'service-worker' ? e.session : e.sender.session);
+      return owner ? owner.sidePanelCall(e, id, fn, arg) : null;
+    };
+    // pages ask through ipcMain, service workers through their own ipc (hooked as they start)
+    if (!Extensions.sidePanelIpc) { Extensions.sidePanelIpc = true; ipcMain.handle('trim:side-panel', handler); }
+    const hooked = new WeakSet();
+    ses.serviceWorkers.on('running-status-changed', ({ runningStatus, versionId }) => {
+      if (runningStatus !== 'starting') return;
+      const sw = ses.serviceWorkers.getWorkerFromVersionID(versionId);
+      if (!sw || hooked.has(sw) || !String(sw.scope || '').startsWith('chrome-extension://')) return;
+      hooked.add(sw);
+      try { sw.ipc.handle('trim:side-panel', handler); } catch { /* already there */ }
+    });
     this.ext = new ElectronChromeExtensions({
       session: ses,
       // chrome.tabs.create: a tab in the extension's window (or the focused one), awake so it has contents
@@ -217,6 +239,8 @@ class Extensions {
   // A click on a toolbar button: the popup (anchored under the button) or the extension's
   // onClicked; a right click shows the extension's own menu.
   activate(w, { id, rect, context }) {
+    // "open the panel on a click" (chrome.sidePanel.setPanelBehavior): the side panel, no popup
+    if (!context && this.panelState(id).openOnClick && this.openSidePanel(id, w)) return;
     if (!this.ext || !w.tabs.active || !w.tabs.active.view) return;
     const tabId = w.tabs.active.view.webContents.id;
     try {
@@ -228,6 +252,66 @@ class Extensions {
         alignment: 'bottom left',
       });
     } catch { /* the extension went away */ }
+  }
+
+  // ------------------------------------------------------------ chrome.sidePanel
+  panelState(id) {
+    if (!this.sidePanels) this.sidePanels = new Map();
+    if (!this.sidePanels.has(id)) this.sidePanels.set(id, { openOnClick: false, path: null, enabled: true });
+    return this.sidePanels.get(id);
+  }
+
+  panelUrl(id) {
+    const ext = this.session.extensions.getExtension(id);
+    if (!ext) return null;
+    const st = this.panelState(id);
+    const p = st.path || cleanPanelPath(ext.manifest && ext.manifest.side_panel && ext.manifest.side_panel.default_path);
+    return p && st.enabled ? `chrome-extension://${id}/${p}` : null;
+  }
+
+  // In the given window (or the focused one) Trim's side panel shows the extension's page.
+  openSidePanel(id, w) {
+    const url = this.panelUrl(id);
+    const win = w || this.windows().find((x) => x.win && x.win.isFocused()) || this.windows()[0];
+    if (!url || !win || !win.panel) return false;
+    const ext = this.session.extensions.getExtension(id);
+    win.panel.showExtension({ id, url, name: (ext && ext.name) || '' });
+    return true;
+  }
+
+  // chrome.sidePanel.* from an extension's worker or pages (src/preload/sidepanel.js).
+  sidePanelCall(e, id, fn, arg) {
+    if (process.env.TRIM_DEBUG_EXT) console.log('[side-panel]', e.type, id, fn, JSON.stringify(arg), e.type === 'service-worker' ? e.serviceWorker && e.serviceWorker.scope : e.senderFrame && e.senderFrame.url);
+    if (typeof id !== 'string' || !/^[a-p]{32}$/.test(id) || !this.session.extensions.getExtension(id)) return null;
+    // only the extension itself
+    const from = e.type === 'service-worker' ? (e.serviceWorker && e.serviceWorker.scope) : (e.senderFrame && e.senderFrame.url);
+    if (!String(from || '').startsWith(`chrome-extension://${id}/`)) return null;
+    const st = this.panelState(id);
+    const a = arg && typeof arg === 'object' ? arg : {};
+    switch (fn) {
+      case 'setPanelBehavior':
+        if (typeof a.openPanelOnActionClick === 'boolean') st.openOnClick = a.openPanelOnActionClick;
+        return null;
+      case 'getPanelBehavior': return { openPanelOnActionClick: st.openOnClick };
+      case 'setOptions': // per-tab options apply to every tab
+        if (a.path !== undefined) st.path = cleanPanelPath(a.path);
+        if (typeof a.enabled === 'boolean') st.enabled = a.enabled;
+        return null;
+      case 'getOptions': {
+        const url = this.panelUrl(id);
+        return { enabled: st.enabled, ...(url ? { path: url.slice(`chrome-extension://${id}/`.length) } : {}) };
+      }
+      case 'getLayout': return { side: 'right' };
+      case 'open': {
+        const w = Number.isInteger(a.windowId) ? this._target(a.windowId) : null;
+        if (!this.openSidePanel(id, w)) throw new Error('No side panel to open');
+        return null;
+      }
+      case 'close':
+        for (const w of this.windows()) if (w.panel) w.panel.closeExtension(id);
+        return null;
+    }
+    return null;
   }
 
   // Extensions moved over from another browser (the user ticked them on trim://import):

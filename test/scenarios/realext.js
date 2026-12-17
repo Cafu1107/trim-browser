@@ -8,7 +8,8 @@ const path = require('path');
 const { BrowserWindow } = require('electron');
 const webStore = require('electron-chrome-web-store');
 
-const EXTENSIONS = {
+// EXT_IDS=name=id,name=id tries other extensions
+const EXTENSIONS = process.env.EXT_IDS ? Object.fromEntries(process.env.EXT_IDS.split(',').map((x) => x.split('='))) : {
   'proton-pass': 'ghmbeldphafepmbegfdlkpapadhbakde',
   bitwarden: 'nngceckbapebfimnlniiiahkandclblb',
   'dark-reader': 'eimadpbcbfnmbkopoojfekhnkhdbieeh',
@@ -33,11 +34,30 @@ module.exports = async ({ api, wait, waitFor, page, shot, log, run }) => {
       const ext = ses.extensions.getExtension(id);
       r.installed = !!ext;
       r.version = ext && ext.version;
-      await wait(3000); // background service worker starts
+      await wait(Number(process.env.EXT_WAIT || 3000)); // background service worker starts
       const workers = Object.values(ses.serviceWorkers.getAllRunning()).filter((s) => s.scope.includes(id));
       r.worker = workers.length > 0;
       await waitFor(() => (w.buildState().extensions || []).some((a) => a.id === id), `${name} toolbar button`, 10000).catch(() => {});
       r.button = (w.buildState().extensions || []).some((a) => a.id === id);
+      log('tabs after install:', w.tabs.tabs.map((t) => t.url).join(' | '));
+      if (process.env.PROBE) {
+        run('new-tab', { url: `chrome-extension://${id}/${process.env.PROBE}` });
+        await wait(4000);
+        const wc = w.tabs.active.view && w.tabs.active.view.webContents;
+        r.probeUrl = wc && wc.getURL();
+        r.probe = wc ? await wc.executeJavaScript('String(typeof chrome.sidePanel) + " " + String(typeof chrome.tabs)').catch((e) => e.message) : 'no view';
+      }
+      r.sidePanel = JSON.stringify(x.panelState(id));
+      if (x.panelState(id).openOnClick) {
+        // chrome.sidePanel: the button opens the extension's page in Trim's side panel
+        x.activate(w, { id, rect: { x: 1100, y: 46, width: 32, height: 32 } });
+        await waitFor(() => w.panel.view && !w.panel.loading, `${name} side panel`, 15000).catch(() => {});
+        await wait(4000);
+        r.panelUrl = w.panel.view && w.panel.view.webContents.getURL();
+        r.panelText = w.panel.view ? (await w.panel.view.webContents.executeJavaScript('document.body ? document.body.innerText.slice(0, 160) : ""').catch(() => '')).replace(/\s+/g, ' ') : '';
+        await shot(`ext-${name}-panel`);
+        w.panel.close();
+      }
       // open the popup like a click on the button would
       x.activate(w, { id, rect: { x: 1100, y: 46, width: 32, height: 32 } });
       let popup = null;

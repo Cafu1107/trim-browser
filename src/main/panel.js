@@ -23,7 +23,8 @@ class SidePanel {
   constructor(host) {
     this.host = host;
     this.open = false;
-    this.url = null; // the app shown (one of the settings' panelApps)
+    this.url = null; // the app shown (one of the settings' panelApps), or an extension's page
+    this.extPage = null; // { id, url, name }: an extension's side panel (chrome.sidePanel)
     this.view = null;
     this.rect = null;
     this.loading = false;
@@ -38,7 +39,8 @@ class SidePanel {
 
   state() {
     const apps = this.apps().map((url) => ({ url, icon: this.icons.get(url) || this.host.favicon(url) || '' }));
-    return { open: this.open, url: this.open ? this.url : null, loading: this.loading, title: this.title, apps };
+    const ext = this.extPage ? { id: this.extPage.id, name: this.extPage.name } : null;
+    return { open: this.open, url: this.open ? this.url : null, loading: this.loading, title: this.title || (ext ? ext.name : ''), apps, ext };
   }
 
   toggle() { if (this.open) this.close(); else this.show(); }
@@ -47,6 +49,7 @@ class SidePanel {
   show(url) {
     const apps = this.apps();
     if (url != null && !apps.includes(url)) return false;
+    if (this.extPage) { this.extPage = null; this._destroy(); } // its own view (extension session rules)
     this.open = true;
     const next = url || (apps.includes(this.url) ? this.url : apps[0]) || null;
     this._load(next);
@@ -57,8 +60,25 @@ class SidePanel {
   close() {
     if (!this.open) return;
     this.open = false;
+    this.extPage = null;
     this._destroy();
     this.host.changed();
+  }
+
+  // An extension's side panel page (chrome-extension://<id>/...), in place of the apps.
+  showExtension({ id, url, name }) {
+    if (!/^[a-p]{32}$/.test(String(id)) || typeof url !== 'string' || !url.startsWith(`chrome-extension://${id}/`)) return false;
+    if (this.extPage && this.extPage.id === id && this.open && this.view) return true;
+    if (this.view) this._destroy();
+    this.extPage = { id, url, name: String(name || '').slice(0, 80) };
+    this.open = true;
+    this._load(url);
+    this.host.changed();
+    return true;
+  }
+
+  closeExtension(id) {
+    if (this.extPage && this.extPage.id === id) this.close();
   }
 
   add(url) {
@@ -150,19 +170,20 @@ class SidePanel {
     view.setBorderRadius(8);
     const wc = view.webContents;
     // pop-ups and target=_blank links become normal tabs
+    const own = (url) => !!(this.extPage && url.startsWith(`chrome-extension://${this.extPage.id}/`));
     wc.setWindowOpenHandler(({ url }) => {
-      if (/^https?:/i.test(url)) this.host.openTab(url);
+      if (/^https?:/i.test(url) || own(url)) this.host.openTab(url);
       else if (/^mailto:/i.test(url)) shell.openExternal(url).catch(() => {});
       return { action: 'deny' };
     });
-    wc.on('will-navigate', (e, url) => { if (!/^https?:/i.test(url)) e.preventDefault(); });
+    wc.on('will-navigate', (e, url) => { if (this.extPage ? !own(url) : !/^https?:/i.test(url)) e.preventDefault(); });
     wc.on('did-start-loading', () => { this.loading = true; this.host.changed(); });
     wc.on('did-stop-loading', () => { this.loading = false; this.host.changed(); });
     wc.on('before-input-event', (e, input) => this.host.onInput(e, input));
     wc.on('context-menu', (_e, params) => this.host.contextMenu(wc, params));
     wc.on('page-favicon-updated', (_e, favs) => {
       const f = Array.isArray(favs) && favs.find((u) => /^https:|^data:image\//i.test(u) && u.length < 4096);
-      if (f && this.url && this.icons.get(this.url) !== f) { this.icons.set(this.url, f); this.host.changed(); }
+      if (f && this.url && !this.extPage && this.icons.get(this.url) !== f) { this.icons.set(this.url, f); this.host.changed(); }
     });
     wc.on('page-title-updated', (_e, t) => { this.title = String(t || '').slice(0, 200); this.host.changed(); });
     wc.on('render-process-gone', () => { if (this.view === view) setTimeout(() => this.open && this.view === view && this.reload(), 500); });
