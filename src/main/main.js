@@ -32,6 +32,7 @@ const { Sync } = require('./sync');
 const { Screenshots } = require('./screenshot');
 const { Extensions } = require('./extensions');
 const permissions = require('./permissions');
+const drm = require('./drm');
 const passwords = require('./passwords');
 const { ReadingList } = require('./reading');
 const badware = require('./badware');
@@ -115,6 +116,7 @@ function createProfile(isPrivate) {
     gpc: () => S().gpc,
     safeBrowsing: () => S().safeBrowsing,
     cookieNotices: () => S().hideCookieNotices,
+    protectedContent: () => S().protectedContent,
     sites: profile.sites,
     onBlocked: (wcId) => {
       for (const w of windowsOf(profile)) {
@@ -135,6 +137,7 @@ function createProfile(isPrivate) {
     getWindow: () => { const w = focusedOf(profile); return w && w.win; },
     t: i18n.t,
     sites: profile.sites,
+    protectedContent: () => S().protectedContent,
   });
   return profile;
 }
@@ -368,6 +371,7 @@ function applySideEffects(key) {
   if (key === 'darkSites') windows.forEach((w) => w.tabs.refreshDark());
   if (key === 'autoUpdate') updater.schedule(S().autoUpdate);
   if (key === 'secureDns') applySecureDns();
+  if (key === 'protectedContent' && S().protectedContent) startDrm();
   if (key === 'webrtcProtect') for (const wc of webContents.getAllWebContents()) applyWebrtc(wc);
   if (key === 'customSearch') {
     setCustomSearch(S().customSearch);
@@ -461,6 +465,7 @@ function info() {
     install: installInfo(),
     // the third-party cookie switch this run started with (a change needs a restart)
     thirdPartyBlocked: startedWith.blockThirdPartyCookies === true,
+    drm: drm.state(),
   };
 }
 
@@ -1112,6 +1117,13 @@ const DOH = {
   google: ['https://dns.google/dns-query{?dns}'],
   adguard: ['https://dns.adguard-dns.com/dns-query{?dns}'],
 };
+// Widevine for protected video (src/main/drm.js). Tests start it only when they ask (TRIM_DRM=1):
+// it downloads the module from Google into the throwaway profile.
+function startDrm() {
+  if (!S().protectedContent || (process.env.TRIM_TEST && !process.env.TRIM_DRM)) return;
+  drm.start();
+}
+
 function applySecureDns() {
   const v = S().secureDns;
   try {
@@ -1202,6 +1214,7 @@ async function start() {
   delete S().restoreSession;
   setCustomSearch(S().customSearch);
   applySecureDns();
+  startDrm();
   i18n.setLanguage(S().language);
   setKeywordLanguage(i18n.language);
   applyNativeTheme();

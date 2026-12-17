@@ -53,9 +53,20 @@
       else if (el.tagName === 'SELECT') el.value = String(v);
     }
     if (startInfo) $('#tp-note').hidden = !!s.blockThirdPartyCookies === startInfo.thirdPartyBlocked;
+    renderDrm(s);
     $('#battery-note').hidden = !(onBattery && s.batterySaver);
     $('#memory-note').hidden = !(lowMemory && s.tabSleepMinutes > 0);
     renderDownloadDir();
+  }
+  // Widevine's state under the protected video switch
+  function renderDrm(s) {
+    const el = $('#drm-note');
+    const d = startInfo && startInfo.drm;
+    if (!d || !s.protectedContent) { el.hidden = true; return; }
+    const key = { ready: 'set.drmReady', loading: 'set.drmLoading', unsupported: 'set.drmUnsupported', error: 'set.drmError', missing: 'set.drmError' }[d.status];
+    el.hidden = !key;
+    if (key) el.textContent = T(key, { v: d.version || '' });
+    el.classList.toggle('ok', d.status === 'ready');
   }
   // the folder in use (the default one is shown by its real path too)
   async function renderDownloadDir() {

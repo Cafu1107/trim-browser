@@ -47,7 +47,7 @@ function describe(permission, details) {
   return k ? { names: [k[0]], prompt: k[1] } : null;
 }
 
-function install(session, { getWindow, t, sites }) {
+function install(session, { getWindow, t, sites, protectedContent = () => false }) {
   // Non-web origins (file:, ...) have no site to save under; their remembered decisions last
   // until the app quits.
   const temp = new Map();
@@ -66,6 +66,8 @@ function install(session, { getWindow, t, sites }) {
 
   session.setPermissionRequestHandler(async (wc, permission, callback, details) => {
     if (AUTO_ALLOW.has(permission)) return callback(true);
+    // protected video (EME / Widevine): on for every site like in Chrome, unless switched off
+    if (permission === 'mediaKeySystem') return callback(!!protectedContent());
     const need = describe(permission, details);
     if (!need) return callback(false);
     const url = details.requestingUrl || wc.getURL();
@@ -94,6 +96,7 @@ function install(session, { getWindow, t, sites }) {
 
   session.setPermissionCheckHandler((_wc, permission, requestingOrigin, details) => {
     if (AUTO_ALLOW.has(permission)) return true;
+    if (permission === 'mediaKeySystem') return !!protectedContent();
     if (permission === 'media') {
       const type = details && details.mediaType;
       const names = type === 'video' ? ['camera'] : type === 'audio' ? ['microphone'] : ['camera', 'microphone'];

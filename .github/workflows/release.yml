@@ -27,6 +27,8 @@ jobs:
       SIGN: ${{ vars.SIGNPATH_ORGANIZATION_ID != '' }}
       SIGNPATH_PROJECT: ${{ vars.SIGNPATH_PROJECT_SLUG || 'trim-browser' }}
       SIGNPATH_POLICY: ${{ vars.SIGNPATH_POLICY_SLUG || 'release-signing' }}
+      EVS_ACCOUNT_NAME: ${{ secrets.EVS_ACCOUNT_NAME }}
+      EVS_PASSWD: ${{ secrets.EVS_PASSWD }}
     steps:
       - uses: actions/checkout@v7
 
@@ -65,6 +67,29 @@ jobs:
           github-artifact-id: ${{ steps.app-unsigned.outputs.artifact-id }}
           wait-for-completion: true
           output-artifact-directory: dist/app-signed
+
+      # --- 1b. castLabs VMP signature (Trim.exe.sig): the streaming services' Widevine license
+      # servers (Netflix, Disney+…) ask for it. On Windows it must come after Authenticode.
+      # Needs the secrets EVS_ACCOUNT_NAME and EVS_PASSWD (a castLabs EVS account). Without them
+      # the build goes on with a warning and won't play Netflix-style video: then sign locally
+      # (docs/drm.md) and upload that build instead.
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+
+      - name: VMP-sign the app
+        shell: bash
+        run: |
+          APP=dist/win-unpacked
+          if [ "$SIGN" = "true" ]; then APP=dist/app-signed; fi
+          if [ -z "$EVS_ACCOUNT_NAME" ]; then
+            echo "::warning::no EVS account: protected video (DRM) will not play in this build"
+            exit 0
+          fi
+          python -m pip install --quiet --upgrade castlabs-evs
+          python -m castlabs_evs.account -n reauth -A "$EVS_ACCOUNT_NAME" -P "$EVS_PASSWD"
+          python -m castlabs_evs.vmp -n sign-pkg "$APP"
+          python -m castlabs_evs.vmp -n verify-pkg "$APP"
 
       # --- 2. The installer, made from the (signed) app
       - name: Build the installer

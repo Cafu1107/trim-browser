@@ -19,7 +19,7 @@ const adblockCache = process.env.TRIM_ADBLOCK_CACHE || path.join(os.tmpdir(), 't
 const shots = process.env.TRIM_SHOTS || path.join(__dirname, 'shots');
 const child = spawn(electron, [root], {
   stdio: 'inherit',
-  env: { ...process.env, TRIM_TEST: '1', TRIM_PROFILE: profile, TRIM_SCENARIO: scenario, TRIM_SHOTS: shots, TRIM_ADBLOCK_CACHE: adblockCache },
+  env: { ...process.env, TRIM_TEST: '1', TRIM_PROFILE: profile, TRIM_SCENARIO: scenario, TRIM_SHOTS: shots, TRIM_ADBLOCK_CACHE: adblockCache, ...(scenario === 'drm' ? { TRIM_DRM: '1' } : {}) },
 });
 child.on('exit', (code) => {
   let result = '';

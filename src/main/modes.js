@@ -39,6 +39,7 @@ const DEFAULT_SETTINGS = {
   gpc: true, // send Global Privacy Control (Sec-GPC: 1)
   searchSuggest: false, // ask the search engine for suggestions while typing (sends what you type)
   hideCookieNotices: true, // hide cookie consent banners (EasyList Cookie + uBlock's cookie list; often answers "reject")
+  protectedContent: true, // play DRM video (Widevine): Netflix, Disney+, Spotify…
   safeBrowsing: true, // warn before opening a site on the dangerous-sites (badware) list
   secureDns: 'auto', // DNS over HTTPS: auto (the system's DNS if it supports it) | a provider | off
   webrtcProtect: true, // WebRTC may not reveal local network addresses
@@ -99,6 +100,7 @@ const SCHEMA = {
   cleanLinks: bool,
   gpc: bool,
   safeBrowsing: bool,
+  protectedContent: bool,
   hideCookieNotices: bool,
   searchSuggest: bool,
   secureDns: oneOf('auto', 'cloudflare', 'quad9', 'google', 'adguard', 'off'),

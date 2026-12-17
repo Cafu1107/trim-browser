@@ -30,12 +30,16 @@ function httpsExempt(host) {
 const UPGRADE_TTL = 30_000; // how long a failure can still be tied to our upgrade
 const CLEAN_TTL = 5_000; // a site that puts the parameters straight back within this gets them
 // Global Privacy Control: the page can read the signal too (navigator.globalPrivacyControl).
+// Protected video switched off: pages are told there is no DRM key system (Chromium doesn't ask the
+// permission handler for it on Windows).
+const NO_DRM_SCRIPT = `try { const f = function requestMediaKeySystemAccess() { return Promise.reject(new DOMException('Unsupported keySystem or supportedConfigurations.', 'NotSupportedError')); };
+  Object.defineProperty(Navigator.prototype, 'requestMediaKeySystemAccess', { value: f.bind(null), configurable: true, writable: true }); } catch (e) {}`;
 const GPC_SCRIPT = `try { Object.defineProperty(Navigator.prototype, 'globalPrivacyControl', { get() { return true; }, configurable: true, enumerable: true }); } catch (e) {}`;
 
 class Shield {
   // enabled / httpsOnly / cleanLinks / gpc: () => boolean (the settings); sites: Sites;
   // onBlocked(webContentsId)
-  constructor(session, { enabled, httpsOnly, cleanLinks = () => false, gpc = () => false, safeBrowsing = () => false, cookieNotices = () => false, sites, onBlocked }) {
+  constructor(session, { enabled, httpsOnly, cleanLinks = () => false, gpc = () => false, safeBrowsing = () => false, cookieNotices = () => false, protectedContent = () => true, sites, onBlocked }) {
     this.session = session;
     this.enabled = enabled;
     this.httpsOnly = httpsOnly;
@@ -43,6 +47,7 @@ class Shield {
     this.gpc = gpc;
     this.safeBrowsing = safeBrowsing;
     this.cookieNotices = cookieNotices;
+    this.protectedContent = protectedContent;
     this.dangerAllowed = new Set(); // hosts the user chose to open anyway (until the app quits)
     this.dangers = new Map(); // webContentsId -> { url, at } of the page load we stopped
     this.cleaned = new Map(); // webContentsId -> { url, at } of the last address we cleaned
@@ -304,7 +309,8 @@ function scriptletsFor(e) {
   const shield = bySession.get(e.sender.session);
   const top = e.senderFrame === e.sender.mainFrame;
   // Chrome's window.chrome parts (Google sign-in needs them, src/main/signin.js), then GPC
-  const gpc = (top ? signin.CHROME_SCRIPT + signin.WEBAUTHN_SCRIPT : '') + (shield && shield.gpc() && top ? GPC_SCRIPT : '');
+  const gpc = (top ? signin.CHROME_SCRIPT + signin.WEBAUTHN_SCRIPT : '') + (shield && shield.gpc() && top ? GPC_SCRIPT : '')
+    + (shield && top && !shield.protectedContent() ? NO_DRM_SCRIPT : '');
   const hit = cosmeticTarget(e);
   if (!hit) return gpc;
   const { engines, url } = hit;
