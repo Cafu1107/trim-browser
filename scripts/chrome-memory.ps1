@@ -13,6 +13,12 @@ $more = $true; while ($more) { $more = $false; foreach ($q in $all) { if ($ids -
 $procs = $ids | ForEach-Object { Get-Process -Id $_ -ErrorAction SilentlyContinue }
 $priv = [math]::Round(($procs | Measure-Object PrivateMemorySize64 -Sum).Sum / 1MB)
 $ws = [math]::Round(($procs | Measure-Object WorkingSet64 -Sum).Sum / 1MB)
+foreach ($q in ($procs | Sort-Object PrivateMemorySize64 -Descending)) {
+  $cl = ($all | Where-Object { $_.ProcessId -eq $q.Id }).CommandLine
+  $type = if ($cl -match '--type=([\w-]+)') { $Matches[1] } else { 'browser' }
+  $svc = if ($cl -match '--utility-sub-type=([\w.]+)') { $Matches[1] } else { '' }
+  '{0,-10} {1,5} MB {2}' -f $type, [math]::Round($q.PrivateMemorySize64 / 1MB), $svc
+}
 "CHROME processes=$($procs.Count) privateMB=$priv workingSetMB=$ws"
 $procs | Stop-Process -Force -ErrorAction SilentlyContinue
 Start-Sleep -Seconds 2

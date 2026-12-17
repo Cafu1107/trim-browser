@@ -3,6 +3,7 @@
 // and trim:// pages. Everything about a single window lives in window.js.
 const path = require('path');
 const fs = require('fs');
+const os = require('os');
 const { app, BaseWindow, session, protocol, ipcMain, Menu, nativeTheme, webContents, dialog, net, powerMonitor } = require('electron');
 
 if (process.env.TRIM_PROFILE) app.setPath('userData', path.resolve(process.env.TRIM_PROFILE));
@@ -416,11 +417,32 @@ function setOnBattery(v) {
   for (const w of windows) { w.changed(); w.tabs.forEachInternal((wc) => wc.send('page:event', 'battery', onBattery)); }
   if (batterySaving()) sweepTabs();
 }
+// Low on memory (like Chrome's Memory Saver under pressure): with little free RAM left on the
+// computer, background tabs sleep after one idle minute instead of the usual time. Checked with
+// each sweep (30 s). "Never" (0) still means never.
+let lowMemory = false;
+let lowMemoryForced = null; // tests
+function memoryIsLow() {
+  if (lowMemoryForced !== null) return lowMemoryForced;
+  const free = os.freemem();
+  const total = os.totalmem();
+  // below 10% free (at least 700 MB); a little more is needed to leave the state again
+  const limit = Math.max(total * 0.1, 700 * 1024 * 1024);
+  return lowMemory ? free < limit * 1.25 : free < limit;
+}
+function checkMemory() {
+  const low = memoryIsLow();
+  if (low === lowMemory) return;
+  lowMemory = low;
+  for (const w of windows) w.tabs.forEachInternal((wc) => wc.send('page:event', 'memory', lowMemory));
+}
 function sleepMinutes() {
   const m = S().tabSleepMinutes;
+  if (lowMemory && m > 0) return 1;
   return batterySaving() && m > 0 ? Math.min(m, 5) : m;
 }
 function sweepTabs() {
+  checkMemory();
   for (const w of windows) countSleep(w.tabs.sweep(sleepMinutes()));
 }
 
@@ -428,6 +450,7 @@ function info() {
   return {
     onBattery,
     batterySaving: batterySaving(),
+    lowMemory,
     platform: process.platform,
     recommend: modes.recommend(),
     presets: modes.PRESETS,
@@ -1278,6 +1301,7 @@ module.exports = {
   badware,
   adblock,
   setOnBattery,
+  setLowMemory(v) { lowMemoryForced = v === null ? null : !!v; sweepTabs(); },
   batterySaving,
   updater,
   settings: () => S(),

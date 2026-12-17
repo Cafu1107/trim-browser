@@ -39,4 +39,20 @@ module.exports = async ({ api, wait, waitFor, ui, page, log }) => {
   api.setOnBattery(false);
   await waitFor(async () => !(await reduced()), 'back on AC power');
   log('battery ok');
+
+  // Low on memory: idle background tabs sleep after a minute, the settings page says why.
+  w.run('new-tab', { url: 'trim://history/' });
+  await waitFor(() => w.tabs.tabs.length >= 3 && w.tabs.active.url.startsWith('trim://history'), 'third tab');
+  const idle = w.tabs.tabs.find((t) => t.url.startsWith('trim://settings'));
+  assert(idle && idle.view, 'settings tab awake');
+  idle.lastActive = Date.now() - 90 * 1000;
+  api.setLowMemory(false);
+  assert(idle.view, 'plenty of memory: 90 s idle stays awake');
+  api.setLowMemory(true);
+  await waitFor(() => !idle.view, 'slept when memory is low');
+  w.tabs.activate(idle.id);
+  await waitFor(() => idle.view && !idle.loading, 'woke again');
+  await waitFor(() => page('!document.getElementById("memory-note").hidden'), 'memory note shown');
+  api.setLowMemory(null);
+  await waitFor(() => page('document.getElementById("memory-note").hidden'), 'memory note gone');
 };

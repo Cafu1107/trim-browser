@@ -929,6 +929,7 @@
   "ws.moveTab": "Çalışma alanına taşı",
   "set.batterySaver": "Pil tasarrufu",
   "set.batterySaverDesc": "Pille çalışırken: sekmeler en geç 5 dakikada uyur, animasyonlar azalır, sekme önizlemesi resimsiz olur",
+  "set.memoryLow": "Bilgisayarda bellek azaldı: arka plandaki sekmeler 1 dakika sonra uyutuluyor.",
   "set.batteryNow": "Şu an pille çalışıyor: pil tasarrufu açık.",
   "qr.title": "Bu sayfanın QR kodu",
   "qr.hint": "Sayfayı telefonda açmak için kamerayla okut.",

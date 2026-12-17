@@ -54,6 +54,7 @@
     }
     if (startInfo) $('#tp-note').hidden = !!s.blockThirdPartyCookies === startInfo.thirdPartyBlocked;
     $('#battery-note').hidden = !(onBattery && s.batterySaver);
+    $('#memory-note').hidden = !(lowMemory && s.tabSleepMinutes > 0);
     renderDownloadDir();
   }
   // the folder in use (the default one is shown by its real path too)
@@ -70,6 +71,7 @@
   });
   $('#dl-dir-reset').addEventListener('click', () => set('downloadDir', ''));
   let onBattery = false;
+  let lowMemory = false;
   let startInfo = null;
 
   const set = (key, value) => api.invoke('set', { key, value }).then((s) => { if (s) { settings = s; render(); } return !!s; });
@@ -300,6 +302,7 @@
     looks = info.looks;
     startInfo = info;
     onBattery = !!info.onBattery;
+    lowMemory = !!info.lowMemory;
     const opt = (v, label) => `<option value="${v}">${String(label).replace(/[<>&"]/g, '')}</option>`;
     $('#engine').innerHTML = Object.entries(info.engines).map(([k, v]) => opt(k, v)).join('') + opt('custom', T('set.engineCustom'));
     $('#language').innerHTML = opt('auto', T('set.languageAuto')) + Object.entries(info.languages).map(([k, v]) => opt(k, v)).join('');
@@ -426,5 +429,6 @@
     if (name === 'update') update(data);
     if (name === 'sites') loadSites();
     if (name === 'battery') { onBattery = !!data; render(); }
+    if (name === 'memory') { lowMemory = !!data; render(); }
   });
 })();

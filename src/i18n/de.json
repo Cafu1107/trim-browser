@@ -929,6 +929,7 @@
   "ws.moveTab": "In Arbeitsbereich verschieben",
   "set.batterySaver": "Energiesparmodus",
   "set.batterySaverDesc": "Im Akkubetrieb: Tabs schlafen nach höchstens 5 Minuten, weniger Animationen, Tab-Vorschau ohne Bild",
+  "set.memoryLow": "Der Arbeitsspeicher wird knapp: Tabs im Hintergrund schlafen nach 1 Minute.",
   "set.batteryNow": "Akkubetrieb: Der Energiesparmodus ist jetzt aktiv.",
   "qr.title": "QR-Code für diese Seite",
   "qr.hint": "Mit der Handykamera scannen, um die Seite dort zu öffnen.",

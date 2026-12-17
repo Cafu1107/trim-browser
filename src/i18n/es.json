@@ -929,6 +929,7 @@
   "ws.moveTab": "Mover a espacio de trabajo",
   "set.batterySaver": "Ahorro de batería",
   "set.batterySaverDesc": "Con batería: las pestañas se suspenden a los 5 minutos como máximo, menos animaciones, vista previa sin imagen",
+  "set.memoryLow": "Queda poca memoria en el equipo: las pestañas en segundo plano se duermen tras 1 minuto.",
   "set.batteryNow": "Funcionando con batería: el ahorro de batería está activo.",
   "qr.title": "Código QR de esta página",
   "qr.hint": "Escanéalo con la cámara del móvil para abrir la página allí.",

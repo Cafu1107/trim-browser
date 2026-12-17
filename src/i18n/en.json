@@ -929,6 +929,7 @@
   "ws.moveTab": "Move to workspace",
   "set.batterySaver": "Battery saver",
   "set.batterySaverDesc": "On battery power: tabs sleep after 5 minutes at most, fewer animations, tab previews without pictures",
+  "set.memoryLow": "This computer is low on memory: background tabs sleep after 1 minute.",
   "set.batteryNow": "Running on battery: battery saver is on now.",
   "qr.title": "QR code for this page",
   "qr.hint": "Scan it with a phone camera to open the page there.",
