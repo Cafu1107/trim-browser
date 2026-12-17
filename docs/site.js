@@ -6,7 +6,7 @@
     docid: 'Ürün veri sayfası',
     lede: 'İçinde daha az şey olan bir masaüstü tarayıcı. Reklamlar yüklenmeden durdurulur, bakmadığın sekmeler belleği geri verir ve pencerenin her parçası kapatılabilir.',
     download: 'Windows için indir',
-    download2: "Trim 0.3.2'i indir",
+    download2: "Trim 0.3.3'i indir",
     notes: 'Sürüm notları',
     fine: 'Ücretsiz ve açık kaynak. Kurulum dosyası henüz imzalı değil, bu yüzden Windows onay isteyebilir. <a href="#limits">Neden</a>',
     's.version': 'Sürüm', 's.date': 'Yayın', 's.dateV': '13 Ara 2026', 's.os': 'Sistem', 's.osV': 'Windows 10 / 11, 64 bit',
