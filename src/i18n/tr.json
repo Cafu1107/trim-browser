@@ -969,6 +969,8 @@
   "panel.openTab": "Sekmede aç",
   "panel.close": "Paneli kapat",
   "panel.remove": "Panelden kaldır",
+  "panel.fitted": "Sayfa panele sığması için küçültüldü (%{n}). Paneli genişletmek için kenarını sürükle.",
+  "panel.fitShort": "%{n}",
   "panel.resize": "Genişliği ayarlamak için sürükle",
   "cmd.muteTab": "Sekmenin sesini kapat / aç",
   "ui.tabMuted": "Sekmenin sesi kapatıldı",

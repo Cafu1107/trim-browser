@@ -969,6 +969,8 @@
   "panel.openTab": "In einem Tab öffnen",
   "panel.close": "Seitenleiste schließen",
   "panel.remove": "Aus der Seitenleiste entfernen",
+  "panel.fitted": "Seite auf {n} % verkleinert, damit sie ins Seitenfenster passt. Zum Verbreitern den Rand ziehen.",
+  "panel.fitShort": "{n} %",
   "panel.resize": "Ziehen, um die Breite zu ändern",
   "cmd.muteTab": "Tab stummschalten / Ton an",
   "ui.tabMuted": "Tab stummgeschaltet",

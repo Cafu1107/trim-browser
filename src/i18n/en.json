@@ -969,6 +969,8 @@
   "panel.openTab": "Open in a tab",
   "panel.close": "Close panel",
   "panel.remove": "Remove from panel",
+  "panel.fitted": "Page shrunk to fit the panel ({n}%). Drag the edge to widen the panel.",
+  "panel.fitShort": "{n}%",
   "panel.resize": "Drag to change the width",
   "cmd.muteTab": "Mute / unmute tab",
   "ui.tabMuted": "Tab muted",

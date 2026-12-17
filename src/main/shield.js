@@ -304,7 +304,7 @@ function scriptletsFor(e) {
   const shield = bySession.get(e.sender.session);
   const top = e.senderFrame === e.sender.mainFrame;
   // Chrome's window.chrome parts (Google sign-in needs them, src/main/signin.js), then GPC
-  const gpc = (top ? signin.CHROME_SCRIPT : '') + (shield && shield.gpc() && top ? GPC_SCRIPT : '');
+  const gpc = (top ? signin.CHROME_SCRIPT + signin.WEBAUTHN_SCRIPT : '') + (shield && shield.gpc() && top ? GPC_SCRIPT : '');
   const hit = cosmeticTarget(e);
   if (!hit) return gpc;
   const { engines, url } = hit;

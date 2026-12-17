@@ -969,6 +969,8 @@
   "panel.openTab": "Abrir en una pestaña",
   "panel.close": "Cerrar el panel",
   "panel.remove": "Quitar del panel",
+  "panel.fitted": "Página reducida al {n} % para caber en el panel. Arrastra el borde para ensancharlo.",
+  "panel.fitShort": "{n} %",
   "panel.resize": "Arrastra para cambiar el ancho",
   "cmd.muteTab": "Silenciar / activar sonido de la pestaña",
   "ui.tabMuted": "Pestaña silenciada",

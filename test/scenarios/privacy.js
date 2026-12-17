@@ -103,6 +103,21 @@ module.exports = async ({ api, wait, waitFor, ui, page, shot, log, run }) => {
     await go(`http://other.trim.test:${port}/`);
     await waitFor(() => ui('document.getElementById("site-pop").hidden'), 'panel closed on another site');
 
+    // passkeys: a background ("conditional") request must not pop up Windows' passkey box;
+    // pages are told it isn't available and the request waits until the page aborts it
+    await go(`http://127.0.0.1:${port}/passkey`);
+    const pk = await tabs.active.view.webContents.executeJavaScript(`(async () => {
+      if (!window.PublicKeyCredential) return 'no-api';
+      const avail = await PublicKeyCredential.isConditionalMediationAvailable();
+      const ac = new AbortController();
+      const p = navigator.credentials.get({ mediation: 'conditional', signal: ac.signal,
+        publicKey: { challenge: new Uint8Array(16), allowCredentials: [] } }).then(() => 'resolved', (e) => e.name);
+      setTimeout(() => ac.abort(), 300);
+      return JSON.stringify({ avail, end: await p, nat: String(navigator.credentials.get).includes('native code') });
+    })()`);
+    log(`passkey ${pk}`);
+    assert(pk === '{"avail":false,"end":"AbortError","nat":true}', `conditional passkey request stays quiet (${pk})`);
+
     // internal pages have no site panel
     run('settings');
     await loaded();

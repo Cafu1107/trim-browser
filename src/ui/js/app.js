@@ -1915,6 +1915,10 @@
     pn.head.classList.toggle('adding', adding);
     pn.title.textContent = adding ? T('panel.add') : (p.title || panelName(p.url));
     pn.root.classList.toggle('loading', !adding && !!p.loading);
+    const fit = !adding && p.fit ? Math.round(p.fit * 100) : 0;
+    const fitEl = $('#panel-fit');
+    fitEl.hidden = !fit;
+    if (fit) { fitEl.textContent = T('panel.fitShort', { n: fit }); fitEl.title = T('panel.fitted', { n: fit }); pn.root.dataset.fit = String(fit); } else delete pn.root.dataset.fit;
     pn.add.hidden = !adding;
     if (adding) {
       const t = active();

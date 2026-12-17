@@ -9,7 +9,8 @@ const PAGE = (t, extra = '') => `<!doctype html><html><head><meta charset="utf-8
 module.exports = async ({ api, wait, waitFor, ui, shot }) => {
   const srv = http.createServer((req, res) => {
     res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
-    if (req.url === '/app') res.end(PAGE('Sohbet', '<a id="pop" href="/other" target="_blank">yeni</a>'));
+    if (req.url === '/wide') res.end(PAGE('Geniş', '<style>body{margin:0}#w{min-width:900px;display:flex;justify-content:space-between}</style><div id="w"><span>sol</span><button id="r" style="width:80px;height:40px" onclick="this.textContent=\'ok\'">sağ</button></div>'));
+    else if (req.url === '/app') res.end(PAGE('Sohbet', '<a id="pop" href="/other" target="_blank">yeni</a>'));
     else res.end(PAGE(`Sayfa ${req.url.slice(1)}`));
   });
   await new Promise((r) => srv.listen(0, '127.0.0.1', r));
@@ -91,6 +92,29 @@ module.exports = async ({ api, wait, waitFor, ui, shot }) => {
     await waitFor(() => api.settings().panelWidth === 520, 'width saved');
     await waitFor(() => ui('document.getElementById("panel").getBoundingClientRect().width === 520'), 'panel 520 px');
     await waitFor(() => Math.abs(w.panel.view.getBounds().width - pb.width - 100) <= 1, 'page wider');
+
+    // --- a page wider than the panel is shrunk to fit (no horizontal scrollbar) and stays clickable
+    w.run('panel-add', `${base}/wide`);
+    const wwc = w.panel.view.webContents;
+    await waitFor(() => wwc.getURL() === `${base}/wide` && !w.panel.loading, 'wide app loaded');
+    await waitFor(() => w.panel.fit && w.panel.fit.scale < 1, 'fit applied');
+    const iw = await wwc.executeJavaScript('innerWidth');
+    const sw = await wwc.executeJavaScript('document.documentElement.scrollWidth');
+    assert(iw >= 900 && sw <= iw + 2, `viewport ${iw} fits content ${sw}`);
+    await waitFor(() => ui('JSON.stringify(document.getElementById("panel").dataset.fit || "")').then((v) => v !== '""'), 'zoom shown in the header');
+    // click the right-hand button where it is drawn (scaled)
+    const r = JSON.parse(await wwc.executeJavaScript('JSON.stringify(document.getElementById("r").getBoundingClientRect())'));
+    const sc = w.panel.fit.scale;
+    const cx = Math.round((r.left + r.width / 2) * sc), cy = Math.round((r.top + r.height / 2) * sc);
+    assert(cx < w.panel.view.getBounds().width, 'button inside the panel');
+    for (const type of ['mouseDown', 'mouseUp']) wwc.sendInputEvent({ type, x: cx, y: cy, button: 'left', clickCount: 1 });
+    await waitFor(() => wwc.executeJavaScript('document.getElementById("r").textContent === "ok"'), 'scaled click hits the button');
+    await shot('97b-panel-fit');
+    // a narrow page in the same view gets the panel's own width back
+    await ui(`document.querySelector('#panel-rail .pa-app[data-url="${base}/page"]').click()`);
+    await waitFor(() => wwc.getURL() === `${base}/page` && !w.panel.fit, 'fit reset for a narrow page');
+    w.run('panel-remove', `${base}/wide`);
+    await waitFor(() => api.settings().panelApps.length === 2, 'wide app removed');
 
     // --- remove the shown app: the next one opens
     w.run('panel-remove', `${base}/app`);

@@ -940,6 +940,7 @@ body.panel-dragging, body.panel-dragging * { cursor: col-resize !important; }
 #panel-head.adding .icon-btn:not([data-act=panel-close]) { display: none; }
 #panel-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; font-weight: 600; color: var(--text-2); }
 #panel.loading #panel-title { opacity: 0.65; }
+#panel-fit { flex: none; font-size: 11px; font-variant-numeric: tabular-nums; color: var(--text-3, var(--text-2)); padding: 0 4px; }
 #panel-body {
   flex: 1; min-height: 0; position: relative;
   margin: 0 6px 6px 0; border-radius: 8px;

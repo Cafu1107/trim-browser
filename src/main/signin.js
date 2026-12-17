@@ -47,4 +47,27 @@ const CHROME_SCRIPT = `(() => { try {
   if (!window.chrome) Object.defineProperty(window, 'chrome', { value: c, writable: true, configurable: false, enumerable: true });
 } catch (e) {} })();`;
 
-module.exports = { CHROME_SCRIPT };
+// Passkeys: sign-in pages (login.microsoft.com, GitHub…) start a "conditional" passkey request in
+// the background, which Chrome answers only inside the autofill dropdown. Electron has no such
+// dropdown and hands it to Windows, so the Windows Security "choose a passkey" box popped up by
+// itself on every visit. Pages are told conditional mediation isn't available (what they check
+// first) and a conditional request just waits until the page aborts it; a passkey sign-in the
+// user starts with a button still goes to Windows as before.
+const WEBAUTHN_SCRIPT = `(() => { try {
+  const P = window.PublicKeyCredential, cr = navigator.credentials;
+  if (!P || !cr || !cr.get) return;
+  const nat = (f) => f.bind(null);
+  if (P.isConditionalMediationAvailable) P.isConditionalMediationAvailable = nat(function () { return Promise.resolve(false); });
+  const get = cr.get.bind(cr);
+  Object.defineProperty(cr, 'get', { configurable: true, writable: true, value: nat(function (o) {
+    if (!o || o.mediation !== 'conditional') return get(o);
+    return new Promise((_res, rej) => {
+      const s = o.signal;
+      if (!s) return;
+      const stop = () => rej(s.reason !== undefined ? s.reason : new DOMException('The operation was aborted.', 'AbortError'));
+      if (s.aborted) stop(); else s.addEventListener('abort', stop, { once: true });
+    });
+  }) });
+} catch (e) {} })();`;
+
+module.exports = { CHROME_SCRIPT, WEBAUTHN_SCRIPT };
