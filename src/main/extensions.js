@@ -230,6 +230,24 @@ class Extensions {
     } catch { /* the extension went away */ }
   }
 
+  // Extensions moved over from another browser (the user ticked them on trim://import):
+  // fetched from the Chrome Web Store one by one. -> { ok: [ids], failed: [ids] }
+  async installMany(ids) {
+    const have = new Set(this.session.extensions.getAllExtensions().map((e) => e.id));
+    const ok = [];
+    const failed = [];
+    for (const id of ids) {
+      if (!/^[a-p]{32}$/.test(id)) continue;
+      if (have.has(id)) { ok.push(id); continue; }
+      try {
+        await webStore.installExtension(id, { session: this.session, extensionsPath: this.dir });
+        ok.push(id);
+      } catch { failed.push(id); }
+    }
+    this.changed();
+    return { ok, failed };
+  }
+
   async remove(id) {
     await webStore.uninstallExtension(id, { session: this.session, extensionsPath: this.dir });
     this.changed();

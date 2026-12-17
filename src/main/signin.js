@@ -8,15 +8,6 @@
 // and only fills in what is missing. chrome.runtime is left alone: Chrome only has it on pages an
 // extension talks to.
 
-const HOSTS = new Set(['accounts.google.com']);
-
-function isSignIn(url) {
-  try {
-    const u = new URL(url);
-    return u.protocol === 'https:' && HOSTS.has(u.hostname);
-  } catch { return false; }
-}
-
 // Bound functions print as native code, like Chrome's own.
 const CHROME_SCRIPT = `(() => { try {
   const c = window.chrome || {};
@@ -56,4 +47,4 @@ const CHROME_SCRIPT = `(() => { try {
   if (!window.chrome) Object.defineProperty(window, 'chrome', { value: c, writable: true, configurable: false, enumerable: true });
 } catch (e) {} })();`;
 
-module.exports = { isSignIn, CHROME_SCRIPT };
+module.exports = { CHROME_SCRIPT };

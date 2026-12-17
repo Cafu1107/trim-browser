@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="{{lang}}" data-scheme="{{scheme}}">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'">
+<title>{{mig.title}}</title>
+<link rel="stylesheet" href="/_shared/base.css">
+<link rel="stylesheet" href="import.css">
+{{themeStyle}}
+<script src="/_shared/i18n.js"></script>
+<script src="/_shared/icons.js"></script>
+</head>
+<body class="lp">
+<main class="wrap">
+  <header class="lp-top">
+    <h1>{{mig.title}}</h1>
+  </header>
+  <p class="lead">{{mig.lead}}</p>
+
+  <div class="from" id="from" hidden>
+    <label for="src">{{mig.from}}</label>
+    <select id="src" aria-label="{{mig.from}}"></select>
+  </div>
+  <p class="empty" id="none" hidden>{{mig.none}}</p>
+
+  <ol class="steps" id="steps" hidden>
+    <li class="step card" id="s-bm">
+      <div class="txt"><b>{{mig.bookmarks}}</b><span>{{mig.bookmarksDesc}}</span><span class="msg" aria-live="polite"></span></div>
+      <button class="btn" data-go="bookmarks">{{mig.bring}}</button>
+    </li>
+    <li class="step card" id="s-hist">
+      <div class="txt"><b>{{mig.history}}</b><span>{{mig.historyDesc}}</span><span class="msg" aria-live="polite"></span></div>
+      <button class="btn" data-go="history">{{mig.bring}}</button>
+    </li>
+    <li class="step card col" id="s-pw">
+      <div class="txt"><b>{{mig.passwords}}</b><span>{{mig.passwordsDesc}}</span></div>
+      <ol class="how" id="pw-how" hidden>
+        <li>{{mig.pwStep1}}</li>
+        <li>{{mig.pwStep2}}</li>
+        <li>{{mig.pwStep3}}</li>
+      </ol>
+      <span class="msg" id="pw-msg" aria-live="polite"></span>
+      <div class="acts">
+        <button class="btn primary" data-go="passwords" id="pw-go">{{mig.pwOpen}}</button>
+        <button class="btn" id="pw-cancel" hidden>{{mig.pwCancel}}</button>
+        <button class="btn" id="pw-pick">{{mig.pwPick}}</button>
+      </div>
+    </li>
+    <li class="step card col" id="s-ext">
+      <div class="txt"><b>{{mig.extensions}}</b><span>{{mig.extensionsDesc}}</span></div>
+      <div class="exts" id="ext-list"></div>
+      <span class="msg" id="ext-msg" aria-live="polite"></span>
+      <div class="acts"><button class="btn" id="ext-go" disabled>{{mig.extInstall}}</button></div>
+    </li>
+    <li class="step card note">
+      <div class="txt"><b>{{mig.cookies}}</b><span>{{mig.cookiesDesc}}</span></div>
+    </li>
+  </ol>
+</main>
+<script src="import.js"></script>
+</body>
+</html>

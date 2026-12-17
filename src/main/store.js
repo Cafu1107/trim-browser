@@ -168,6 +168,28 @@ class History {
 
   get size() { return this.map.size; }
 
+  // Pages from another browser ({ url, title, visits, last }): merged with ours (visits added,
+  // newest time kept), then the newest `max` stay, oldest first in the map like visit() keeps it.
+  importMany(list) {
+    let added = 0;
+    for (const r of list || []) {
+      if (!r || typeof r.url !== 'string' || !/^https?:/i.test(r.url) || !(r.last > 0)) continue;
+      const e = this.map.get(r.url);
+      if (e) {
+        e.visits += Math.max(0, r.visits | 0);
+        if (r.last > e.last) e.last = r.last;
+        if (!e.title && r.title) e.title = String(r.title);
+      } else {
+        this.map.set(r.url, { url: r.url, title: String(r.title || ''), favicon: null, visits: Math.max(1, r.visits | 0), last: r.last });
+        added++;
+      }
+    }
+    const all = [...this.map.values()].sort((a, b) => a.last - b.last).slice(-this.max);
+    this.map = new Map(all.map((e) => [e.url, e]));
+    this._persist();
+    return added;
+  }
+
   _persist() {
     this.store.data.entries = [...this.map.values()];
     this.store.save(1500);

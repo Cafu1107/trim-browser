@@ -49,6 +49,7 @@ const { pathToFileURL } = require('url');
 const themes = require('./themes');
 const { ENGINES, engine: searchEngineOf, resolveInput, searchUrl, looksLikeUrl, isInternal, setCustomSearch, keywordSearch, keywordList, setKeywordLanguage } = require('./url');
 const calc = require('./calc');
+const migrate = require('./migrate');
 
 const PAGES = path.join(__dirname, '..', 'pages');
 
@@ -718,6 +719,58 @@ async function importPasswords(w) {
   return vault.importCsv(await fs.promises.readFile(file, 'utf8'));
 }
 
+// ---------------------------------------------------------------- moving over from another browser
+// trim://import. Passwords: the other browser exports them itself (Trim can't read its locked
+// store); Trim waits for the CSV in the usual save folders, imports it and deletes the plain-text file.
+let pwWatch = null;
+function migrateCmd(w, cmd, a) {
+  a = a || {};
+  const id = String(a.browser || '');
+  const dir = String(a.profile || '');
+  switch (cmd) {
+    case 'migrate-sources': return migrate.sources();
+    case 'migrate-bookmarks': {
+      const p = migrate.profileDir(id, dir);
+      if (!p || !migrate.BROWSERS[id]) return { ok: false, count: 0 };
+      return bookmarks.importChromium(path.join(p, 'Bookmarks'), migrate.BROWSERS[id].name);
+    }
+    case 'migrate-history': {
+      if (w.private) return { ok: false, count: 0 };
+      try {
+        const list = migrate.readHistory(id, dir);
+        if (!list) return { ok: false, count: 0 };
+        return { ok: true, count: stores.historyIndex.importMany(list), read: list.length };
+      } catch { return { ok: false, count: 0 }; }
+    }
+    case 'migrate-extensions': return migrate.readExtensions(id, dir, i18n.language) || [];
+    case 'migrate-ext-install': {
+      const ids = Array.isArray(a.ids) ? a.ids.map(String).slice(0, 100) : [];
+      return w.profile.extensions ? w.profile.extensions.installMany(ids) : { ok: [], failed: ids };
+    }
+    case 'migrate-passwords': {
+      if (pwWatch) pwWatch.cancel();
+      const opened = migrate.openPasswordExport(id, dir);
+      if (!opened) return { ok: false, reason: 'no-browser' };
+      const watch = migrate.watchPasswordCsv(migrate.saveDirs(app));
+      pwWatch = watch;
+      return watch.promise.then(async (file) => {
+        if (pwWatch === watch) pwWatch = null;
+        if (!file) return { ok: false, reason: 'cancelled' };
+        try {
+          if ((await fs.promises.stat(file)).size > 5 * 1024 * 1024) return { ok: false, reason: 'big' };
+          const r = await vault.importCsv(await fs.promises.readFile(file, 'utf8'));
+          let removed = false;
+          try { await fs.promises.unlink(file); removed = true; } catch { /* in use: say so */ }
+          return { ...r, ok: true, file: path.basename(file), removed };
+        } catch { return { ok: false, reason: 'read' }; }
+      });
+    }
+    case 'migrate-passwords-cancel': if (pwWatch) pwWatch.cancel(); pwWatch = null; return true;
+    case 'migrate-passwords-pick': return importPasswords(w);
+  }
+  return null;
+}
+
 // The export is plain text: say so before writing it.
 async function exportPasswords(w) {
   const t = i18n.t;
@@ -834,6 +887,9 @@ function pageInvoke({ w, tab }, cmd, arg) {
     case 'pw-unnever': if (typeof arg === 'string') vault.setNever(arg, false); return true;
     case 'pw-import': return importPasswords(w);
     case 'pw-export': return exportPasswords(w);
+    case 'migrate-sources': case 'migrate-bookmarks': case 'migrate-history': case 'migrate-extensions':
+    case 'migrate-ext-install': case 'migrate-passwords': case 'migrate-passwords-cancel': case 'migrate-passwords-pick':
+      return migrateCmd(w, cmd, arg);
     case 'pw-check': return vault.leakCheck((u, o) => net.fetch(u, o));
     case 'tasks': return tasks.snapshot(windows.filter((x) => x.win && !x.closing));
     case 'task-sleep': return sleepTabs(tabIds(arg));

@@ -286,7 +286,14 @@
           if (!box) return;
           if (!list || !list.length) { note.textContent = T('setup.importNone'); return; }
           note.textContent = T('setup.importSub');
-          box.innerHTML = list.map((src) => `<button class="ob-btn" data-import="${esc(src.id)}">${esc(T('setup.importFrom', { name: src.name }))}</button>`).join('');
+          box.innerHTML = list.map((src) => `<button class="ob-btn" data-import="${esc(src.id)}">${esc(T('setup.importFrom', { name: src.name }))}</button>`).join('')
+            + `<button class="ob-btn${st.migrate ? ' ok' : ''}" id="ob-import-all" aria-pressed="${!!st.migrate}">${esc(T('setup.importAll'))}</button>`;
+          // the full move (passwords, history, extensions) opens on trim://import once setup ends
+          box.querySelector('#ob-import-all').addEventListener('click', (e) => {
+            st.migrate = !st.migrate;
+            e.currentTarget.classList.toggle('ok', st.migrate);
+            e.currentTarget.setAttribute('aria-pressed', String(st.migrate));
+          });
           box.addEventListener('click', async (e) => {
             const b = e.target.closest('[data-import]');
             if (!b || b.disabled) return;
@@ -427,6 +434,7 @@
       document.removeEventListener('keydown', onKey, true);
       opts.done(); // the browser is ready underneath while the curtain is still up
       if (PWM[st.pwm] && PWM[st.pwm].store && opts.openUrl) opts.openUrl(PWM[st.pwm].store);
+      if (st.migrate && opts.openUrl) opts.openUrl('trim://import/');
       setTimeout(() => {
         el.classList.add('leaving');
         let ended = false;

@@ -1,0 +1,24 @@
+.lead { margin: 0 0 22px; color: var(--text-2); max-width: 62ch; line-height: 1.5; }
+.from { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; }
+.from label { color: var(--text-2); font-size: 13px; }
+.from select { height: 34px; min-width: 260px; padding: 0 10px; border-radius: 9px; border: 0; background: var(--raise-1); color: var(--text); box-shadow: inset 0 0 0 1px var(--line); }
+.steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; counter-reset: step; }
+.step { display: flex; align-items: center; gap: 16px; padding: 16px 18px; counter-increment: step; }
+.step.col { flex-direction: column; align-items: stretch; }
+.step .txt { flex: 1; display: grid; gap: 3px; }
+.step .txt b { font-weight: 600; }
+.step .txt b::before { content: counter(step) "  "; color: var(--text-3); font-variant-numeric: tabular-nums; }
+.step.note .txt b::before { content: ""; }
+.step .txt span { color: var(--text-2); font-size: 13px; line-height: 1.45; }
+.step .msg:empty { display: none; }
+.step.done .txt b::after { content: "  ✓"; color: var(--mint); }
+.step.note { background: none; }
+.acts { display: flex; gap: 8px; flex-wrap: wrap; }
+.how { margin: 0; padding-left: 20px; color: var(--text-2); font-size: 13px; line-height: 1.6; }
+.exts { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 6px; }
+.exts:empty { display: none; }
+.ext { display: flex; align-items: center; gap: 10px; padding: 7px 10px; border-radius: 9px; background: var(--bg); box-shadow: inset 0 0 0 1px var(--line); cursor: pointer; font-size: 13px; }
+.ext img, .ext .ph { width: 20px; height: 20px; flex: none; border-radius: 4px; }
+.ext .ph { background: var(--raise-3); }
+.ext span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ext.have { opacity: 0.55; cursor: default; }
