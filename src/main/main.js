@@ -975,6 +975,7 @@ function setupIpc() {
   ipcMain.handle('ui:ready', (e) => {
     const w = windowOfUI(e.sender);
     if (!w) return null;
+    mark('ui ready');
     w.uiReady();
     return { state: w.buildState(), info: info(), i18n: { lang: i18n.language, dict: i18n.dict() } };
   });
@@ -1177,7 +1178,15 @@ const core = {
   runApp,
 };
 
+// TRIM_TIMING=1: how long startup takes, step by step (seconds since the process started).
+const mark = process.env.TRIM_TIMING ? (what) => console.log(`[timing] ${process.uptime().toFixed(3)}s ${what}`) : () => {};
+if (process.env.TRIM_TIMING) {
+  app.on('browser-window-created', (_e, win) => win.once('show', () => mark('window shown')));
+  app.on('web-contents-created', (_e, wc) => wc.once('did-finish-load', () => mark(`loaded ${wc.getType()} ${String(wc.getURL()).slice(0, 60)}`)));
+}
+
 async function start() {
+  mark('app ready');
   Menu.setApplicationMenu(null);
   stores = createStores(modes.DEFAULT_SETTINGS);
   bookmarks = new Bookmarks(stores.bookmarks);
@@ -1228,7 +1237,9 @@ async function start() {
   normalProfile.extensions.start().catch((e) => console.error('extensions:', e));
   if (stores.stats.data.pendingClear) await clearOnExit();
   markPendingClear();
+  mark('profile + stores');
   restoreSession(argvUrls(process.argv));
+  mark('window created');
   // Filter lists: cached engine now, fresh lists in the background when a week old.
   adblock.onChange((st) => { for (const w of windows) w.tabs.forEachInternal((wc) => wc.send('page:event', 'adblock', st)); });
   adblock.load();
