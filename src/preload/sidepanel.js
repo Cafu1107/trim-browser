@@ -16,8 +16,39 @@ if (isExtension && process.contextIsolated && 'executeInMainWorld' in contextBri
       const bridge = globalThis.__trimSidePanel;
       try { delete globalThis.__trimSidePanel; } catch { /* stays hidden behind the API */ }
       const chrome = globalThis.chrome;
-      if (!bridge || !chrome || !chrome.runtime || !chrome.runtime.id || chrome.sidePanel) return;
+      if (!bridge || !chrome || !chrome.runtime || !chrome.runtime.id) return;
+      // Chromium now has a native `browser` namespace beside `chrome`, but the APIs the extension
+      // library adds (windows, tabs events…) only land on `chrome`. webextension-polyfill (MetaMask
+      // and many others) picks `browser` when it exists, then finds no browser.windows and stops.
+      // So `browser` reads from `chrome` (where the library's tabs.create, windows… are), and
+      // only what `chrome` lacks comes from the native object; looked up when read, as the
+      // library adds APIs after this runs.
+      const nb = globalThis.browser;
+      if (nb && nb !== chrome && typeof nb === 'object') {
+        const merged = new Proxy(nb, {
+          get: (t, k) => (k in chrome ? chrome[k] : t[k]),
+          has: (t, k) => k in t || k in chrome,
+        });
+        try { Object.defineProperty(globalThis, 'browser', { value: merged, writable: true, configurable: true, enumerable: false }); } catch { /* left as it is */ }
+      }
       const id = chrome.runtime.id;
+      // runtime.onInstalled: Electron doesn't fire it; Trim does, once, after a fresh install
+      const onInstalled = chrome.runtime.onInstalled;
+      if (typeof ServiceWorkerGlobalScope !== 'undefined' && globalThis instanceof ServiceWorkerGlobalScope && onInstalled && typeof onInstalled.addListener === 'function') {
+        const listeners = new Set();
+        const add = onInstalled.addListener.bind(onInstalled);
+        const remove = onInstalled.removeListener.bind(onInstalled);
+        try {
+          Object.defineProperty(onInstalled, 'addListener', { value: (fn) => { if (typeof fn === 'function') listeners.add(fn); return add(fn); }, configurable: true, writable: true });
+          Object.defineProperty(onInstalled, 'removeListener', { value: (fn) => { listeners.delete(fn); return remove(fn); }, configurable: true, writable: true });
+        } catch { /* left native */ }
+        bridge.call(id, 'installReason', null).then((reason) => {
+          if (reason !== 'install') return;
+          // after the worker's first run, so listeners added at the top have been added
+          setTimeout(() => { for (const fn of listeners) { try { fn({ reason: 'install' }); } catch (err) { console.error(err); } } }, 0);
+        }, () => {});
+      }
+      if (chrome.sidePanel) return;
       // promise or callback, like the other chrome.* functions
       const call = (fn) => (...args) => {
         const cb = typeof args[args.length - 1] === 'function' ? args.pop() : null;

@@ -30,6 +30,7 @@ module.exports = async ({ api, wait, waitFor, page, shot, log, run }) => {
     if (process.env.ONLY && process.env.ONLY !== name) continue;
     const r = (results[name] = {});
     try {
+      x.markInstalled(id);
       await webStore.installExtension(id, { session: ses, extensionsPath: x.dir });
       const ext = ses.extensions.getExtension(id);
       r.installed = !!ext;
@@ -56,12 +57,13 @@ module.exports = async ({ api, wait, waitFor, page, shot, log, run }) => {
         r.panelUrl = w.panel.view && w.panel.view.webContents.getURL();
         r.panelText = w.panel.view ? (await w.panel.view.webContents.executeJavaScript('document.body ? document.body.innerText.slice(0, 160) : ""').catch(() => '')).replace(/\s+/g, ' ') : '';
         await shot(`ext-${name}-panel`);
+        r.tabsAfterPanel = w.tabs.tabs.map((t) => t.url).join(' | ');
         w.panel.close();
       }
       // open the popup like a click on the button would
       x.activate(w, { id, rect: { x: 1100, y: 46, width: 32, height: 32 } });
       let popup = null;
-      await waitFor(() => (popup = BrowserWindow.getAllWindows().find((b) => b.webContents.getURL().startsWith(`chrome-extension://${id}/`))), `${name} popup`, 10000).catch(() => {});
+      await waitFor(() => (popup = BrowserWindow.getAllWindows().find((b) => b.webContents && b.webContents.getURL().startsWith(`chrome-extension://${id}/`))), `${name} popup`, 10000).catch(() => {});
       if (popup) {
         await wait(4000);
         const img = await popup.webContents.capturePage();

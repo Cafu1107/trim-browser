@@ -4,10 +4,28 @@
 // (tabs, windows, action popups, context menus, cookies…); electron-chrome-web-store makes
 // "Add to Chrome" work on chromewebstore.google.com, keeps the files in <userData>/Extensions
 // and updates them. Trim asks before every install and draws the toolbar buttons itself.
+const fs = require('fs');
 const path = require('path');
 const { app, dialog, session, ipcMain } = require('electron');
 const { ElectronChromeExtensions } = require('electron-chrome-extensions');
 const webStore = require('electron-chrome-web-store');
+
+// The store unpacks an extension into a temp folder, then renames it into place. On Windows a
+// virus scanner still reading the new files makes that rename fail (EPERM/EBUSY) for a moment,
+// and a big extension like MetaMask then fails to install. Retry briefly, as graceful-fs does.
+if (process.platform === 'win32' && !fs.promises.rename.__trimRetry) {
+  const rename = fs.promises.rename.bind(fs.promises);
+  const retrying = async (from, to) => {
+    for (let i = 0; ; i++) {
+      try { return await rename(from, to); } catch (err) {
+        if (i >= 12 || !['EPERM', 'EACCES', 'EBUSY'].includes(err.code)) throw err;
+        await new Promise((r) => setTimeout(r, Math.min(100 * (i + 1), 800)));
+      }
+    }
+  };
+  retrying.__trimRetry = true;
+  fs.promises.rename = retrying;
+}
 
 const STORE = 'https://chromewebstore.google.com/category/extensions';
 const SIDE_PANEL_PRELOAD = path.join(__dirname, '..', 'preload', 'sidepanel.js');
@@ -66,6 +84,10 @@ class Extensions {
     for (const type of ['frame', 'service-worker']) ses.registerPreloadScript({ id: `trim-side-panel-${type}`, type, filePath: SIDE_PANEL_PRELOAD });
     sidePanelOwners.set(ses, this);
     if (process.env.TRIM_DEBUG_EXT) ses.on('preload-error', (_e, file, err) => console.log('[preload-error]', file, err && err.message));
+    if (process.env.TRIM_DEBUG_EXT) {
+      ses.serviceWorkers.on('console-message', (_e, m) => console.log('[sw-console]', m.level, String(m.message).slice(0, 300), m.sourceUrl ? m.sourceUrl.slice(-40) + ':' + m.lineNumber : ''));
+      app.on('web-contents-created', (_e, wc) => wc.on('console-message', (ev) => { const u = wc.getURL(); if (u.startsWith('chrome-extension://')) console.log('[page-console]', u.slice(19, 80), ev.level, String(ev.message).slice(0, 300)); }));
+    }
     const handler = (e, id, fn, arg) => {
       const owner = sidePanelOwners.get(e.type === 'service-worker' ? e.session : e.sender.session);
       return owner ? owner.sidePanelCall(e, id, fn, arg) : null;
@@ -164,7 +186,7 @@ class Extensions {
     };
   }
 
-  async _confirm({ localizedName, manifest, icon, browserWindow }) {
+  async _confirm({ id, localizedName, manifest, icon, browserWindow }) {
     const t = this.t;
     const lines = permissionLines(manifest || {}, t);
     const w = this.windows().find((x) => x.win && x.win.isFocused()) || this.windows()[0];
@@ -179,7 +201,16 @@ class Extensions {
       cancelId: 1,
       noLink: true,
     });
+    if (response === 0) this.markInstalled(id);
     return { action: response === 0 ? 'allow' : 'deny' };
+  }
+
+  // Electron never fires chrome.runtime.onInstalled, and extensions show their welcome or
+  // set-up page from it (MetaMask's wallet set-up). Remember a fresh install; the extension's
+  // worker asks once when it starts (src/preload/sidepanel.js) and gets reason "install".
+  markInstalled(id) {
+    if (!this.freshInstalls) this.freshInstalls = new Set();
+    if (/^[a-p]{32}$/.test(String(id))) this.freshInstalls.add(id);
   }
 
   // ------------------------------------------------------------ tabs
@@ -292,6 +323,11 @@ class Extensions {
       case 'setPanelBehavior':
         if (typeof a.openPanelOnActionClick === 'boolean') st.openOnClick = a.openPanelOnActionClick;
         return null;
+      case 'installReason': { // once, and only to the extension's worker
+        if (e.type !== 'service-worker' || !this.freshInstalls || !this.freshInstalls.has(id)) return null;
+        this.freshInstalls.delete(id);
+        return 'install';
+      }
       case 'getPanelBehavior': return { openPanelOnActionClick: st.openOnClick };
       case 'setOptions': // per-tab options apply to every tab
         if (a.path !== undefined) st.path = cleanPanelPath(a.path);
@@ -324,6 +360,7 @@ class Extensions {
       if (!/^[a-p]{32}$/.test(id)) continue;
       if (have.has(id)) { ok.push(id); continue; }
       try {
+        this.markInstalled(id);
         await webStore.installExtension(id, { session: this.session, extensionsPath: this.dir });
         ok.push(id);
       } catch { failed.push(id); }
