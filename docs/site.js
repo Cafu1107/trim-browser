@@ -62,7 +62,7 @@
     'x.tools': 'Adres çubuğu', 'x.toolsV': 'Yazarken işlemleri hesaplar (<code>12*7+3</code>) ve anahtar sözcükle sitede arar (<code>yt</code>, <code>w</code>, <code>gh</code>…; liste için <code>@</code> yaz)',
     'x.page': 'Sayfa araçları', 'x.pageV': 'Sayfayı kaydet, kaynağı görüntüle, ekran görüntüsü, çeviri ve <kbd>Ctrl Shift A</kbd> ile sekme arama',
     'x.sync': 'Eşitleme', 'x.syncV': 'Yer imleri ve şifreler bilgisayarlarında aynı kalır; seçtiğin bir klasör üzerinden (OneDrive, Google Drive, USB bellek). Sunucu yok, hesap yok; eşitleme parolanla şifrelenir',
-    'x.bm': 'Yer imleri', 'x.bmV': "Çubuk, klasörler, arama; tüm sekmeleri yer imine ekleme; Chrome, Edge ve Brave'den içe aktarma",
+    'x.bm': 'Yer imleri', 'x.bmV': "Çubuk, klasörler, arama; tüm sekmeleri yer imine ekleme; tek sayfada Chrome, Edge, Brave ya da Vivaldi'den yer imi, geçmiş, şifre ve eklenti taşıma",
     f4: 'Uzun bir makalede okuma modu. Sayfa iki kez temizlenir: okunurken ve gösterilirken.',
     'h.look': 'Görünüm',
     'r.look': "Altı tema ve Windows'u izleyen Sistem. Siteler de bu tercihi görür. Vurgu rengi, sıkı yoğunluk ve yeni sekme arka planı (kendi resmin dahil) ayrı ayarlardır.",
