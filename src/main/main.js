@@ -28,7 +28,6 @@ const { Sites, siteOf } = require('./sites');
 const adblock = require('./adblock');
 const { Downloads, folderFor } = require('./downloads');
 const { Sync } = require('./sync');
-const signin = require('./signin');
 const { Screenshots } = require('./screenshot');
 const { Extensions } = require('./extensions');
 const permissions = require('./permissions');
@@ -61,9 +60,10 @@ protocol.registerSchemesAsPrivileged([
 ]);
 
 // Sites treat "Electron/x" user agents as unsupported browsers.
-app.userAgentFallback = app.userAgentFallback.replace(/\s(?:Electron|trim-browser|trim)\/\S+/gi, '');
-// Google sign-in refuses Electron anyway; its pages see Firefox (src/main/signin.js).
-signin.install();
+// Chrome itself sends a reduced version (Chrome/156.0.0.0); a full one marks embedded Chromium.
+app.userAgentFallback = app.userAgentFallback
+  .replace(/\s(?:Electron|trim-browser|trim)\/\S+/gi, '')
+  .replace(/Chrome\/(\d+)\.[\d.]+/, 'Chrome/$1.0.0.0');
 
 let stores = null;
 let bookmarks = null;

@@ -167,11 +167,8 @@ class Shield {
 
   // Sec-GPC: 1 tells sites not to sell or share what they learn about the user.
   _sendHeaders(d) {
-    const signIn = signin.isSignIn(d.url);
-    if (!signIn && !this.gpc()) return {};
-    const requestHeaders = signIn ? signin.headers(d.requestHeaders) : { ...d.requestHeaders };
-    if (this.gpc()) requestHeaders['Sec-GPC'] = '1';
-    return { requestHeaders };
+    if (!this.gpc()) return {};
+    return { requestHeaders: { ...d.requestHeaders, 'Sec-GPC': '1' } };
   }
 
   // ---------------------------------------------------------------- HTTPS-only
@@ -306,8 +303,8 @@ const testScriptlets = new Map(); // host -> code; tests only (see test/scenario
 function scriptletsFor(e) {
   const shield = bySession.get(e.sender.session);
   const top = e.senderFrame === e.sender.mainFrame;
-  // GPC, and on Google's sign-in pages the Firefox side of navigator (src/main/signin.js)
-  const gpc = (shield && shield.gpc() && top ? GPC_SCRIPT : '') + (top && signin.isSignIn(get(() => e.senderFrame.url)) ? signin.PAGE_SCRIPT : '');
+  // Chrome's window.chrome parts (Google sign-in needs them, src/main/signin.js), then GPC
+  const gpc = (top ? signin.CHROME_SCRIPT : '') + (shield && shield.gpc() && top ? GPC_SCRIPT : '');
   const hit = cosmeticTarget(e);
   if (!hit) return gpc;
   const { engines, url } = hit;

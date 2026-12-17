@@ -1,16 +1,14 @@
 'use strict';
-// Google refuses sign-in in Electron-based browsers ("This browser or app may not be secure"),
-// whatever the user agent says. Like other Electron browsers (Min, Ferdium), Trim presents
-// itself as Firefox on Google's sign-in pages only: in the request headers (shield.js) and in
-// the page (navigator.userAgent, via the tab's user agent). Everywhere else it stays Chrome.
-const { app } = require('electron');
+// Google refuses sign-in in Electron-based browsers ("This browser or app may not be secure").
+// Measured 2026-12-17 against accounts.google.com: what gives Electron away is not the user agent
+// or the client-hint brands but the missing parts of window.chrome that every page sees in Chrome
+// (chrome.app, chrome.csi, chrome.loadTimes). With those present, Google accepts Trim as Chrome;
+// the old trick (Firefox user agent on the sign-in pages) is refused now.
+// The script runs in each top page's main world before the page's own scripts (preload/scriptlets.js)
+// and only fills in what is missing. chrome.runtime is left alone: Chrome only has it on pages an
+// extension talks to.
 
 const HOSTS = new Set(['accounts.google.com']);
-
-// Firefox ships about two versions ahead of Chrome's major (Chrome 131 ~ Firefox 133), so the
-// version follows the Chromium inside Electron and stays plausible after upgrades.
-const ffVersion = () => (parseInt(process.versions.chrome, 10) || 150) + 2;
-const FIREFOX_UA = `Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:${ffVersion()}.0) Gecko/20100101 Firefox/${ffVersion()}.0`;
 
 function isSignIn(url) {
   try {
@@ -19,41 +17,43 @@ function isSignIn(url) {
   } catch { return false; }
 }
 
-// The page side, run in the main world before the page's scripts (via preload/scriptlets.js):
-// Firefox has no navigator.userAgentData (Chromium's brands would contradict the user agent),
-// an empty navigator.vendor and no window.chrome.
-const PAGE_SCRIPT = `try {
-  const nav = Navigator.prototype;
-  delete nav.userAgentData;
-  Object.defineProperty(nav, 'vendor', { get() { return ''; }, configurable: true, enumerable: true });
-  Object.defineProperty(nav, 'productSub', { get() { return '20100101'; }, configurable: true, enumerable: true });
-  delete window.chrome;
-} catch (e) {}`;
-
-// Request headers for a sign-in page request: Firefox user agent and no Chromium client hints.
-function headers(requestHeaders) {
-  const out = {};
-  for (const [k, v] of Object.entries(requestHeaders)) {
-    if (/^sec-ch-ua/i.test(k) || /^user-agent$/i.test(k)) continue;
-    out[k] = v;
+// Bound functions print as native code, like Chrome's own.
+const CHROME_SCRIPT = `(() => { try {
+  const c = window.chrome || {};
+  const nat = (f) => f.bind(null);
+  if (!c.app) {
+    c.app = {
+      isInstalled: false,
+      InstallState: { DISABLED: 'disabled', INSTALLED: 'installed', NOT_INSTALLED: 'not_installed' },
+      RunningState: { CANNOT_RUN: 'cannot_run', READY_TO_RUN: 'ready_to_run', RUNNING: 'running' },
+      getDetails: nat(function () { return null; }),
+      getIsInstalled: nat(function () { return false; }),
+      runningState: nat(function () { return 'cannot_run'; }),
+    };
   }
-  out['User-Agent'] = FIREFOX_UA;
-  return out;
-}
-
-// Every web contents (tabs and sign-in popups) switches its user agent when its main frame
-// goes to or leaves a sign-in page.
-function install() {
-  app.on('web-contents-created', (_e, wc) => {
-    let on = false;
-    wc.on('did-start-navigation', (d) => {
-      if (!d.isMainFrame || d.isSameDocument) return;
-      const want = isSignIn(d.url);
-      if (want === on) return;
-      on = want;
-      wc.setUserAgent(want ? FIREFOX_UA : app.userAgentFallback);
+  if (!c.csi) {
+    c.csi = nat(function () {
+      const t = performance.timing;
+      return { startE: t.navigationStart, onloadT: t.loadEventEnd || Date.now(), pageT: performance.now(), tran: 15 };
     });
-  });
-}
+  }
+  if (!c.loadTimes) {
+    c.loadTimes = nat(function () {
+      const t = performance.timing;
+      const nav = performance.getEntriesByType('navigation')[0] || {};
+      const proto = nav.nextHopProtocol || 'http/1.1';
+      return {
+        requestTime: t.navigationStart / 1000, startLoadTime: t.navigationStart / 1000,
+        commitLoadTime: t.responseStart / 1000, finishDocumentLoadTime: t.domContentLoadedEventEnd / 1000,
+        finishLoadTime: t.loadEventEnd / 1000, firstPaintTime: t.domContentLoadedEventEnd / 1000,
+        firstPaintAfterLoadTime: 0, navigationType: 'Other',
+        wasFetchedViaSpdy: /^h2|^h3/.test(proto), wasNpnNegotiated: /^h2|^h3/.test(proto),
+        npnNegotiatedProtocol: /^h2|^h3/.test(proto) ? proto : 'unknown',
+        wasAlternateProtocolAvailable: false, connectionInfo: proto,
+      };
+    });
+  }
+  if (!window.chrome) Object.defineProperty(window, 'chrome', { value: c, writable: true, configurable: false, enumerable: true });
+} catch (e) {} })();`;
 
-module.exports = { install, isSignIn, headers, FIREFOX_UA, PAGE_SCRIPT };
+module.exports = { isSignIn, CHROME_SCRIPT };

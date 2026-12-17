@@ -29,6 +29,11 @@ module.exports = async ({ api, wait, waitFor, ui, page, shot, log, run, key }) =
   await wait(500);
   assert(tabs.active.url.startsWith('https://example.com'), `navigated (${tabs.active.url})`);
   await shot('11-example');
+  // Pages see Chrome: reduced version, no Electron, and window.chrome as in Chrome (Google sign-in needs it).
+  const face = JSON.parse(await page('JSON.stringify({ ua: navigator.userAgent, chrome: Object.keys(window.chrome || {}), csi: typeof (window.chrome && chrome.csi) })'));
+  log('page sees:', JSON.stringify(face));
+  assert(/Chrome\/\d+\.0\.0\.0 /.test(face.ua) && !/Electron|trim/i.test(face.ua), 'Chrome user agent');
+  assert(['app', 'csi', 'loadTimes'].every((k) => face.chrome.includes(k)) && face.csi === 'function', 'window.chrome like Chrome');
 
   // 4. find in page
   run('find');
