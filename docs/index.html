@@ -27,7 +27,7 @@
     <svg class="mark" viewBox="0 0 56 56" aria-hidden="true"><path d="M26 8A20 20 0 1 0 46 28H26Z"/><path class="cut" d="M31 3A20 20 0 0 1 51 23H31Z"/></svg>
     <span>Trim</span>
   </a>
-  <p class="doc-id"><span data-t="docid">Product datasheet</span> · Rev. 0.3.5</p>
+  <p class="doc-id"><span data-t="docid">Product datasheet</span> · Rev. 0.3.4</p>
   <nav class="top-nav" aria-label="Site">
     <div class="lang" role="group" aria-label="Language">
       <button type="button" data-lang="en" aria-pressed="true">EN</button>
@@ -43,14 +43,14 @@
       <h1 id="title">Trim</h1>
       <p class="lede" data-t="lede">A desktop browser with less in it. Ads are stopped before they load, tabs you have stopped looking at give their memory back, and every part of the window can be switched off.</p>
       <div class="actions">
-        <a class="btn" href="https://github.com/Cafu1107/trim-browser/releases/download/v0.3.5/Trim-Setup-0.3.5.exe" data-t="download">Download for Windows</a>
-        <a class="link" href="https://github.com/Cafu1107/trim-browser/releases/tag/v0.3.5" data-t="notes">Release notes</a>
+        <a class="btn" href="https://github.com/Cafu1107/trim-browser/releases/download/v0.3.4/Trim-Setup-0.3.4.exe" data-t="download">Download for Windows</a>
+        <a class="link" href="https://github.com/Cafu1107/trim-browser/releases/tag/v0.3.4" data-t="notes">Release notes</a>
       </div>
       <p class="fine" data-t="fine">Free and open source. The installer is not code-signed yet, so Windows may ask you to confirm. <a href="#limits">Why</a></p>
     </div>
 
     <dl class="spec" aria-label="Specification">
-      <div><dt data-t="s.version">Version</dt><dd>0.3.5</dd></div>
+      <div><dt data-t="s.version">Version</dt><dd>0.3.4</dd></div>
       <div><dt data-t="s.date">Released</dt><dd data-t="s.dateV">13 Dec 2026</dd></div>
       <div><dt data-t="s.os">Runs on</dt><dd data-t="s.osV">Windows 10 / 11, 64-bit</dd></div>
       <div><dt data-t="s.size">Installer</dt><dd>122 MB</dd></div>
@@ -146,7 +146,7 @@
         <div><dt data-t="x.groups">Tab groups</dt><dd data-t="x.groupsV">Named, colored, collapsible; saved with the session</dd></div>
         <div><dt data-t="x.split">Split view</dt><dd data-t="x.splitV">Two tabs side by side with a draggable divider</dd></div>
         <div><dt data-t="x.ws">Workspaces</dt><dd data-t="x.wsV">Separate sets of tabs in one window; only the open one uses memory</dd></div>
-        <div><dt data-t="x.panel">Side panel</dt><dd data-t="x.panelV">WhatsApp, Telegram, a translator or any site on the right of the tabs, shrunk to fit when wider; closing it frees the page</dd></div>
+        <div><dt data-t="x.panel">Side panel</dt><dd data-t="x.panelV">WhatsApp, Telegram, a translator or any site on the right of the tabs; closing it frees the page</dd></div>
         <div><dt data-t="x.preview">Tab preview</dt><dd data-t="x.previewV">Hover a tab to see the page, its title and address</dd></div>
         <div><dt data-t="x.rl">Reading list</dt><dd data-t="x.rlV">Pages and links saved for later; unread ones also on the new tab page</dd></div>
         <div><dt data-t="x.media">Media</dt><dd data-t="x.mediaV">A toolbar button lists tabs playing sound: play, pause, mute, go there</dd></div>
@@ -247,7 +247,7 @@
     <div class="body">
       <dl class="rows limits">
         <div><dt data-t="l.sign">Unsigned installer</dt><dd data-t="l.signV">Windows SmartScreen does not know the file yet. Choose <b>More info</b>, then <b>Run anyway</b>. Every release is built from a tagged commit in the public repository.</dd></div>
-        <div><dt data-t="l.drm">Netflix, Disney+, Spotify</dt><dd data-t="l.drmV">Play through Widevine since 0.3.5. Like Chrome on Windows, the software level of Widevine: some services cap the resolution (Netflix 720p–1080p).</dd></div>
+        <div><dt data-t="l.drm">Netflix, Disney+, Spotify</dt><dd data-t="l.drmV">Do not play. They need Widevine DRM, which plain Electron does not include.</dd></div>
         <div><dt data-t="l.ext">Chrome extensions</dt><dd data-t="l.extV">Most work. Ones that need Chrome APIs Electron lacks (sync, some side panels) may not, and they stay out of private windows.</dd></div>
         <div><dt data-t="l.mem">Memory per page</dt><dd data-t="l.memV">About the same as Chrome, because the engine is Chromium. The savings come from sleeping tabs, sessions that restore asleep, and ads that never load.</dd></div>
         <div><dt data-t="l.os">macOS, Linux</dt><dd data-t="l.osV">Electron runs there, but Trim is only built and tested on Windows.</dd></div>
@@ -273,8 +273,8 @@ npm run dist   <span class="dim"># installer in dist/</span></code></pre>
 </main>
 
 <footer class="foot">
-  <p>Trim 0.3.5 · GPL-3.0 · <span data-t="foot">This page loads nothing from other servers: no scripts, fonts or trackers.</span></p>
-  <a class="btn btn-quiet" href="https://github.com/Cafu1107/trim-browser/releases/download/v0.3.5/Trim-Setup-0.3.5.exe" data-t="download2">Download Trim 0.3.5</a>
+  <p>Trim 0.3.4 · GPL-3.0 · <span data-t="foot">This page loads nothing from other servers: no scripts, fonts or trackers.</span></p>
+  <a class="btn btn-quiet" href="https://github.com/Cafu1107/trim-browser/releases/download/v0.3.4/Trim-Setup-0.3.4.exe" data-t="download2">Download Trim 0.3.4</a>
 </footer>
 </body>
 </html>
