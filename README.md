@@ -10,9 +10,9 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Cafu1107/trim-browser/releases/latest/download/Trim-Setup-0.3.4.exe"><img src="https://img.shields.io/badge/Download_for_Windows-Trim_0.3.4-8f9bff?style=for-the-badge&logo=windows&logoColor=white" alt="Download Trim for Windows"></a>
+  <a href="https://github.com/Cafu1107/trim-browser/releases/latest/download/Trim-Setup-0.3.5.exe"><img src="https://img.shields.io/badge/Download_for_Windows-Trim_0.3.5-8f9bff?style=for-the-badge&logo=windows&logoColor=white" alt="Download Trim for Windows"></a>
   <br>
-  <a href="https://cafu1107.github.io/trim-browser/">Website</a> · <a href="https://github.com/Cafu1107/trim-browser/releases/tag/v0.3.4">Release notes</a>
+  <a href="https://cafu1107.github.io/trim-browser/">Website</a> · <a href="https://github.com/Cafu1107/trim-browser/releases/tag/v0.3.5">Release notes</a>
 </p>
 
 <p align="center">
@@ -67,7 +67,8 @@ Ad and tracker blocking is on in both.
 | 🧩 **Chrome extensions** | Install from the Chrome Web Store (Trim lists what an extension can do and asks first). Toolbar buttons and popups; tested with Bitwarden, Proton Pass and Dark Reader. |
 | 🔒 **Site panel** | Click the lock in the address bar: the connection, who issued the site's certificate and until when, the site's camera, microphone, location and notification permissions, and a button that deletes its cookies and stored data. |
 | 🗂️ **Tabs your way** | Vertical or horizontal tabs, pinned tabs, named and colored tab groups, split view with a draggable divider, workspaces (separate sets of tabs in one window), a preview when you hover a tab, command palette, recently closed tabs in tab search, bookmark all tabs. |
-| 🧭 **Side panel** | Keep WhatsApp, Telegram, a translator, a calendar or any site open on the right, next to your tabs. Only the open app is loaded, and closing the panel frees it. |
+| 🧭 **Side panel** | Keep WhatsApp, Telegram, a translator, a calendar or any site open on the right, next to your tabs. Apps wider than the panel are shrunk to fit. Only the open app is loaded, and closing the panel frees it. |
+| 🎬 **Protected video** | Netflix, Disney+, Prime Video, Spotify and other DRM services play, through Widevine (castLabs' Electron, VMP-signed releases). |
 | 📖 **Reading** | A reading list for later (unread pages also on the new tab page). Reader mode (F9) with font, size, width and light, dark or paper themes. Picture-in-picture for videos. Page translation on request (Google Translate). |
 | 🧰 **Tools** | Screenshots of an area, the visible part or the whole page (Ctrl+Shift+S). Tab search (Ctrl+Shift+A). A calculator in the address bar, and site search shortcuts such as `@yt cats` or `@w Istanbul`. Save page as HTML or MHTML, view page source. A media button for tabs playing sound, a QR code to open the page on a phone, "Copy link to highlight" for selected text, match case in find. Optional search engine suggestions (off by default). Download folder of your choice, or ask each time. |
 | 🌙 **Dark sites** | With a dark theme, pages that have no dark mode of their own are darkened, so a white search page no longer flashes at night. Off per site from the right-click menu. |
@@ -90,7 +91,7 @@ Ad and tracker blocking is on in both.
 
 ## Getting started
 
-1. Download [Trim-Setup-0.3.4.exe](https://github.com/Cafu1107/trim-browser/releases/latest/download/Trim-Setup-0.3.4.exe) (Windows 10/11, 64-bit).
+1. Download [Trim-Setup-0.3.5.exe](https://github.com/Cafu1107/trim-browser/releases/latest/download/Trim-Setup-0.3.5.exe) (Windows 10/11, 64-bit).
 2. Run it. If Windows shows "Windows protected your PC", click **More info → Run anyway** (see the FAQ). It installs in a few seconds and opens Trim.
 3. Answer the setup screens, or press Enter on each one to take the suggested choice.
 
@@ -133,7 +134,7 @@ Your profile (settings, history, bookmarks, session) is stored in `%APPDATA%\Tri
 The installer is not code-signed yet, so SmartScreen does not know it. Click **More info → Run anyway**. The source is all here, and each release is built from the tagged commit. Free signing through the SignPath Foundation's open source program is being prepared: see the [code signing policy](docs/code-signing.md).
 
 **Does Netflix, Disney+ or Spotify work?**
-Not yet. They need Widevine DRM, which plain Electron does not include.
+Since 0.3.5, yes: Trim is built on [castLabs' Electron](https://github.com/castlabs/electron-releases), which brings Google's Widevine DRM (downloaded once on first use), and each release carries the VMP signature streaming services ask for. Like Chrome on Windows, browsers get Widevine's software level, so some services cap the resolution (Netflix: 720p–1080p). It can be switched off in Settings → Privacy. Details: [docs/drm.md](docs/drm.md).
 
 **Can I install Chrome extensions?**
 Yes, from the Chrome Web Store, in normal windows. Most extensions work; ones that need APIs Electron lacks may not. Ad blocking is built in, so you don't need one for that.
@@ -193,4 +194,4 @@ Bug reports and ideas are welcome in [Issues](https://github.com/Cafu1107/trim-b
 
 Bilgisayarına göre ayarlanan hafif bir masaüstü tarayıcı. İlk açılışta RAM ve işlemciye bakıp **Optimize** (boşta kalan sekmeleri 10 dakikada uyutur, sade arayüz) ya da **Gelişmiş** (dikey sekmeler, komut paleti, yüzen sayfa) modunu önerir; her ayar sonradan tek tek değiştirilebilir.
 
-Reklam ve izleyici engelleme, kendi şifre yöneticisi (kaydetme, otomatik doldurma, güçlü şifre önerisi, sızıntı kontrolü; Windows ile şifreli, yalnızca bu bilgisayarda), Chrome Web Mağazası'ndan eklenti kurma, güvenli DNS (DNS over HTTPS), WebRTC IP koruması, üçüncü taraf çerez engelleme, linklerden izleme eklerini temizleme, adres çubuğunda site paneli (izinler, site verilerini silme), yalnızca HTTPS modu, çerez uyarılarını gizleme, tehlikeli site uyarısı, sağda web uygulamaları için yan panel (WhatsApp, Telegram…), çalışma alanları, okuma listesi, sekme önizlemesi, medya düğmesi, sayfa için QR kodu, pil tasarrufu, site başına ve varsayılan yakınlaştırma, ekran görüntüsü, sayfa çevirisi, sekmelerde arama, adres çubuğunda hesap makinesi ve `@yt` gibi site arama kısayolları, sabitlenmiş sekmeler, sekme grupları, bölünmüş ekran, okuma modu, sitelere otomatik koyu mod, otomatik güncelleme, görev yöneticisi, temalar, Chrome/Edge/Brave/Vivaldi'den tek sayfada taşıma (yer imleri, geçmiş, şifreler, eklentiler), Google hesabıyla giriş ve gizli pencere içerir. Arayüz Türkçe, İngilizce, Almanca ve İspanyolca. [Kurulum dosyasını indir](https://github.com/Cafu1107/trim-browser/releases/latest/download/Trim-Setup-0.3.4.exe) (Windows 10/11, 64 bit). İmzasız olduğu için Windows "Bilgisayarınız korundu" uyarısı verirse **Ek bilgi → Yine de çalıştır**'a tıkla.
+Reklam ve izleyici engelleme, kendi şifre yöneticisi (kaydetme, otomatik doldurma, güçlü şifre önerisi, sızıntı kontrolü; Windows ile şifreli, yalnızca bu bilgisayarda), Chrome Web Mağazası'ndan eklenti kurma, güvenli DNS (DNS over HTTPS), WebRTC IP koruması, üçüncü taraf çerez engelleme, linklerden izleme eklerini temizleme, adres çubuğunda site paneli (izinler, site verilerini silme), yalnızca HTTPS modu, çerez uyarılarını gizleme, tehlikeli site uyarısı, Netflix/Disney+/Spotify gibi korumalı videolar (Widevine), sağda web uygulamaları için yan panel (WhatsApp, Telegram…), çalışma alanları, okuma listesi, sekme önizlemesi, medya düğmesi, sayfa için QR kodu, pil tasarrufu, site başına ve varsayılan yakınlaştırma, ekran görüntüsü, sayfa çevirisi, sekmelerde arama, adres çubuğunda hesap makinesi ve `@yt` gibi site arama kısayolları, sabitlenmiş sekmeler, sekme grupları, bölünmüş ekran, okuma modu, sitelere otomatik koyu mod, otomatik güncelleme, görev yöneticisi, temalar, Chrome/Edge/Brave/Vivaldi'den tek sayfada taşıma (yer imleri, geçmiş, şifreler, eklentiler), Google hesabıyla giriş ve gizli pencere içerir. Arayüz Türkçe, İngilizce, Almanca ve İspanyolca. [Kurulum dosyasını indir](https://github.com/Cafu1107/trim-browser/releases/latest/download/Trim-Setup-0.3.5.exe) (Windows 10/11, 64 bit). İmzasız olduğu için Windows "Bilgisayarınız korundu" uyarısı verirse **Ek bilgi → Yine de çalıştır**'a tıkla.
