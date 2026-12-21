@@ -10,7 +10,7 @@
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
-const { app, shell, BrowserWindow } = require('electron');
+const { app, shell, BrowserWindow, screen } = require('electron');
 const { searchUrl, isInternal } = require('./url');
 const { okUrl } = require('./bookmarks');
 const { GROUP_COLORS } = require('./tabs');
@@ -191,7 +191,7 @@ class ExtApis {
     const before = this.seen.get(w);
     const tabs = new Map();
     w.tabs.tabs.forEach((t, i) => {
-      if (t.view && !t.view.webContents.isDestroyed()) tabs.set(t.view.webContents.id, { i, pinned: !!t.pinned, g: t.groupId || TAB_GROUP_ID_NONE, wc: t.view.webContents });
+      if (t.view && !t.view.webContents.isDestroyed()) tabs.set(t.view.webContents.id, { i, pinned: !!t.pinned, g: t.groupId || TAB_GROUP_ID_NONE, a: !!t.audible, m: !!t.muted, wc: t.view.webContents });
     });
     const groups = new Map();
     for (const g of w.tabs.groups.values()) groups.set(g.id, this._group(g, w));
@@ -206,7 +206,8 @@ class ExtApis {
     for (const [id, o] of before.groups) if (!groups.has(id)) this.emit('tabGroups.onRemoved', o);
     for (const [id, n] of tabs) {
       const o = before.tabs.get(id);
-      if (o && (o.pinned !== n.pinned || o.g !== n.g)) n.wc.emit('tab-updated');
+      // the library's copy of a tab only refreshes on navigation events: sound and mute too
+      if (o && (o.pinned !== n.pinned || o.g !== n.g || o.a !== n.a || o.m !== n.m)) n.wc.emit('tab-updated');
     }
     const common = [...tabs.keys()].filter((id) => before.tabs.has(id)).sort((a, b) => tabs.get(a).i - tabs.get(b).i);
     const keep = steady(common.map((id) => before.tabs.get(id).i));
@@ -465,7 +466,25 @@ class ExtApis {
     const m = this.mediaFor.get(wc.id);
     if (!m || m.until < Date.now() || m.left < 1) { this.mediaFor.delete(wc.id); return false; }
     if (--m.left < 1) this.mediaFor.delete(wc.id);
+    if (m.target) setTimeout(() => this._quietWhileCaptured(wc), 1000);
     return true;
+  }
+
+  // As in Chrome, a captured tab stops playing its own sound: the extension plays what it
+  // captured (louder, filtered…), so it isn't heard twice. Muting the tab leaves the captured
+  // stream alone (measured). The tab's own mute setting comes back when the capture ends.
+  _quietWhileCaptured(wc) {
+    if (wc.isDestroyed() || wc._trimCaptureMute || !wc.isBeingCaptured()) return;
+    wc._trimCaptureMute = true;
+    wc.setAudioMuted(true);
+    const timer = setInterval(() => {
+      if (wc.isDestroyed()) { clearInterval(timer); return; }
+      if (wc.isBeingCaptured()) return;
+      clearInterval(timer);
+      wc._trimCaptureMute = false;
+      const hit = this._hit(wc.id);
+      wc.setAudioMuted(!!(hit && hit.t.muted));
+    }, 1000);
   }
 
   // ------------------------------------------------------------ identity
@@ -707,7 +726,7 @@ const SPEC = {
     if (!tk.real.has(c.sender.id)) tk.real.set(c.sender.id, hit.wc.getMediaSourceId(c.sender));
     const until = Date.now() + 10000;
     this.mediaFor.set(c.sender.id, { until, left: 2 });
-    this.mediaFor.set(hit.wc.id, { until, left: 2 });
+    this.mediaFor.set(hit.wc.id, { until, left: 2, target: true });
     return tk.real.get(c.sender.id);
   } },
   'tabCapture.getCapturedTabs': { perm: 'tabCapture', fn() { return []; } },
@@ -851,6 +870,21 @@ const SPEC = {
     return { lastModified: Math.floor((e.at || 0) / 1000), tab: t && t.view ? this._details(t.view.webContents) : undefined };
   } },
   'sessions.getDevices': { perm: 'sessions', fn() { return []; } },
+
+  // ---------------------------------------------------------------- system.display
+  // (Electron's own answers "System display API is not available" in service workers)
+  'system.display.getInfo': { perm: 'system.display', fn() {
+    const primary = screen.getPrimaryDisplay().id;
+    return screen.getAllDisplays().map((d) => ({
+      id: String(d.id), name: d.label || '', mirroringSourceId: '', mirroringDestinationIds: [], isPrimary: d.id === primary, isInternal: !!d.internal, isEnabled: true,
+      isUnified: false, dpiX: Math.round(96 * d.scaleFactor), dpiY: Math.round(96 * d.scaleFactor), rotation: d.rotation || 0,
+      bounds: { left: d.bounds.x, top: d.bounds.y, width: d.bounds.width, height: d.bounds.height },
+      overscan: { left: 0, top: 0, right: 0, bottom: 0 },
+      workArea: { left: d.workArea.x, top: d.workArea.y, width: d.workArea.width, height: d.workArea.height },
+      modes: [], hasTouchSupport: d.touchSupport === 'available', hasAccelerometerSupport: false, availableDisplayZoomFactors: [1], displayZoomFactor: 1,
+    }));
+  } },
+  'system.display.getDisplayLayout': { perm: 'system.display', fn() { return []; } },
 
   // ---------------------------------------------------------------- search
   'search.query': { perm: 'search', fn(c, o) {

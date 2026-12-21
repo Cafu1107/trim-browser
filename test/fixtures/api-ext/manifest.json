@@ -4,5 +4,5 @@
   "version": "1.0",
   "action": { "default_title": "API test" },
   "background": { "service_worker": "sw.js" },
-  "permissions": ["tabs", "tabGroups", "tabCapture", "downloads", "bookmarks", "history", "sessions", "search", "identity", "storage"]
+  "permissions": ["tabs", "tabGroups", "tabCapture", "downloads", "bookmarks", "history", "sessions", "search", "identity", "storage", "system.display"]
 }

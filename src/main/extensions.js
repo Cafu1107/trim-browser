@@ -6,7 +6,7 @@
 // and updates them. Trim asks before every install and draws the toolbar buttons itself.
 const fs = require('fs');
 const path = require('path');
-const { app, dialog, session, ipcMain } = require('electron');
+const { app, dialog, session, ipcMain, BrowserWindow, screen } = require('electron');
 const { ElectronChromeExtensions } = require('electron-chrome-extensions');
 const webStore = require('electron-chrome-web-store');
 const { ExtApis } = require('./extapis');
@@ -132,15 +132,19 @@ class Extensions {
       },
       createWindow: async (details) => {
         const urls = [].concat(details.url || []);
+        if (details.type === 'popup' || details.type === 'panel') return this._popupWindow(details, urls[0]);
         const w = await this.openWindow(urls);
         return w.win;
       },
       removeWindow: (win) => {
         const w = this.windows().find((x) => x.win === win);
         if (w) w.win.close();
+        else if (this.popups && this.popups.has(win) && !win.isDestroyed()) win.close();
       },
       assignTabDetails: (details, wc) => { if (this.apis) this.apis.tabDetails(details, wc); },
     });
+    // windows.update: the library only handles `state`; focus and size/position too
+    this.ext.ctx.router.handle('windows.update', (_event, windowId, props = {}) => this._updateWindow(windowId, props));
     // after the library's own preload (registered by the constructor above)
     for (const type of ['frame', 'service-worker']) ses.registerPreloadScript({ id: `trim-ext-late-${type}`, type, filePath: EXT_PRELOAD_LATE });
     this.apis = new ExtApis(this, { ...this.deps, downloads: () => this.profile.downloads });
@@ -165,6 +169,56 @@ class Extensions {
     for (const w of this.windows()) w.tabs.tabs.forEach((t) => t.view && this.addTab(t.view.webContents, w.win));
     for (const w of this.windows()) if (w.tabs.active && w.tabs.active.view) this.selectTab(w.tabs.active.view.webContents);
     this.changed();
+  }
+
+  // chrome.windows.create({ type: 'popup' }): a small window with just the page, the size and
+  // place asked for (kept on screen), as Chrome's popup windows (volume boosters, wallets…).
+  _popupWindow(details, url) {
+    const area = screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea;
+    const num = (v, lo, hi, d) => (Number.isFinite(v) ? Math.max(lo, Math.min(hi, Math.round(v))) : d);
+    const width = num(details.width, 120, area.width, 500);
+    const height = num(details.height, 120, area.height, 600);
+    const x = num(details.left, area.x, area.x + area.width - width, Math.round(area.x + (area.width - width) / 2));
+    const y = num(details.top, area.y, area.y + area.height - height, Math.round(area.y + (area.height - height) / 2));
+    const win = new BrowserWindow({
+      x, y, width, height, useContentSize: true, show: false, autoHideMenuBar: true, backgroundColor: '#ffffff', title: '',
+      webPreferences: { session: this.session, sandbox: true, contextIsolation: true, nodeIntegration: false },
+    });
+    win.setMenuBarVisibility(false);
+    // the frame comes on top of the asked content size: keep the whole window on screen
+    const ob = win.getBounds();
+    const nx = Math.max(area.x, Math.min(ob.x, area.x + area.width - ob.width));
+    const ny = Math.max(area.y, Math.min(ob.y, area.y + area.height - ob.height));
+    if (nx !== ob.x || ny !== ob.y) win.setPosition(nx, ny);
+    const wc = win.webContents;
+    // never Trim's own pages (they carry the internal API)
+    wc.on('will-navigate', (e) => { if (/^trim:/i.test(e.url)) e.preventDefault(); });
+    wc.on('will-redirect', (e) => { if (/^trim:/i.test(e.url)) e.preventDefault(); });
+    if (!this.popups) this.popups = new Set();
+    this.popups.add(win);
+    win.on('closed', () => this.popups.delete(win));
+    win.once('ready-to-show', () => { if (details.focused === false) win.showInactive(); else win.show(); });
+    // the page is a tab of that window for chrome.tabs (tabs.getCurrent, windows.get…)
+    this._quietly(() => this.ext.addTab(wc, win));
+    // the library noted the window before the tab's details existed: note it again, with its tab
+    try { this.ext.api.tabs.getTabDetails(wc); this.ext.api.windows.createWindowDetails(win); } catch { /* closed already */ }
+    if (url && !/^trim:/i.test(url)) wc.loadURL(url).catch(() => {});
+    return win;
+  }
+
+  _updateWindow(windowId, p) {
+    const win = this.ext.api.windows.getWindowFromId(windowId);
+    if (!win || win.isDestroyed()) return undefined;
+    if (p.state === 'minimized') win.minimize();
+    else if (p.state === 'maximized') win.maximize();
+    else if (p.state === 'fullscreen') win.setFullScreen(true);
+    else if (p.state === 'normal') { if (win.isFullScreen()) win.setFullScreen(false); if (win.isMinimized() || win.isMaximized()) win.restore(); }
+    const b = win.getBounds();
+    const want = { x: Number.isFinite(p.left) ? Math.round(p.left) : b.x, y: Number.isFinite(p.top) ? Math.round(p.top) : b.y, width: Number.isFinite(p.width) ? Math.max(120, Math.round(p.width)) : b.width, height: Number.isFinite(p.height) ? Math.max(120, Math.round(p.height)) : b.height };
+    if (want.x !== b.x || want.y !== b.y || want.width !== b.width || want.height !== b.height) win.setBounds(want);
+    if (p.focused === true) { if (win.isMinimized()) win.restore(); win.show(); win.focus(); } else if (p.focused === false) win.blur();
+    if (typeof p.drawAttention === 'boolean') win.flashFrame(p.drawAttention);
+    return this.ext.api.windows.createWindowDetails(win);
   }
 
   // The library sizes popups from the page's preferred size. Two things broke popups that

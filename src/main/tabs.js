@@ -771,7 +771,8 @@ class TabManager {
   setMuted(tab, muted) {
     if (!tab || !tab.view) return;
     tab.muted = muted;
-    tab.view.webContents.setAudioMuted(muted);
+    // while an extension captures the tab its own sound stays off (extapis.js)
+    if (!tab.view.webContents._trimCaptureMute) tab.view.webContents.setAudioMuted(muted);
     this.host.changed();
   }
 

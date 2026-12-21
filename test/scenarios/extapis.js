@@ -195,9 +195,13 @@ module.exports = async ({ api, wait, waitFor, log, run }) => {
       return tr.readyState + ' ' + peak.toFixed(3);
     } catch (e) { return 'error ' + e.name + ': ' + e.message; }`);
     log('tab capture', level);
-    assert(/^live /.test(level) && Number(level.split(' ')[1]) > 0.05, `captured the tab's sound (${level})`);
+    // the tab itself goes quiet while captured (the extension plays it), and comes back after
+    await waitFor(() => music.view.webContents.isAudioMuted(), 'captured tab quiet', 5000);
+    assert(!music.muted, "the tab's own mute setting is untouched");
+    assert(Number(await js(`const ac = new AudioContext(); const an = ac.createAnalyser(); ac.createMediaStreamSource(globalThis.__cap).connect(an); const b = new Float32Array(an.fftSize); let p = 0; for (let i = 0; i < 20; i++) { await new Promise((r) => setTimeout(r, 50)); an.getFloatTimeDomainData(b); for (const v of b) p = Math.max(p, Math.abs(v)); } ac.close(); return p;`)) > 0.05, 'the capture still has the sound');
     assert(/Invalid stream id/.test(await err("await navigator.mediaDevices.getUserMedia({ audio: { mandatory: { chromeMediaSource: 'tab', chromeMediaSourceId: 'trimtab:made-up' } } })")), 'made-up ids refused');
     await js('globalThis.__cap.getTracks().forEach((t) => t.stop())');
+    await waitFor(() => !music.view.webContents.isAudioMuted(), 'sound back after the capture', 6000);
 
     // ---------------------------------------------------------------- identity
     const redirect = await js("return chrome.identity.getRedirectURL('cb')");
@@ -205,6 +209,28 @@ module.exports = async ({ api, wait, waitFor, log, run }) => {
     const authed = await js(`return chrome.identity.launchWebAuthFlow({ url: '${base}/auth', interactive: true })`);
     assert(authed === `https://${extId}.chromiumapp.org/cb?code=42`, `launchWebAuthFlow ${authed}`);
     assert(/not signed in/.test(await err('await chrome.identity.getAuthToken({ interactive: false })')), 'no Google tokens');
+
+    // ---------------------------------------------------------------- popup windows + screen info
+    const disp = await js('return chrome.system.display.getInfo()');
+    assert(disp.length >= 1 && disp.some((d) => d.isPrimary) && disp[0].workArea.width > 0, 'system.display.getInfo');
+    const nTrim = api.windows.length;
+    const pop = await js(`return chrome.windows.create({ type: 'popup', url: '/page.html?popup', width: 340, height: 480, left: 99999, top: 20 })`);
+    assert(api.windows.length === nTrim, 'a popup is not a Trim window');
+    const { BrowserWindow, screen } = require('electron');
+    const pw = BrowserWindow.fromId(pop.id);
+    assert(pw, 'popup window');
+    await waitFor(() => pw.webContents.getURL().includes('page.html?popup'), 'popup shows the page', 5000);
+    const [cw, ch] = pw.getContentSize();
+    assert(cw === 340 && ch === 480, `content size as asked ${cw}x${ch}`);
+    const b = pw.getBounds();
+    const area = screen.getDisplayMatching(b).workArea;
+    assert(b.x + b.width <= area.x + area.width && b.x >= area.x, `kept on screen ${JSON.stringify(b)}`);
+    assert(pop.tabs && pop.tabs.length === 1, 'its page is the window\'s tab');
+    await js(`await chrome.windows.update(${pop.id}, { width: 400, height: 500, left: ${area.x + 10}, top: ${area.y + 10} })`);
+    const b2 = pw.getBounds();
+    assert(b2.width === 400 && b2.height === 500 && b2.x === area.x + 10, `windows.update size + place ${JSON.stringify(b2)}`);
+    await js(`await chrome.windows.remove(${pop.id})`);
+    await waitFor(() => pw.isDestroyed(), 'popup closed');
 
     // ---------------------------------------------------------------- only the extension itself
     const foreign = await pages[0].view.webContents.executeJavaScript('typeof chrome === "object" && chrome.bookmarks ? "visible" : "hidden"');

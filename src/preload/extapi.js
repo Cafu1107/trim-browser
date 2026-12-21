@@ -160,6 +160,17 @@ if (isExtension && process.contextIsolated && 'executeInMainWorld' in contextBri
         getRedirectURL: (p) => `https://${id}.chromiumapp.org/${String(p || '').replace(/^\/+/, '')}`,
       });
 
+      // chrome.system.display: Electron's fails in service workers ("not available")
+      if (perms.has('system.display')) {
+        const sys = chrome.system || {};
+        const nd = sys.display || {};
+        const display = { onDisplayChanged: nd.onDisplayChanged || event('system.display.onDisplayChanged'), getInfo: call('system.display.getInfo'), getDisplayLayout: call('system.display.getDisplayLayout') };
+        const merged = {};
+        for (const k of ['cpu', 'memory', 'storage']) { try { if (sys[k]) merged[k] = sys[k]; } catch { /* not there */ } }
+        merged.display = display;
+        try { Object.defineProperty(chrome, 'system', { value: merged, enumerable: true, configurable: true }); } catch { /* native stays */ }
+      }
+
       // tabCapture's stream ids are Trim's own; the page's getUserMedia trades them for
       // Electron's, made for this very page.
       const md = typeof navigator !== 'undefined' && navigator.mediaDevices;
