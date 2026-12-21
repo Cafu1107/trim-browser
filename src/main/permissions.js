@@ -47,7 +47,8 @@ function describe(permission, details) {
   return k ? { names: [k[0]], prompt: k[1] } : null;
 }
 
-function install(session, { getWindow, t, sites, protectedContent = () => false }) {
+// allowMedia(wc): an extension page starting a tab capture it was given (chrome.tabCapture)
+function install(session, { getWindow, t, sites, protectedContent = () => false, allowMedia = () => false }) {
   // Non-web origins (file:, ...) have no site to save under; their remembered decisions last
   // until the app quits.
   const temp = new Map();
@@ -68,6 +69,8 @@ function install(session, { getWindow, t, sites, protectedContent = () => false 
     if (AUTO_ALLOW.has(permission)) return callback(true);
     // protected video (EME / Widevine): on for every site like in Chrome, unless switched off
     if (permission === 'mediaKeySystem') return callback(!!protectedContent());
+    // a tab's sound or picture for an extension (chrome.tabCapture)
+    if (permission === 'display-capture' && allowMedia(wc, details)) return callback(true);
     const need = describe(permission, details);
     if (!need) return callback(false);
     const url = details.requestingUrl || wc.getURL();
@@ -94,7 +97,7 @@ function install(session, { getWindow, t, sites, protectedContent = () => false 
     callback(allow);
   });
 
-  session.setPermissionCheckHandler((_wc, permission, requestingOrigin, details) => {
+  session.setPermissionCheckHandler((wc, permission, requestingOrigin, details) => {
     if (AUTO_ALLOW.has(permission)) return true;
     if (permission === 'mediaKeySystem') return !!protectedContent();
     if (permission === 'media') {

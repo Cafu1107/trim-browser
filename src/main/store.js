@@ -61,7 +61,11 @@ class History {
     this.max = max;
     this.map = new Map();
     for (const e of store.data.entries || []) if (e && e.url) this.map.set(e.url, e);
+    this.listeners = new Set(); // fn(kind, data): 'visit' entry | 'removed' urls | 'cleared'
   }
+
+  onEvent(fn) { this.listeners.add(fn); }
+  _tell(kind, data) { for (const fn of this.listeners) { try { fn(kind, data); } catch (err) { console.error('history listener:', err); } } }
 
   visit(url, title, favicon) {
     if (!/^https?:/i.test(url)) return;
@@ -74,6 +78,7 @@ class History {
     this.map.set(url, e);
     if (this.map.size > this.max) this.map.delete(this.map.keys().next().value);
     this._persist();
+    this._tell('visit', e);
   }
 
   update(url, patch) {
@@ -156,14 +161,16 @@ class History {
 
   remove(urls) {
     let n = 0;
-    for (const u of urls) if (this.map.delete(u)) n++;
-    if (n) this._persist();
+    const gone = [];
+    for (const u of urls) if (this.map.delete(u)) { n++; gone.push(u); }
+    if (n) { this._persist(); this._tell('removed', gone); }
     return n;
   }
 
   clear() {
     this.map.clear();
     this._persist();
+    this._tell('cleared', null);
   }
 
   get size() { return this.map.size; }

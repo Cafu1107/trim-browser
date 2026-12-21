@@ -794,6 +794,7 @@
   "ext.pNotifications": "Mostrar notificaciones",
   "ext.pDebugger": "Acceder a páginas con el depurador",
   "ext.pProxy": "Cambiar la configuración del proxy",
+  "ext.pTabCapture": "Capturar el sonido y la imagen de tus pestañas",
   "split.divider": "Arrastra para cambiar el tamaño · Doble clic para centrar",
 
   "pw.title": "Contraseñas",

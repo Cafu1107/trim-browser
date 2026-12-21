@@ -9,6 +9,7 @@ const path = require('path');
 const { app, dialog, session, ipcMain } = require('electron');
 const { ElectronChromeExtensions } = require('electron-chrome-extensions');
 const webStore = require('electron-chrome-web-store');
+const { ExtApis } = require('./extapis');
 
 // The store unpacks an extension into a temp folder, then renames it into place. On Windows a
 // virus scanner still reading the new files makes that rename fail (EPERM/EBUSY) for a moment,
@@ -28,8 +29,10 @@ if (process.platform === 'win32' && !fs.promises.rename.__trimRetry) {
 }
 
 const STORE = 'https://chromewebstore.google.com/category/extensions';
-const SIDE_PANEL_PRELOAD = path.join(__dirname, '..', 'preload', 'sidepanel.js');
-const sidePanelOwners = new WeakMap(); // session -> Extensions (one IPC handler for all)
+// Trim's chrome.* additions: one preload before the library's (new namespaces) and one after (filling in its stubs)
+const EXT_PRELOAD = path.join(__dirname, '..', 'preload', 'extapi.js');
+const EXT_PRELOAD_LATE = path.join(__dirname, '..', 'preload', 'extapi-late.js');
+const apiOwners = new WeakMap(); // session -> Extensions (one IPC handler for all)
 // A side panel page inside the extension: a relative path without tricks.
 const cleanPanelPath = (p) => (typeof p === 'string' && p.length <= 512 && !/^[a-z][a-z0-9+.-]*:|^\/\/|\.\.|\\/i.test(p) ? p.replace(/^\/+/, '') : null);
 
@@ -39,6 +42,7 @@ const PERM_KEYS = {
   downloads: 'ext.pDownloads', clipboardRead: 'ext.pClipboard', clipboardWrite: 'ext.pClipboard', nativeMessaging: 'ext.pNative',
   webRequest: 'ext.pRequests', declarativeNetRequest: 'ext.pRequests', privacy: 'ext.pPrivacy', management: 'ext.pManagement',
   geolocation: 'ext.pLocation', notifications: 'ext.pNotifications', debugger: 'ext.pDebugger', proxy: 'ext.pProxy',
+  tabCapture: 'ext.pTabCapture', sessions: 'ext.pHistory', topSites: 'ext.pHistory',
 };
 
 function permissionLines(manifest, t) {
@@ -54,7 +58,8 @@ function permissionLines(manifest, t) {
 
 class Extensions {
   // profile: the normal profile; windows(): its open Window objects; openWindow(urls): a new one.
-  constructor(profile, { windows, openWindow, t, changed }) {
+  // deps (for the chrome.* APIs in extapis.js): { bookmarks, history, searchEngine() }
+  constructor(profile, { windows, openWindow, t, changed, deps = {} }) {
     this.profile = profile;
     this.session = profile.session;
     this.windows = windows;
@@ -63,6 +68,7 @@ class Extensions {
     this.changed = changed;
     this.dir = path.join(app.getPath('userData'), 'Extensions');
     this.ready = false;
+    this.deps = deps;
   }
 
   _windowOf(wc) {
@@ -80,27 +86,27 @@ class Extensions {
 
   async start() {
     const ses = this.session;
-    // chrome.sidePanel: registered before the library's preload, which freezes chrome.*
-    for (const type of ['frame', 'service-worker']) ses.registerPreloadScript({ id: `trim-side-panel-${type}`, type, filePath: SIDE_PANEL_PRELOAD });
-    sidePanelOwners.set(ses, this);
+    // Trim's chrome.* additions: registered before the library's preload, which freezes chrome.*
+    for (const type of ['frame', 'service-worker']) ses.registerPreloadScript({ id: `trim-ext-${type}`, type, filePath: EXT_PRELOAD });
+    apiOwners.set(ses, this);
     if (process.env.TRIM_DEBUG_EXT) ses.on('preload-error', (_e, file, err) => console.log('[preload-error]', file, err && err.message));
     if (process.env.TRIM_DEBUG_EXT) {
       ses.serviceWorkers.on('console-message', (_e, m) => console.log('[sw-console]', m.level, String(m.message).slice(0, 300), m.sourceUrl ? m.sourceUrl.slice(-40) + ':' + m.lineNumber : ''));
       app.on('web-contents-created', (_e, wc) => wc.on('console-message', (ev) => { const u = wc.getURL(); if (u.startsWith('chrome-extension://')) console.log('[page-console]', u.slice(19, 80), ev.level, String(ev.message).slice(0, 300)); }));
     }
     const handler = (e, id, fn, arg) => {
-      const owner = sidePanelOwners.get(e.type === 'service-worker' ? e.session : e.sender.session);
-      return owner ? owner.sidePanelCall(e, id, fn, arg) : null;
+      const owner = apiOwners.get(e.type === 'service-worker' ? e.session : e.sender.session);
+      return owner ? owner.apiCall(e, id, fn, arg) : null;
     };
     // pages ask through ipcMain, service workers through their own ipc (hooked as they start)
-    if (!Extensions.sidePanelIpc) { Extensions.sidePanelIpc = true; ipcMain.handle('trim:side-panel', handler); }
+    if (!Extensions.apiIpc) { Extensions.apiIpc = true; ipcMain.handle('trim:ext', handler); }
     const hooked = new WeakSet();
     ses.serviceWorkers.on('running-status-changed', ({ runningStatus, versionId }) => {
       if (runningStatus !== 'starting') return;
       const sw = ses.serviceWorkers.getWorkerFromVersionID(versionId);
       if (!sw || hooked.has(sw) || !String(sw.scope || '').startsWith('chrome-extension://')) return;
       hooked.add(sw);
-      try { sw.ipc.handle('trim:side-panel', handler); } catch { /* already there */ }
+      try { sw.ipc.handle('trim:ext', handler); } catch { /* already there */ }
     });
     this.ext = new ElectronChromeExtensions({
       session: ses,
@@ -133,11 +139,11 @@ class Extensions {
         const w = this.windows().find((x) => x.win === win);
         if (w) w.win.close();
       },
-      assignTabDetails: (details, wc) => {
-        const hit = this._windowOf(wc);
-        if (hit) details.pinned = !!hit.tab.pinned;
-      },
+      assignTabDetails: (details, wc) => { if (this.apis) this.apis.tabDetails(details, wc); },
     });
+    // after the library's own preload (registered by the constructor above)
+    for (const type of ['frame', 'service-worker']) ses.registerPreloadScript({ id: `trim-ext-late-${type}`, type, filePath: EXT_PRELOAD_LATE });
+    this.apis = new ExtApis(this, { ...this.deps, downloads: () => this.profile.downloads });
     // Extension icons (crx://): the toolbar lives in the default session and names this
     // profile's partition in the URL; trim://settings lives in the profile's session.
     ElectronChromeExtensions.handleCRXProtocol(ses);
@@ -271,6 +277,7 @@ class Extensions {
   // onClicked; a right click shows the extension's own menu.
   activate(w, { id, rect, context }) {
     // "open the panel on a click" (chrome.sidePanel.setPanelBehavior): the side panel, no popup
+    if (w.tabs.active && w.tabs.active.view && this.apis) this.apis.grant(id, w.tabs.active.view.webContents);
     if (!context && this.panelState(id).openOnClick && this.openSidePanel(id, w)) return;
     if (!this.ext || !w.tabs.active || !w.tabs.active.view) return;
     const tabId = w.tabs.active.view.webContents.id;
@@ -310,11 +317,23 @@ class Extensions {
     return true;
   }
 
-  // chrome.sidePanel.* from an extension's worker or pages (src/preload/sidepanel.js).
-  sidePanelCall(e, id, fn, arg) {
-    if (process.env.TRIM_DEBUG_EXT) console.log('[side-panel]', e.type, id, fn, JSON.stringify(arg), e.type === 'service-worker' ? e.serviceWorker && e.serviceWorker.scope : e.senderFrame && e.senderFrame.url);
+  // After a window changed: extensions hear about moved, pinned and grouped tabs.
+  sync(w) { if (this.ready && this.apis) this.apis.sync(w); }
+
+  // Calls from an extension's worker or pages (src/preload/extapi.js): chrome.sidePanel.* by
+  // bare name, the other APIs as "namespace.function" with an argument list (extapis.js).
+  apiCall(e, id, fn, arg) {
+    if (process.env.TRIM_DEBUG_EXT) console.log('[ext-api]', e.type, id, fn, JSON.stringify(arg).slice(0, 200), e.type === 'service-worker' ? e.serviceWorker && e.serviceWorker.scope : e.senderFrame && e.senderFrame.url);
     if (typeof id !== 'string' || !/^[a-p]{32}$/.test(id) || !this.session.extensions.getExtension(id)) return null;
     // only the extension itself
+    const from = e.type === 'service-worker' ? (e.serviceWorker && e.serviceWorker.scope) : (e.senderFrame && e.senderFrame.url);
+    if (!String(from || '').startsWith(`chrome-extension://${id}/`)) return null;
+    if (typeof fn === 'string' && fn.includes('.')) return this.apis ? this.apis.call(this.session.extensions.getExtension(id), e, fn, arg) : { e: 'Extensions are starting' };
+    return this.sidePanelCall(e, id, fn, arg);
+  }
+
+  sidePanelCall(e, id, fn, arg) {
+    if (typeof id !== 'string' || !/^[a-p]{32}$/.test(id) || !this.session.extensions.getExtension(id)) return null;
     const from = e.type === 'service-worker' ? (e.serviceWorker && e.serviceWorker.scope) : (e.senderFrame && e.senderFrame.url);
     if (!String(from || '').startsWith(`chrome-extension://${id}/`)) return null;
     const st = this.panelState(id);

@@ -31,12 +31,48 @@ class Downloads {
     this.finished = finished;
     this.options = options;
     this._n = 0;
+    this.expected = []; // downloads an extension asked for (chrome.downloads.download)
+    this.watchers = new Set(); // fn(kind, d): 'created' | 'changed' | 'erased'
     session.on('will-download', (_e, item) => this._add(item));
   }
 
+  watch(fn) { this.watchers.add(fn); return () => this.watchers.delete(fn); }
+  _tell(kind, d) { for (const fn of this.watchers) { try { fn(kind, d); } catch (err) { console.error('downloads watcher:', err); } } }
+
+  // An extension starts a download: the next one for this address gets its options.
+  // req: { url, rel (safe relative path parts or null), saveAs, conflict, by (extension id) }
+  // -> resolves with the entry once it is in the list.
+  expect(req, ms = 30000) {
+    return new Promise((resolve, reject) => {
+      const x = { ...req, resolve, reject };
+      x.timer = setTimeout(() => { this.expected = this.expected.filter((y) => y !== x); reject(new Error('Download failed to start')); }, ms);
+      this.expected.push(x);
+    });
+  }
+
+  _claim(item) {
+    const chain = (item.getURLChain && item.getURLChain()) || [];
+    const urls = new Set([item.getURL(), ...chain]);
+    const i = this.expected.findIndex((x) => urls.has(x.url));
+    if (i < 0) return null;
+    const [x] = this.expected.splice(i, 1);
+    clearTimeout(x.timer);
+    return x;
+  }
+
   _add(item) {
-    const { dir, ask } = this.options() || {};
-    const target = uniquePath(folderFor(dir), item.getFilename());
+    const { dir, ask: askAlways } = this.options() || {};
+    const exp = this._claim(item);
+    let target;
+    if (exp && exp.rel) {
+      // a file name the extension chose, inside the download folder (subfolders allowed)
+      const want = path.join(folderFor(dir), ...exp.rel);
+      try { fs.mkdirSync(path.dirname(want), { recursive: true }); } catch { /* falls back below */ }
+      target = exp.conflict === 'overwrite' ? want : uniquePath(path.dirname(want), path.basename(want));
+    } else target = uniquePath(folderFor(dir), item.getFilename());
+    let ask = askAlways;
+    if (exp && typeof exp.saveAs === 'boolean') ask = exp.saveAs;
+    if (exp && exp.conflict === 'prompt' && fs.existsSync(target)) ask = true;
     // Asking: Chromium shows the save dialog (cancel = the download is cancelled); the entry
     // stays out of the list until a place is chosen.
     if (ask) item.setSaveDialogOptions({ defaultPath: target });
@@ -51,6 +87,8 @@ class Downloads {
       total: item.getTotalBytes(),
       state: 'progressing',
       started: Date.now(),
+      mime: item.getMimeType() || '',
+      by: exp ? exp.by : null,
     };
     this.list.unshift(d);
     this.items.set(d.id, item);
@@ -58,6 +96,7 @@ class Downloads {
       const old = this.list.pop();
       this.items.delete(old.id);
     }
+    if (exp) exp.resolve(d);
     const placed = () => {
       if (!d.pending) return;
       const p = item.getSavePath();
@@ -66,13 +105,16 @@ class Downloads {
       d.path = p;
       d.name = path.basename(p);
       this.started(d);
+      this._tell('created', d);
     };
     item.on('updated', (_e, state) => {
       placed();
       d.received = item.getReceivedBytes();
       d.total = item.getTotalBytes();
       d.state = state === 'interrupted' ? 'interrupted' : item.isPaused() ? 'paused' : 'progressing';
+      d.canResume = item.canResume();
       this.changed();
+      if (!d.pending) this._tell('changed', d);
     });
     item.once('done', (_e, state) => {
       placed();
@@ -84,12 +126,15 @@ class Downloads {
       }
       d.received = item.getReceivedBytes();
       d.state = state; // completed | cancelled | interrupted
+      d.ended = Date.now();
+      d.canResume = false;
       this.items.delete(d.id);
       this.changed();
+      this._tell('changed', d);
       if (state === 'completed' && this.finished) this.finished(d);
     });
     this.changed();
-    if (!d.pending) this.started(d);
+    if (!d.pending) { this.started(d); this._tell('created', d); }
   }
 
   action(id, what) {
@@ -105,12 +150,25 @@ class Downloads {
       if (item) item.cancel();
       this.list = this.list.filter((x) => x.id !== id);
       this.changed();
+      this._tell('erased', d);
     }
   }
 
   clearFinished() {
+    const gone = this.list.filter((d) => !(d.state === 'progressing' || d.state === 'paused'));
     this.list = this.list.filter((d) => d.state === 'progressing' || d.state === 'paused');
     this.changed();
+    for (const d of gone) this._tell('erased', d);
+  }
+
+  // Out of the list, the file stays (chrome.downloads.erase); only finished downloads.
+  erase(id) {
+    const d = this.list.find((x) => x.id === id);
+    if (!d || d.state === 'progressing' || d.state === 'paused') return false;
+    this.list = this.list.filter((x) => x !== d);
+    this.changed();
+    this._tell('erased', d);
+    return true;
   }
 
   snapshot() {

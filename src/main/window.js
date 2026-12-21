@@ -488,6 +488,7 @@ class Window {
       if (!this.win) return;
       this.send('state', this.buildState());
       this.core.saveSession();
+      if (this.profile.extensions) this.profile.extensions.sync(this);
     });
   }
 

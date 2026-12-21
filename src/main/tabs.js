@@ -672,6 +672,17 @@ class TabManager {
     this.host.changed();
   }
 
+  // The whole group to `index` (in the strip without the group; -1 = the end), for
+  // chrome.tabGroups.move. Never into another group or between pinned tabs.
+  moveGroup(gid, index) {
+    const run = this._runOf(gid);
+    if (!run.length) return false;
+    for (const t of run) this.tabs.splice(this.indexOf(t), 1);
+    this._place(run, index < 0 ? this.tabs.length : index);
+    this.host.changed();
+    return true;
+  }
+
   newTabInGroup(gid) {
     const run = this._runOf(gid);
     if (!run.length) return null;

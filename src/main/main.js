@@ -138,6 +138,7 @@ function createProfile(isPrivate) {
     t: i18n.t,
     sites: profile.sites,
     protectedContent: () => S().protectedContent,
+    allowMedia: (wc) => !!(profile.extensions && profile.extensions.apis && profile.extensions.apis.allowMedia(wc)),
   });
   return profile;
 }
@@ -1251,6 +1252,7 @@ async function start() {
     openWindow: async (urls) => openWindow({ urls: urls.length ? urls : undefined }),
     t: i18n.t,
     changed: () => windowsOf(normalProfile).forEach((w) => w.changed()),
+    deps: { bookmarks, history: stores.historyIndex, searchEngine: () => S().searchEngine },
   });
   normalProfile.extensions.start().catch((e) => console.error('extensions:', e));
   if (stores.stats.data.pendingClear) await clearOnExit();
