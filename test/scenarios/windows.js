@@ -68,5 +68,18 @@ module.exports = async ({ api, wait, waitFor, log, shot }) => {
   await waitFor(() => api.windows.length === 1, 'closed 2 windows');
   await wait(1500);
   assert(savedWindows().length === 1, `1 window left in session (${savedWindows().length})`);
+
+  // --- a page that closes itself (window.close()) takes its tab with it
+  const opener = w1.tabs.create('about:blank');
+  await waitFor(() => opener.view && !opener.view.webContents.isLoading(), 'opener loaded');
+  const known = new Set(w1.tabs.tabs);
+  await opener.view.webContents.executeJavaScript('window.open("about:blank", "_blank"); 1', true);
+  await waitFor(() => w1.tabs.tabs.some((t) => !known.has(t)), 'the page opened a tab');
+  const child = w1.tabs.tabs.find((t) => !known.has(t));
+  await waitFor(() => child.view && !child.view.webContents.isLoading(), 'opened tab loaded');
+  await child.view.webContents.executeJavaScript('window.close(); 1', true).catch(() => {});
+  await waitFor(() => !w1.tabs.tabs.includes(child), 'the tab went with its page');
+  assert(w1.tabs.tabs.every((t) => !t.view || t.view.webContents), 'no tab left without its page');
+  assert(api.windows.length === 1 && !w1.win.isDestroyed(), 'the window stays');
   log('windows ok');
 };

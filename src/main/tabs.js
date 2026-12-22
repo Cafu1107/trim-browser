@@ -291,6 +291,14 @@ class TabManager {
       wc.loadURL(insecure ? errorPageUrl(insecure, 'https', desc) : errorPageUrl(url, code, desc)).catch(() => {});
     });
 
+    // the page closed itself (window.close(), an extension page done with its question):
+    // the view is left without a page, so the tab goes the normal way (not when the whole
+    // window is closing: its pages go with it)
+    wc.once('destroyed', () => setImmediate(() => {
+      if (this.host.alive && !this.host.alive()) return;
+      if (this.tabs.includes(tab) && tab.view && !tab.view.webContents) this.close(tab.id);
+    }));
+
     wc.on('render-process-gone', (_e, details) => {
       if (details.reason === 'clean-exit') return;
       tab.crashed = true;
@@ -380,7 +388,7 @@ class TabManager {
     if (tab.view) {
       this.host.detach(tab.view);
       this.attached.delete(tab.view);
-      tab.view.webContents.close();
+      if (tab.view.webContents && !tab.view.webContents.isDestroyed()) tab.view.webContents.close();
       tab.view = null;
     }
     if (this.activeId === tab.id) {
@@ -400,7 +408,7 @@ class TabManager {
     for (const t of this.tabs) {
       if (!t.view) continue;
       this.host.detach(t.view);
-      t.view.webContents.close();
+      if (t.view.webContents && !t.view.webContents.isDestroyed()) t.view.webContents.close();
       t.view = null;
     }
     this.tabs = [];

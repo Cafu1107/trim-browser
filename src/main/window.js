@@ -167,8 +167,10 @@ class Window {
 
   _closed() {
     this.panel.dispose();
-    for (const t of this.tabs.tabs) if (t.view && !t.view.webContents.isDestroyed()) t.view.webContents.close();
-    if (!this.ui.webContents.isDestroyed()) this.ui.webContents.close();
+    // a view whose page is already gone has no webContents any more
+    const shut = (v) => { const wc = v && v.webContents; if (wc && !wc.isDestroyed()) wc.close(); };
+    for (const t of this.tabs.tabs) shut(t.view);
+    shut(this.ui);
     this.win = null;
     this.core.windowClosed(this);
   }
@@ -620,6 +622,7 @@ class Window {
   _host() {
     return {
       partition: this.profile.partition,
+      alive: () => !!(this.win && !this.win.isDestroyed()),
       internalBg: () => this.core.colors(this).bg,
       darkFor: (url) => this.core.darkFor(this, url),
       keepAwake: (tab) => this.profile.sites.keepAwake(siteOf(tab.displayUrl || tab.url)),

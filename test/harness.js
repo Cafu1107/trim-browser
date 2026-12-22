@@ -46,6 +46,7 @@ module.exports = async (api) => {
     await waitFor(() => api.win && api.win.isVisible(), 'window visible');
     await wait(400);
     await require(path.join(__dirname, 'scenarios', `${name}.js`))(ctx);
+    if (global.__trimErrors && global.__trimErrors.length) throw new Error(`errors in the main process:\n${global.__trimErrors.join('')}`);
     log('PASS', name);
     result = 'PASS';
   } catch (err) {

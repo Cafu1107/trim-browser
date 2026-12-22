@@ -17,7 +17,8 @@ if (fs.existsSync(seedFile)) {
 // Filter lists are downloaded once and shared by all test runs (each run has a fresh profile).
 const adblockCache = process.env.TRIM_ADBLOCK_CACHE || path.join(os.tmpdir(), 'trim-test-adblock');
 const shots = process.env.TRIM_SHOTS || path.join(__dirname, 'shots');
-const child = spawn(electron, [root], {
+// TRIM_INSPECT=<port> opens the main process to a debugger (to see where it hangs)
+const child = spawn(electron, [...(process.env.TRIM_INSPECT ? [`--inspect=${process.env.TRIM_INSPECT}`] : []), root], {
   stdio: 'inherit',
   env: { ...process.env, TRIM_TEST: '1', TRIM_PROFILE: profile, TRIM_SCENARIO: scenario, TRIM_SHOTS: shots, TRIM_ADBLOCK_CACHE: adblockCache, ...(scenario === 'drm' ? { TRIM_DRM: '1' } : {}) },
 });

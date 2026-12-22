@@ -7,6 +7,23 @@ const os = require('os');
 const { app, BaseWindow, session, protocol, ipcMain, Menu, nativeTheme, webContents, dialog, net, powerMonitor } = require('electron');
 
 if (process.env.TRIM_PROFILE) app.setPath('userData', path.resolve(process.env.TRIM_PROFILE));
+
+// A mistake in the main process must not freeze the browser: Electron's default is a modal
+// error box that stops everything until it is closed. Written to errors.log in the profile
+// (kept small) instead; tests fail on it.
+const caught = (kind) => (err) => {
+  const text = `${new Date().toISOString()} ${kind}: ${err && err.stack ? err.stack : String(err)}\n`;
+  console.error(`[trim] ${kind}:`, err);
+  try {
+    const file = path.join(app.getPath('userData'), 'errors.log');
+    let old = '';
+    try { old = fs.readFileSync(file, 'utf8'); } catch { /* first one */ }
+    fs.writeFileSync(file, (old.length > 64 * 1024 ? old.slice(-32 * 1024) : old) + text);
+  } catch { /* nowhere to write */ }
+  if (process.env.TRIM_TEST) (global.__trimErrors = global.__trimErrors || []).push(text);
+};
+process.on('uncaughtException', caught('uncaught'));
+process.on('unhandledRejection', caught('unhandled rejection'));
 // Own taskbar identity, so Windows groups Trim's windows apart from other Electron apps.
 // Skipped in tests: with an AppUserModelId, desktopCapturer no longer lists the window for screenshots.
 if (process.platform === 'win32' && !process.env.TRIM_TEST) app.setAppUserModelId('io.github.cafu1107.trim');
