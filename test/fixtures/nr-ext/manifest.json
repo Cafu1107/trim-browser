@@ -1,0 +1,9 @@
+{
+  "manifest_version": 3,
+  "name": "Trim net rules test",
+  "version": "1.0",
+  "background": { "service_worker": "sw.js" },
+  "permissions": ["declarativeNetRequest", "webRequest"],
+  "host_permissions": ["http://127.0.0.1/*"],
+  "declarative_net_request": { "rule_resources": [{ "id": "rs1", "enabled": true, "path": "rules.json" }, { "id": "rs2", "enabled": false, "path": "rules2.json" }] }
+}

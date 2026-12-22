@@ -2,7 +2,7 @@
 // chrome.userScripts on web pages (see src/main/userscripts.js): the page's scripts are asked for
 // synchronously while the document is still empty, then each runs when its runAt says: in the
 // page's main world, or in its extension's user script world. A world with messaging gets a
-// small chrome.runtime (sendMessage, id) bridged to the extension; the bridge is exposed in that
+// small chrome.runtime (sendMessage, connect, id) bridged to the extension; the bridge is exposed in that
 // world only, never to the page.
 const { ipcRenderer, webFrame, contextBridge } = require('electron');
 
@@ -11,6 +11,13 @@ if (window === window.top && /^https?:/i.test(location.href)) {
   try { list = ipcRenderer.sendSync('trim:userscripts'); } catch { /* none */ }
   if (Array.isArray(list) && list.length) {
     const ready = new Set();
+    const ports = new Map(); // runtime.connect port id -> { onMessage, onClose } of the user script world
+    ipcRenderer.on('trim:us-port', (_e, portId, kind, msg) => {
+      const p = ports.get(portId);
+      if (!p) return;
+      if (kind === 'msg') p.onMessage(msg);
+      else { ports.delete(portId); p.onClose(); }
+    });
     const prepare = (s) => {
       if (ready.has(s.num)) return;
       ready.add(s.num);
@@ -23,9 +30,19 @@ if (window === window.top && /^https?:/i.test(location.href)) {
         try {
           contextBridge.exposeInIsolatedWorld(s.num, '__trimUserScript', {
             send: (msg) => ipcRenderer.invoke('trim:us-msg', ext, worldId, msg),
+            // runtime.connect: the port's two callbacks stay here, its messages go by IPC
+            connect: (name, onMessage, onClose) => {
+              const portId = crypto.randomUUID();
+              ports.set(portId, { onMessage, onClose });
+              ipcRenderer.send('trim:us-port', 'open', portId, ext, worldId, String(name || ''));
+              return {
+                post: (msg) => { if (ports.has(portId)) ipcRenderer.send('trim:us-port', 'msg', portId, msg); },
+                close: () => { if (ports.delete(portId)) ipcRenderer.send('trim:us-port', 'close', portId); },
+              };
+            },
           });
         } catch { /* already there */ }
-        // chrome.runtime as Chrome gives it to user scripts: sendMessage (promise or callback) and id
+        // chrome.runtime as Chrome gives it to user scripts: sendMessage (promise or callback), connect, id
         const shim = `(() => {
           const b = globalThis.__trimUserScript; try { delete globalThis.__trimUserScript; } catch {}
           if (!b) return;
@@ -36,7 +53,32 @@ if (window === window.top && /^https?:/i.test(location.href)) {
             if (!cb) return p;
             p.then((v) => cb(v), () => cb());
           };
-          const runtime = Object.freeze({ id: ${JSON.stringify(ext)}, sendMessage });
+          const signal = () => {
+            const fns = new Set();
+            return {
+              event: Object.freeze({ addListener(f) { if (typeof f === 'function') fns.add(f); }, removeListener(f) { fns.delete(f); }, hasListener(f) { return fns.has(f); }, hasListeners() { return fns.size > 0; } }),
+              fire: (...v) => { for (const f of [...fns]) { try { f(...v); } catch (err) { console.error(err); } } },
+            };
+          };
+          const connect = (...a) => {
+            const info = a.find((v) => v && typeof v === 'object') || {};
+            const name = info.name === undefined ? '' : String(info.name);
+            const message = signal();
+            const gone = signal();
+            let open = true;
+            let port = null;
+            const h = b.connect(name, (msg) => { if (open) message.fire(msg, port); }, () => { if (open) { open = false; gone.fire(port); } });
+            port = Object.freeze({
+              name,
+              onMessage: message.event,
+              onDisconnect: gone.event,
+              postMessage(msg) { if (!open) throw new Error('Attempting to use a disconnected port object'); h.post(msg); },
+              disconnect() { if (open) { open = false; h.close(); } },
+            });
+            return port;
+          };
+          // onMessage/onConnect: scripts that listen must not break (nothing is sent to them yet)
+          const runtime = Object.freeze({ id: ${JSON.stringify(ext)}, sendMessage, connect, onMessage: signal().event, onConnect: signal().event });
           globalThis.chrome = Object.freeze({ runtime });
           globalThis.browser = globalThis.chrome;
         })();`;

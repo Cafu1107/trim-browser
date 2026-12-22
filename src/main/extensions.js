@@ -34,6 +34,7 @@ const EXT_PRELOAD = path.join(__dirname, '..', 'preload', 'extapi.js');
 const EXT_PRELOAD_LATE = path.join(__dirname, '..', 'preload', 'extapi-late.js');
 const USERSCRIPT_PRELOAD = path.join(__dirname, '..', 'preload', 'userscripts.js');
 const { UserScripts, serve: serveUserScripts } = require('./userscripts');
+const { NetRules } = require('./netrules');
 const apiOwners = new WeakMap(); // session -> Extensions (one IPC handler for all)
 // A side panel page inside the extension: a relative path without tricks.
 const cleanPanelPath = (p) => (typeof p === 'string' && p.length <= 512 && !/^[a-z][a-z0-9+.-]*:|^\/\/|\.\.|\\/i.test(p) ? p.replace(/^\/+/, '') : null);
@@ -154,6 +155,9 @@ class Extensions {
     this.userScripts = new UserScripts(this, path.join(app.getPath('userData'), 'user-scripts.json'));
     serveUserScripts(ses, this.userScripts);
     ses.registerPreloadScript({ id: 'trim-userscripts', type: 'frame', filePath: USERSCRIPT_PRELOAD });
+    // declarativeNetRequest rules and webRequest events, applied from the profile's Shield
+    this.netRules = new NetRules(this, path.join(app.getPath('userData'), 'net-rules.json'));
+    if (this.profile.shield) this.profile.shield.ext = this.netRules;
     // Extension icons (crx://): the toolbar lives in the default session and names this
     // profile's partition in the URL; trim://settings lives in the profile's session.
     ElectronChromeExtensions.handleCRXProtocol(ses);
@@ -161,8 +165,12 @@ class Extensions {
     this.ext.on('browser-action-popup-created', (popup) => this._fitPopup(popup));
     // repaint the toolbar when an extension changes its button (badge, icon, title)
     this.ext.api.browserAction.observers.add({ isDestroyed: () => false, send: () => this.changed() });
-    ses.extensions.on('extension-loaded', () => this.changed());
-    ses.extensions.on('extension-unloaded', (_e, ext) => { if (this.apis && ext) this.apis.forget(ext.id); this.changed(); });
+    ses.extensions.on('extension-loaded', (_e, ext) => { if (ext && this.netRules) this.netRules.dirty(ext.id); this.changed(); });
+    ses.extensions.on('extension-unloaded', (_e, ext) => {
+      if (ext && this.apis) this.apis.forget(ext.id);
+      if (ext && this.netRules) this.netRules.dirty(ext.id);
+      this.changed();
+    });
 
     await webStore.installChromeWebStore({
       session: ses,
@@ -451,6 +459,7 @@ class Extensions {
   async remove(id) {
     await webStore.uninstallExtension(id, { session: this.session, extensionsPath: this.dir });
     if (this.userScripts) this.userScripts.forget(id);
+    if (this.netRules) this.netRules.forget(id);
     this.changed();
     return this.list();
   }

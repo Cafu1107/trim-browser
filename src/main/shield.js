@@ -57,10 +57,33 @@ class Shield {
     this.httpAllowed = new Set(); // hosts the user chose to open over HTTP (until the app quits)
     this.upgrades = new Map(); // webContentsId -> { host, http, at, back } for the last upgrade
     bySession.set(session, this);
-    session.webRequest.onBeforeRequest({ urls: WEB_URLS }, (d, cb) => cb(this._request(d)));
-    session.webRequest.onBeforeRedirect({ urls: WEB_URLS, types: ['mainFrame'] }, (d) => this._redirect(d));
-    session.webRequest.onBeforeSendHeaders({ urls: WEB_URLS }, (d, cb) => cb(this._sendHeaders(d)));
-    session.webRequest.onHeadersReceived({ urls: WEB_URLS, types: ['mainFrame', 'subFrame'] }, (d, cb) => cb(this._headers(d)));
+    // Extensions' declarativeNetRequest rules and webRequest events (src/main/netrules.js) come
+    // after Trim's own decisions, from these same handlers: Electron allows one per event.
+    this.ext = null;
+    const ext = (fn) => { try { return this.ext ? fn(this.ext) : null; } catch (err) { console.error('extension rules:', err); return null; } };
+    session.webRequest.onBeforeRequest({ urls: WEB_URLS }, (d, cb) => {
+      const own = this._request(d);
+      if (own.cancel || own.redirectURL) return cb(own);
+      cb(ext((x) => x.beforeRequest(d)) || own);
+    });
+    session.webRequest.onBeforeRedirect({ urls: WEB_URLS }, (d) => {
+      if (d.resourceType === 'mainFrame') this._redirect(d);
+      ext((x) => x.emit('onBeforeRedirect', d));
+    });
+    session.webRequest.onBeforeSendHeaders({ urls: WEB_URLS }, (d, cb) => {
+      const own = this._sendHeaders(d);
+      const changed = ext((x) => x.beforeSendHeaders(d, own.requestHeaders || d.requestHeaders));
+      cb(changed ? { requestHeaders: changed } : own);
+    });
+    session.webRequest.onSendHeaders({ urls: WEB_URLS }, (d) => ext((x) => x.emit('onSendHeaders', d)));
+    session.webRequest.onHeadersReceived({ urls: WEB_URLS }, (d, cb) => {
+      const own = d.resourceType === 'mainFrame' || d.resourceType === 'subFrame' ? this._headers(d) : {};
+      const changed = ext((x) => x.headersReceived(d, own.responseHeaders || d.responseHeaders));
+      cb(changed ? { responseHeaders: changed } : own);
+    });
+    session.webRequest.onResponseStarted({ urls: WEB_URLS }, (d) => ext((x) => x.emit('onResponseStarted', d)));
+    session.webRequest.onCompleted({ urls: WEB_URLS }, (d) => ext((x) => x.emit('onCompleted', d)));
+    session.webRequest.onErrorOccurred({ urls: WEB_URLS }, (d) => ext((x) => x.emit('onErrorOccurred', d)));
     setupIpc();
     this.sync();
   }
@@ -89,6 +112,10 @@ class Shield {
     this.session.webRequest.onBeforeRedirect(null);
     this.session.webRequest.onBeforeSendHeaders(null);
     this.session.webRequest.onHeadersReceived(null);
+    this.session.webRequest.onSendHeaders(null);
+    this.session.webRequest.onResponseStarted(null);
+    this.session.webRequest.onCompleted(null);
+    this.session.webRequest.onErrorOccurred(null);
     this._unregister();
     bySession.delete(this.session);
   }

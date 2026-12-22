@@ -60,6 +60,7 @@ class UserScripts {
     this.worldNums = new Map(); // `${ext}|${worldId}` -> isolated world number
     this.files = new Map(); // file cache: `${ext}|${file}` -> code
     this.pending = new Map(); // message token -> { resolve, timer }
+    this.ports = new Map(); // runtime.connect port id -> { ext, wc, frame }
     try { const d = JSON.parse(fs.readFileSync(file, 'utf8')); if (isObj(d)) this.data = d; } catch { /* none yet */ }
   }
 
@@ -81,6 +82,7 @@ class UserScripts {
     if (!this.data[id]) return;
     delete this.data[id];
     for (const k of [...this.files.keys()]) if (k.startsWith(`${id}|`)) this.files.delete(k);
+    for (const [pid, p] of [...this.ports]) if (p.ext === id) this.portClose(pid, 'extension');
     this._save();
   }
 
@@ -254,7 +256,9 @@ class UserScripts {
 
   // ------------------------------------------------------------ messaging
   // a user script's chrome.runtime.sendMessage -> the extension's runtime.onUserScriptMessage
-  async message(e, extId, worldId, msg) {
+  // who is asking, and may they: the page must still be one the extension's scripts run on,
+  // its world must have messaging on, and the extension must be listening
+  _from(e, extId, worldId, event) {
     const frame = e.senderFrame;
     const ses = this.x.session;
     const ext = ses.extensions.getExtension(extId);
@@ -265,12 +269,17 @@ class UserScripts {
     const cfg = d.worlds[wk] || d.worlds[''];
     if (!cfg || !cfg.messaging) throw new Error('Could not establish connection. Receiving end does not exist.');
     const router = this.x.ext && this.x.ext.ctx.router;
-    const listening = router && (router.listeners.get('runtime.onUserScriptMessage') || []).some((l) => l.extensionId === extId);
+    const listening = router && (router.listeners.get(event) || []).some((l) => l.extensionId === extId);
     if (!listening) throw new Error('Could not establish connection. Receiving end does not exist.');
     const wc = e.sender;
     let tab;
     try { tab = this.x.ext.getTabDetails ? this.x.ext.getTabDetails(wc) : undefined; } catch { tab = undefined; }
     const sender = { id: extId, url: href, origin: new URL(href).origin, frameId: frame.parent ? frame.routingId : 0, ...(tab ? { tab } : { tab: { id: wc.id } }), ...(wk ? { userScriptWorldId: wk } : {}) };
+    return { router, sender };
+  }
+
+  async message(e, extId, worldId, msg) {
+    const { router, sender } = this._from(e, extId, worldId, 'runtime.onUserScriptMessage');
     const token = crypto.randomUUID();
     return new Promise((resolve) => {
       const timer = setTimeout(() => { this.pending.delete(token); resolve(undefined); }, 5 * 60 * 1000);
@@ -282,6 +291,53 @@ class UserScripts {
   reply(ext, token, value) {
     const p = typeof token === 'string' ? this.pending.get(token) : null;
     if (p && p.ext === ext.id) p.resolve(value);
+  }
+
+  // a user script's chrome.runtime.connect -> the extension's runtime.onUserScriptConnect.
+  // Messages go both ways until either side disconnects or the page goes away.
+  portOpen(e, portId, extId, worldId, name) {
+    const wc = e.sender;
+    let ok;
+    try { ok = this._from(e, extId, worldId, 'runtime.onUserScriptConnect'); } catch { ok = null; }
+    if (!ok || typeof portId !== 'string' || this.ports.has(portId)) { this._toPage(e.senderFrame, portId, 'close'); return; }
+    this.ports.set(portId, { ext: extId, wc, frame: e.senderFrame });
+    if (!wc._trimUsPorts) {
+      wc._trimUsPorts = true;
+      const drop = () => { for (const [pid, p] of [...this.ports]) if (p.wc === wc) this.portClose(pid, 'page'); };
+      wc.once('destroyed', drop);
+      wc.on('did-start-navigation', (d) => { if (d.isMainFrame && !d.isSameDocument) drop(); });
+    }
+    ok.router.sendEvent(extId, 'runtime.onUserScriptConnect', portId, String(name || ''), ok.sender);
+  }
+
+  // from the page
+  portPost(e, portId, msg) {
+    const p = this.ports.get(portId);
+    if (!p || p.wc !== e.sender) return;
+    const router = this.x.ext && this.x.ext.ctx.router;
+    if (router) router.sendEvent(p.ext, 'userScripts.portMessage', portId, msg);
+  }
+
+  // from the extension
+  portSend(ext, portId, msg) {
+    const p = this.ports.get(portId);
+    if (p && p.ext === ext.id) this._toPage(p.frame, portId, 'msg', msg);
+  }
+
+  // `by`: 'page', 'extension' (each tells the other side) or the side that asked
+  portClose(portId, by) {
+    const p = this.ports.get(portId);
+    if (!p) return;
+    this.ports.delete(portId);
+    if (by !== 'extension') {
+      const router = this.x.ext && this.x.ext.ctx.router;
+      if (router) router.sendEvent(p.ext, 'userScripts.portClose', portId);
+    }
+    if (by !== 'page' && !p.wc.isDestroyed()) this._toPage(p.frame, portId, 'close');
+  }
+
+  _toPage(frame, portId, kind, msg) {
+    try { if (frame && !frame.isDestroyed?.()) frame.send('trim:us-port', portId, kind, msg); } catch { /* the page is gone */ }
   }
 }
 
@@ -303,6 +359,13 @@ function serve(ses, us) {
     const us2 = owners.get(e.sender.session);
     if (!us2) throw new Error('Could not establish connection. Receiving end does not exist.');
     return us2.message(e, String(extId), worldId, msg);
+  });
+  ipcMain.on('trim:us-port', (e, op, portId, ...a) => {
+    const us2 = owners.get(e.sender.session);
+    if (!us2 || typeof portId !== 'string') return;
+    if (op === 'open') us2.portOpen(e, portId, String(a[0]), a[1], a[2]);
+    else if (op === 'msg') us2.portPost(e, portId, a[0]);
+    else if (op === 'close') { const p = us2.ports.get(portId); if (p && p.wc === e.sender) us2.portClose(portId, 'page'); }
   });
 }
 

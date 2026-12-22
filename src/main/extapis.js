@@ -64,6 +64,8 @@ function titleMatch(pattern, title) {
 // extension's), and DevTools commands it may not send: ones that reach past the tab (other
 // targets, the browser), write files or read local ones, or leave the page.
 const debuggable = (url) => /^(https?|data):/i.test(String(url || '')) || String(url || '') === 'about:blank';
+const DNR = ['declarativeNetRequest', 'declarativeNetRequestWithHostAccess'];
+const WR_EVENTS = new Set(['onBeforeRequest', 'onBeforeSendHeaders', 'onSendHeaders', 'onHeadersReceived', 'onResponseStarted', 'onBeforeRedirect', 'onCompleted', 'onErrorOccurred']);
 const DBG_BLOCKED = /^(Browser|SystemInfo|Tethering)\./;
 const DBG_TARGET_OK = /^Target\.(setAutoAttach|getTargetInfo|detachFromTarget)$/;
 const DBG_BLOCKED_EXACT = new Set(['Page.setDownloadBehavior', 'DOM.setFileInputFiles', 'Page.crash', 'Page.close', 'Network.loadNetworkResource']);
@@ -105,7 +107,8 @@ class ExtApis {
   async call(ext, e, fn, args) {
     const spec = SPEC[fn];
     if (!spec) return { e: `${fn} is not supported in Trim` };
-    if (spec.perm && !this.has(ext, spec.perm)) return { e: `'${spec.perm}' permission is required to use ${fn}` };
+    const perms = spec.perm ? [].concat(spec.perm) : [];
+    if (perms.length && !perms.some((p) => this.has(ext, p))) return { e: `'${perms[0]}' permission is required to use ${fn}` };
     const c = { id: ext.id, ext, e, sender: e.type === 'frame' ? e.sender : null };
     try {
       return { v: await spec.fn.call(this, c, ...(Array.isArray(args) ? args : [])) ?? null };
@@ -634,6 +637,12 @@ class ExtApis {
     return out;
   }
 
+  _nr() {
+    const nr = this.x.netRules;
+    if (!nr) fail('Network rules are not available.');
+    return nr;
+  }
+
   // ------------------------------------------------------------ userScripts
   _us() {
     const us = this.x.userScripts;
@@ -1089,6 +1098,32 @@ const SPEC = {
   'identity.getAccounts': { perm: 'identity', fn() { return []; } },
   'identity.removeCachedAuthToken': { perm: 'identity', fn() {} },
   'identity.clearAllCachedAuthTokens': { perm: 'identity', fn() {} },
+  // ---------------------------------------------------------------- declarativeNetRequest (src/main/netrules.js)
+  'declarativeNetRequest.updateDynamicRules': { perm: DNR, fn(c, o) { this._nr().updateDynamicRules(c.ext, o); } },
+  'declarativeNetRequest.getDynamicRules': { perm: DNR, fn(c, f) { return this._nr().getDynamicRules(c.ext, f); } },
+  'declarativeNetRequest.updateSessionRules': { perm: DNR, fn(c, o) { this._nr().updateSessionRules(c.ext, o); } },
+  'declarativeNetRequest.getSessionRules': { perm: DNR, fn(c, f) { return this._nr().getSessionRules(c.ext, f); } },
+  'declarativeNetRequest.updateEnabledRulesets': { perm: DNR, fn(c, o) { this._nr().updateEnabledRulesets(c.ext, o); } },
+  'declarativeNetRequest.getEnabledRulesets': { perm: DNR, fn(c) { return this._nr().getEnabledRulesets(c.ext); } },
+  'declarativeNetRequest.isRegexSupported': { perm: DNR, fn(c, o) { return this._nr().isRegexSupported(o); } },
+  'declarativeNetRequest.getAvailableStaticRuleCount': { perm: DNR, fn() { return 300000; } },
+  'declarativeNetRequest.getMatchedRules': { perm: DNR, fn() { return { rulesMatchedInfo: [] }; } },
+  'declarativeNetRequest.setExtensionActionOptions': { perm: DNR, fn() {} },
+  'declarativeNetRequest.getDisabledRuleIds': { perm: DNR, fn() { return []; } },
+  'declarativeNetRequest.updateStaticRules': { perm: DNR, fn() {} },
+
+  // ---------------------------------------------------------------- webRequest (events only, as Chrome's MV3)
+  // internal: a listener with its filter; ctx tells which of the extension's contexts it is
+  'webRequest._add': { perm: 'webRequest', fn(c, event, lid, filter, extra) {
+    if (!WR_EVENTS.has(event) || !Number.isInteger(lid)) fail('Invalid listener.');
+    const ctx = c.sender ? `p${c.sender.id}` : 'sw';
+    if (c.sender && !c.sender._trimWrHooked) { c.sender._trimWrHooked = true; c.sender.once('destroyed', () => this._nr().dropContext(ctx)); }
+    this._nr().addListener(c.ext, ctx, event, lid, filter, extra);
+    return ctx;
+  } },
+  'webRequest._remove': { perm: 'webRequest', fn(c, event, lid) { this._nr().removeListener(c.ext, c.sender ? `p${c.sender.id}` : 'sw', event, lid); } },
+  'webRequest.handlerBehaviorChanged': { perm: 'webRequest', fn() {} },
+
   // ---------------------------------------------------------------- userScripts (src/main/userscripts.js)
   'userScripts.register': { perm: 'userScripts', fn(c, scripts) { this._us().register(c.ext, scripts); } },
   'userScripts.update': { perm: 'userScripts', fn(c, scripts) { this._us().update(c.ext, scripts); } },
@@ -1100,6 +1135,8 @@ const SPEC = {
   'userScripts.execute': { perm: 'userScripts', fn(c, inj) { return this._usExecute(c, inj); } },
   // internal: the extension's answer to a user script's message
   'userScripts._reply': { perm: 'userScripts', fn(c, token, value) { this._us().reply(c.ext, token, value); } },
+  'userScripts._portPost': { perm: 'userScripts', fn(c, portId, msg) { this._us().portSend(c.ext, portId, msg); } },
+  'userScripts._portClose': { perm: 'userScripts', fn(c, portId) { const p = this._us().ports.get(portId); if (p && p.ext === c.ext.id) this._us().portClose(portId, 'extension'); } },
 
   // ---------------------------------------------------------------- debugger
   'debugger.attach': { perm: 'debugger', fn(c, target, version) { this._dbgAttach(c, target, version); } },

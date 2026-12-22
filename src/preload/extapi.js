@@ -156,6 +156,60 @@ if (isExtension && process.contextIsolated && 'executeInMainWorld' in contextBri
       define('history', 'history', ['search', 'getVisits', 'addUrl', 'deleteUrl', 'deleteRange', 'deleteAll'], ['onVisited', 'onVisitRemoved']);
       define('sessions', 'sessions', ['getRecentlyClosed', 'getDevices', 'restore'], ['onChanged'], { MAX_SESSION_RESULTS: 25 });
       define('search', 'search', ['query'], []);
+      // chrome.declarativeNetRequest and chrome.webRequest: Chromium's own objects are there but
+      // Electron runs neither (rules never apply, listeners never fire), so Trim's replace them.
+      const replace = (ns, api) => { try { Object.defineProperty(chrome, ns, { value: api, enumerable: true, configurable: true }); } catch { /* stays native */ } };
+      if (perms.has('declarativeNetRequest') || perms.has('declarativeNetRequestWithHostAccess')) {
+        const api = {
+          MAX_NUMBER_OF_DYNAMIC_RULES: 30000, MAX_NUMBER_OF_UNSAFE_DYNAMIC_RULES: 5000, MAX_NUMBER_OF_SESSION_RULES: 5000, MAX_NUMBER_OF_UNSAFE_SESSION_RULES: 5000,
+          MAX_NUMBER_OF_REGEX_RULES: 1000, GUARANTEED_MINIMUM_STATIC_RULES: 30000, MAX_NUMBER_OF_STATIC_RULESETS: 100, MAX_NUMBER_OF_ENABLED_STATIC_RULESETS: 50,
+          MAX_GETMATCHEDRULES_CALLS_PER_INTERVAL: 20, GETMATCHEDRULES_QUOTA_INTERVAL: 10, DYNAMIC_RULESET_ID: '_dynamic', SESSION_RULESET_ID: '_session',
+          RuleActionType: { BLOCK: 'block', REDIRECT: 'redirect', ALLOW: 'allow', UPGRADE_SCHEME: 'upgradeScheme', MODIFY_HEADERS: 'modifyHeaders', ALLOW_ALL_REQUESTS: 'allowAllRequests' },
+          ResourceType: { MAIN_FRAME: 'main_frame', SUB_FRAME: 'sub_frame', STYLESHEET: 'stylesheet', SCRIPT: 'script', IMAGE: 'image', FONT: 'font', OBJECT: 'object', XMLHTTPREQUEST: 'xmlhttprequest', PING: 'ping', CSP_REPORT: 'csp_report', MEDIA: 'media', WEBSOCKET: 'websocket', WEBTRANSPORT: 'webtransport', WEBBUNDLE: 'webbundle', OTHER: 'other' },
+          HeaderOperation: { APPEND: 'append', SET: 'set', REMOVE: 'remove' },
+          DomainType: { FIRST_PARTY: 'firstParty', THIRD_PARTY: 'thirdParty' },
+          RequestMethod: { CONNECT: 'connect', DELETE: 'delete', GET: 'get', HEAD: 'head', OPTIONS: 'options', PATCH: 'patch', POST: 'post', PUT: 'put', OTHER: 'other' },
+          UnsupportedRegexReason: { SYNTAX_ERROR: 'syntaxError', MEMORY_LIMIT_EXCEEDED: 'memoryLimitExceeded' },
+          onRuleMatchedDebug: event('declarativeNetRequest.onRuleMatchedDebug'),
+        };
+        for (const f of ['updateDynamicRules', 'getDynamicRules', 'updateSessionRules', 'getSessionRules', 'updateEnabledRulesets', 'getEnabledRulesets', 'isRegexSupported',
+          'getAvailableStaticRuleCount', 'getMatchedRules', 'setExtensionActionOptions', 'getDisabledRuleIds', 'updateStaticRules']) api[f] = call(`declarativeNetRequest.${f}`);
+        replace('declarativeNetRequest', api);
+      }
+      if (perms.has('webRequest')) {
+        const add = call('webRequest._add');
+        const remove = call('webRequest._remove');
+        const base = Math.floor(Math.random() * 1e9);
+        let n = 0;
+        let ctx = null;
+        const wr = { MAX_HANDLER_BEHAVIOR_CHANGED_CALLS_PER_10_MINUTES: 20, handlerBehaviorChanged: call('webRequest.handlerBehaviorChanged') };
+        for (const ev of ['onBeforeRequest', 'onBeforeSendHeaders', 'onSendHeaders', 'onHeadersReceived', 'onAuthRequired', 'onResponseStarted', 'onBeforeRedirect', 'onCompleted', 'onErrorOccurred', 'onActionIgnored']) {
+          const fns = new Map(); // listener id -> fn
+          let hooked = false;
+          wr[ev] = {
+            addListener(fn, filter, extra) {
+              if (typeof fn !== 'function' || [...fns.values()].includes(fn)) return;
+              const lid = base + (++n);
+              fns.set(lid, fn);
+              if (ev === 'onAuthRequired' || ev === 'onActionIgnored') return; // never sent
+              if (!hooked) {
+                hooked = true;
+                bridge.listen(id, `webRequest.${ev}`, (c, l, details) => {
+                  if (ctx && c !== ctx) return;
+                  const f = fns.get(l);
+                  if (f) { try { f(details); } catch (err) { console.error(err); } }
+                });
+              }
+              add(ev, lid, filter || {}, Array.isArray(extra) ? extra : []).then((c) => { ctx = c; }, (err) => console.error(`webRequest.${ev}:`, err && err.message));
+            },
+            removeListener(fn) { for (const [l, f] of fns) if (f === fn) { fns.delete(l); remove(ev, l).catch(() => {}); } },
+            hasListener(fn) { return [...fns.values()].includes(fn); },
+            hasListeners() { return fns.size > 0; },
+          };
+        }
+        replace('webRequest', wr);
+      }
+
       // chrome.userScripts (Tampermonkey, Violentmonkey…), and the messages its scripts send
       if (perms.has('userScripts')) {
         define('userScripts', 'userScripts', ['register', 'update', 'getScripts', 'unregister', 'configureWorld', 'getWorldConfigurations', 'resetWorldConfiguration', 'execute'], [], {
@@ -188,11 +242,71 @@ if (isExtension && process.contextIsolated && 'executeInMainWorld' in contextBri
           hasListener(fn) { return fns.has(fn); },
           hasListeners() { return fns.size > 0; },
         };
-        // Chromium has its own runtime.onUserScriptMessage, which never fires in Electron
-        try {
-          if (chrome.runtime) Object.defineProperty(chrome.runtime, 'onUserScriptMessage', { value: onUserScriptMessage, enumerable: true, configurable: true });
-        } catch {
-          try { Object.assign(chrome.runtime.onUserScriptMessage, onUserScriptMessage); } catch { /* runtime can't take it */ }
+        // runtime.onUserScriptConnect: a user script's runtime.connect, a Port both ways
+        const portPost = call('userScripts._portPost');
+        const portClose = call('userScripts._portClose');
+        const ports = new Map(); // port id -> { port, fire, gone }
+        const signal = () => {
+          const fns = new Set();
+          return {
+            fns,
+            event: {
+              addListener(fn) { if (typeof fn === 'function') fns.add(fn); },
+              removeListener(fn) { fns.delete(fn); },
+              hasListener(fn) { return fns.has(fn); },
+              hasListeners() { return fns.size > 0; },
+            },
+            fire: (...a) => { for (const f of [...fns]) { try { f(...a); } catch (err) { console.error(err); } } },
+          };
+        };
+        const connectFns = signal();
+        let connectHooked = false;
+        const onUserScriptConnect = {
+          ...connectFns.event,
+          addListener(fn) {
+            connectFns.event.addListener(fn);
+            if (connectHooked) return;
+            connectHooked = true;
+            bridge.listen(id, 'userScripts.portMessage', (portId, msg) => { const p = ports.get(portId); if (p) p.message.fire(msg, p.port); });
+            bridge.listen(id, 'userScripts.portClose', (portId) => {
+              const p = ports.get(portId);
+              if (!p) return;
+              ports.delete(portId);
+              p.open = false;
+              p.disconnect.fire(p.port);
+            });
+            bridge.listen(id, 'runtime.onUserScriptConnect', (portId, name, sender) => {
+              const message = signal();
+              const disconnect = signal();
+              const entry = { open: true, message, disconnect };
+              entry.port = Object.freeze({
+                name,
+                sender,
+                onMessage: message.event,
+                onDisconnect: disconnect.event,
+                postMessage(msg) {
+                  if (!entry.open) throw new Error('Attempting to use a disconnected port object');
+                  portPost(portId, msg).catch(() => {});
+                },
+                disconnect() {
+                  if (!entry.open) return;
+                  entry.open = false;
+                  ports.delete(portId);
+                  portClose(portId).catch(() => {});
+                },
+              });
+              ports.set(portId, entry);
+              connectFns.fire(entry.port);
+            });
+          },
+        };
+        // Chromium has its own runtime.onUserScriptMessage/Connect, which never fire in Electron
+        for (const [name, value] of [['onUserScriptMessage', onUserScriptMessage], ['onUserScriptConnect', onUserScriptConnect]]) {
+          try {
+            if (chrome.runtime) Object.defineProperty(chrome.runtime, name, { value, enumerable: true, configurable: true });
+          } catch {
+            try { Object.assign(chrome.runtime[name], value); } catch { /* runtime can't take it */ }
+          }
         }
       }
       define('debugger', 'debugger', ['attach', 'detach', 'sendCommand', 'getTargets'], ['onEvent', 'onDetach'], {

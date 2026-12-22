@@ -8,6 +8,16 @@ const path = require('path');
 const http = require('http');
 const { app } = require('electron');
 const assert = (c, m) => { if (!c) throw new Error(`assert: ${m}`); };
+// runtime.connect from a user script: a round trip, the extension hangs up, the page hangs up,
+// and a port still open when the page goes away is closed for the extension
+const PORT_SCRIPT = `
+  const p = chrome.runtime.connect({ name: 'a' });
+  p.onMessage.addListener((m) => { document.body.dataset.port = (document.body.dataset.port || '') + m.name + m.echo; p.postMessage(m.echo === 1 ? { n: 2 } : 'bye'); });
+  p.onDisconnect.addListener(() => { document.body.dataset.portGone = '1'; });
+  p.postMessage({ n: 1 });
+  chrome.runtime.connect({ name: 'b' }).disconnect();
+  window.__keep = chrome.runtime.connect({ name: 'c' });
+`;
 
 module.exports = async ({ api, wait, waitFor, log }) => {
   const w = api.current;
@@ -39,11 +49,12 @@ module.exports = async ({ api, wait, waitFor, log }) => {
       { id: 'iso', matches: ['http://127.0.0.1/*'], runAt: 'document_end', js: [{ code: 'document.body.dataset.iso = typeof window.__early; chrome.runtime.sendMessage({ hi: 1 }).then((r) => { document.body.dataset.reply = JSON.stringify(r); });' }] },
       { id: 'file', matches: ['<all_urls>'], js: [{ file: 'us.js' }] },
       { id: 'skip', matches: ['<all_urls>'], excludeMatches: ['*://*/skip*'], runAt: 'document_end', world: 'MAIN', js: [{ code: 'document.body.dataset.ran = "1";' }] },
+      { id: 'port', matches: ['http://127.0.0.1/one'], runAt: 'document_end', js: [{ code: ${JSON.stringify(PORT_SCRIPT)} }] },
     ])`);
     assert(/Duplicate script ID/.test(await err("await chrome.userScripts.register([{ id: 'early', matches: ['*://*/*'], js: [{ code: '1' }] }])")), 'no duplicate ids');
     assert(/at least one js/.test(await err("await chrome.userScripts.register([{ id: 'x', matches: ['*://*/*'], js: [] }])")), 'needs code');
     assert(/Could not load file/.test(await err("await chrome.userScripts.register([{ id: 'y', matches: ['*://*/*'], js: [{ file: '../../evil.js' }] }])")), 'no files outside the extension');
-    assert((await js('return (await chrome.userScripts.getScripts()).map((s) => s.id).join()')) === 'early,iso,file,skip', 'getScripts');
+    assert((await js('return (await chrome.userScripts.getScripts()).map((s) => s.id).join()')) === 'early,iso,file,skip,port', 'getScripts');
 
     const t = tabs.create(`${base}/one`);
     await loaded(t);
@@ -57,6 +68,15 @@ module.exports = async ({ api, wait, waitFor, log }) => {
     assert(d.file === 'iso' && d.ran === '1', 'a file script in the user script world; matches');
     const reply = JSON.parse(d.reply);
     assert(reply.pong && reply.pong.hi === 1 && reply.url.startsWith(base) && reply.tab, `messaging reaches onUserScriptMessage (${d.reply})`);
+    await waitFor(async () => (await pw.executeJavaScript('document.body.dataset.portGone || ""')) === '1', 'the extension closed the port', 10000);
+    assert((await pw.executeJavaScript('document.body.dataset.port')) === 'a1a2', 'port messages both ways');
+    const portLog = () => js("return (await chrome.runtime.sendMessage('portlog')).join(' ')");
+    await waitFor(async () => /closed:b/.test(await portLog()), 'the page closed a port', 10000);
+    pw.loadURL(`${base}/two`);
+    await waitFor(async () => /closed:c/.test(await portLog()), 'a port closes when its page goes', 10000);
+    log('ports', await portLog());
+    assert(!/closed:a.*closed:a/.test(await portLog()) && /open:a:true/.test(await portLog()), 'one close each, sender given');
+    await loaded(t);
     assert((await pw.executeJavaScript('typeof window.__trimUserScript + typeof (window.chrome && window.chrome.runtime && window.chrome.runtime.sendMessage)')) !== 'objectfunction', 'the page gets no bridge');
 
     // excludeMatches, and a site without host permission
@@ -80,9 +100,9 @@ module.exports = async ({ api, wait, waitFor, log }) => {
     assert((await js("return (await chrome.userScripts.getScripts({ ids: ['skip'] }))[0].runAt")) === 'document_idle', 'update');
     await wait(600);
     const file = path.join(app.getPath('userData'), 'user-scripts.json');
-    assert(fs.existsSync(file) && JSON.parse(fs.readFileSync(file, 'utf8'))[ext.id].scripts.length === 4, 'saved');
+    assert(fs.existsSync(file) && JSON.parse(fs.readFileSync(file, 'utf8'))[ext.id].scripts.length === 5, 'saved');
     await js("await chrome.userScripts.unregister({ ids: ['early'] })");
-    assert((await js('return (await chrome.userScripts.getScripts()).length')) === 3, 'unregister by id');
+    assert((await js('return (await chrome.userScripts.getScripts()).length')) === 4, 'unregister by id');
     await js('await chrome.userScripts.unregister()');
     assert((await js('return (await chrome.userScripts.getScripts()).length')) === 0, 'unregister all');
     log('user scripts ok');
