@@ -31,6 +31,18 @@ module.exports = async ({ api, wait, waitFor, log, shot, ui }) => {
     await wait(8000);
     await shot('300-claude');
     log('panel', w.panel && w.panel.view ? w.panel.view.webContents.getURL() : '(no side panel)');
+    // every permission's chrome.* namespace, seen from one of the extension's own pages
+    const m = ext.manifest;
+    const pagePath = (m.options_ui && m.options_ui.page) || m.options_page || (m.action && m.action.default_popup) || (m.side_panel && m.side_panel.default_path);
+    if (pagePath) {
+      const pt = w.tabs.create(`chrome-extension://${ID}/${pagePath}`, { activate: false });
+      await waitFor(() => pt.view && !pt.view.webContents.isLoading(), 'ext page', 20000).catch(() => {});
+      await wait(1500);
+      const skip = new Set(['unlimitedStorage', 'webRequestBlocking', 'declarativeNetRequestWithHostAccess', 'activeTab', 'clipboardWrite', 'clipboardRead', 'background', 'favicon', 'nativeMessaging']);
+      const names = (m.permissions || []).concat(m.optional_permissions || []).filter((n) => /^[a-zA-Z.]+$/.test(n) && !skip.has(n));
+      const missing = await pt.view.webContents.executeJavaScript(`${JSON.stringify(names)}.filter((n) => n.split('.').reduce((o, k) => (o ? o[k] : undefined), chrome) === undefined)`).catch((e) => ['(page error ' + e.message + ')']);
+      log('missing namespaces', JSON.stringify(missing), 'from', pagePath);
+    } else log('no extension page to probe');
     for (const p of problems) log(p);
     log('problems', problems.length);
   } finally { server.close(); }

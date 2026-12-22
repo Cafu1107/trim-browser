@@ -795,6 +795,7 @@
   "ext.pDebugger": "Sayfalara hata ayıklayıcıyla erişmek",
   "ext.pProxy": "Proxy ayarlarını değiştirmek",
   "ext.pTabCapture": "Sekmelerin sesini ve görüntüsünü yakalamak",
+  "ext.pUserScripts": "Eklediğin betikleri sitelerde çalıştırmak",
   "ext.debugging": "\"{name}\" bu sekmede hata ayıklıyor",
   "ext.debugStop": "Durdur",
   "split.divider": "Sürükle: yeniden boyutlandır · Çift tık: ortala",

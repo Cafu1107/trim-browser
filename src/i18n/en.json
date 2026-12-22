@@ -795,6 +795,7 @@
   "ext.pDebugger": "Access pages with the debugger",
   "ext.pProxy": "Change proxy settings",
   "ext.pTabCapture": "Capture the sound and picture of your tabs",
+  "ext.pUserScripts": "Run scripts you add on websites",
   "ext.debugging": "\"{name}\" is debugging this tab",
   "ext.debugStop": "Stop",
   "split.divider": "Drag to resize · Double-click to center",

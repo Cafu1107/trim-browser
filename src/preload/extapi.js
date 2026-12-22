@@ -156,6 +156,45 @@ if (isExtension && process.contextIsolated && 'executeInMainWorld' in contextBri
       define('history', 'history', ['search', 'getVisits', 'addUrl', 'deleteUrl', 'deleteRange', 'deleteAll'], ['onVisited', 'onVisitRemoved']);
       define('sessions', 'sessions', ['getRecentlyClosed', 'getDevices', 'restore'], ['onChanged'], { MAX_SESSION_RESULTS: 25 });
       define('search', 'search', ['query'], []);
+      // chrome.userScripts (Tampermonkey, Violentmonkey…), and the messages its scripts send
+      if (perms.has('userScripts')) {
+        define('userScripts', 'userScripts', ['register', 'update', 'getScripts', 'unregister', 'configureWorld', 'getWorldConfigurations', 'resetWorldConfiguration', 'execute'], [], {
+          ExecutionWorld: { MAIN: 'MAIN', USER_SCRIPT: 'USER_SCRIPT' },
+        });
+        const reply = call('userScripts._reply');
+        const fns = new Set();
+        let hooked = false;
+        const onUserScriptMessage = {
+          addListener(fn) {
+            if (typeof fn !== 'function') return;
+            fns.add(fn);
+            if (hooked) return;
+            hooked = true;
+            bridge.listen(id, 'runtime.onUserScriptMessage', (msg, sender, token) => {
+              let answered = false;
+              let later = false;
+              const send = (v) => { if (!answered) { answered = true; reply(token, v).catch(() => {}); } };
+              for (const f of [...fns]) {
+                try {
+                  const r = f(msg, sender, send);
+                  if (r === true) later = true;
+                  else if (r && typeof r.then === 'function') { later = true; r.then(send, () => send()); }
+                } catch (err) { console.error(err); }
+              }
+              if (!later) send();
+            });
+          },
+          removeListener(fn) { fns.delete(fn); },
+          hasListener(fn) { return fns.has(fn); },
+          hasListeners() { return fns.size > 0; },
+        };
+        // Chromium has its own runtime.onUserScriptMessage, which never fires in Electron
+        try {
+          if (chrome.runtime) Object.defineProperty(chrome.runtime, 'onUserScriptMessage', { value: onUserScriptMessage, enumerable: true, configurable: true });
+        } catch {
+          try { Object.assign(chrome.runtime.onUserScriptMessage, onUserScriptMessage); } catch { /* runtime can't take it */ }
+        }
+      }
       define('debugger', 'debugger', ['attach', 'detach', 'sendCommand', 'getTargets'], ['onEvent', 'onDetach'], {
         DetachReason: { CANCELED_BY_USER: 'canceled_by_user', TARGET_CLOSED: 'target_closed' },
         TargetInfoType: { PAGE: 'page', BACKGROUND_PAGE: 'background_page', WORKER: 'worker', OTHER: 'other' },

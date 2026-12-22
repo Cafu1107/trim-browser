@@ -110,8 +110,9 @@ class ExtApis {
     try {
       return { v: await spec.fn.call(this, c, ...(Array.isArray(args) ? args : [])) ?? null };
     } catch (err) {
-      if (!(err instanceof ApiError)) console.error(`extension api ${fn}:`, err);
-      return { e: err instanceof ApiError ? err.message : `${fn} failed` };
+      const known = err instanceof ApiError || !!(err && err.apiError);
+      if (!known) console.error(`extension api ${fn}:`, err);
+      return { e: known ? err.message : `${fn} failed` };
     }
   }
 
@@ -633,6 +634,39 @@ class ExtApis {
     return out;
   }
 
+  // ------------------------------------------------------------ userScripts
+  _us() {
+    const us = this.x.userScripts;
+    if (!us) fail('User scripts are not available.');
+    return us;
+  }
+
+  // userScripts.execute: run code now in a tab's main frame (main world or a user script world)
+  async _usExecute(c, inj) {
+    if (!isObj(inj) || !isObj(inj.target)) fail('Invalid injection.');
+    const hit = this._tabOrFail(inj.target.tabId);
+    const wc = hit.wc;
+    const us = this._us();
+    if (!us.allowedOn(c.ext, wc.getURL())) fail(`Cannot access contents of the page. Extension manifest must request permission to access the respective host.`);
+    if (!Array.isArray(inj.js) || !inj.js.length) fail('At least one js source must be specified.');
+    const code = inj.js.map((j) => {
+      if (!isObj(j) || (typeof j.code === 'string') === (typeof j.file === 'string')) fail('Exactly one of \'code\' or \'file\' must be specified.');
+      return typeof j.code === 'string' ? j.code : us._read(c.ext, j.file);
+    }).join('\n;\n');
+    const world = inj.world || 'USER_SCRIPT';
+    if (world !== 'MAIN' && world !== 'USER_SCRIPT') fail(`Invalid world '${world}'.`);
+    let result;
+    try {
+      result = world === 'MAIN'
+        ? await wc.executeJavaScript(code)
+        : await wc.executeJavaScriptInIsolatedWorld(us.worldNum(c.id, typeof inj.worldId === 'string' ? inj.worldId : ''), [{ code }]);
+    } catch (err) {
+      return [{ frameId: 0, documentId: '', error: String(err && err.message || err) }];
+    }
+    try { result = JSON.parse(JSON.stringify(result ?? null)); } catch { result = null; }
+    return [{ frameId: 0, documentId: '', result }];
+  }
+
   // ------------------------------------------------------------ identity
   _webAuth(c, o) {
     if (!isObj(o) || typeof o.url !== 'string' || !/^https?:\/\//i.test(o.url)) fail('Authorization page could not be loaded.');
@@ -1055,6 +1089,18 @@ const SPEC = {
   'identity.getAccounts': { perm: 'identity', fn() { return []; } },
   'identity.removeCachedAuthToken': { perm: 'identity', fn() {} },
   'identity.clearAllCachedAuthTokens': { perm: 'identity', fn() {} },
+  // ---------------------------------------------------------------- userScripts (src/main/userscripts.js)
+  'userScripts.register': { perm: 'userScripts', fn(c, scripts) { this._us().register(c.ext, scripts); } },
+  'userScripts.update': { perm: 'userScripts', fn(c, scripts) { this._us().update(c.ext, scripts); } },
+  'userScripts.getScripts': { perm: 'userScripts', fn(c, filter) { return this._us().getScripts(c.ext, filter); } },
+  'userScripts.unregister': { perm: 'userScripts', fn(c, filter) { this._us().unregister(c.ext, filter); } },
+  'userScripts.configureWorld': { perm: 'userScripts', fn(c, props) { this._us().configureWorld(c.ext, props); } },
+  'userScripts.getWorldConfigurations': { perm: 'userScripts', fn(c) { return this._us().getWorldConfigurations(c.ext); } },
+  'userScripts.resetWorldConfiguration': { perm: 'userScripts', fn(c, worldId) { this._us().resetWorldConfiguration(c.ext, worldId); } },
+  'userScripts.execute': { perm: 'userScripts', fn(c, inj) { return this._usExecute(c, inj); } },
+  // internal: the extension's answer to a user script's message
+  'userScripts._reply': { perm: 'userScripts', fn(c, token, value) { this._us().reply(c.ext, token, value); } },
+
   // ---------------------------------------------------------------- debugger
   'debugger.attach': { perm: 'debugger', fn(c, target, version) { this._dbgAttach(c, target, version); } },
   'debugger.detach': { perm: 'debugger', fn(c, target) { const st = this._dbgOwned(c, target); this._dbgEnd(st.wc, null, true); } },

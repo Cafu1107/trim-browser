@@ -32,6 +32,8 @@ const STORE = 'https://chromewebstore.google.com/category/extensions';
 // Trim's chrome.* additions: one preload before the library's (new namespaces) and one after (filling in its stubs)
 const EXT_PRELOAD = path.join(__dirname, '..', 'preload', 'extapi.js');
 const EXT_PRELOAD_LATE = path.join(__dirname, '..', 'preload', 'extapi-late.js');
+const USERSCRIPT_PRELOAD = path.join(__dirname, '..', 'preload', 'userscripts.js');
+const { UserScripts, serve: serveUserScripts } = require('./userscripts');
 const apiOwners = new WeakMap(); // session -> Extensions (one IPC handler for all)
 // A side panel page inside the extension: a relative path without tricks.
 const cleanPanelPath = (p) => (typeof p === 'string' && p.length <= 512 && !/^[a-z][a-z0-9+.-]*:|^\/\/|\.\.|\\/i.test(p) ? p.replace(/^\/+/, '') : null);
@@ -42,7 +44,7 @@ const PERM_KEYS = {
   downloads: 'ext.pDownloads', clipboardRead: 'ext.pClipboard', clipboardWrite: 'ext.pClipboard', nativeMessaging: 'ext.pNative',
   webRequest: 'ext.pRequests', declarativeNetRequest: 'ext.pRequests', privacy: 'ext.pPrivacy', management: 'ext.pManagement',
   geolocation: 'ext.pLocation', notifications: 'ext.pNotifications', debugger: 'ext.pDebugger', proxy: 'ext.pProxy',
-  tabCapture: 'ext.pTabCapture', sessions: 'ext.pHistory', topSites: 'ext.pHistory',
+  tabCapture: 'ext.pTabCapture', sessions: 'ext.pHistory', topSites: 'ext.pHistory', userScripts: 'ext.pUserScripts',
 };
 
 function permissionLines(manifest, t) {
@@ -148,6 +150,10 @@ class Extensions {
     // after the library's own preload (registered by the constructor above)
     for (const type of ['frame', 'service-worker']) ses.registerPreloadScript({ id: `trim-ext-late-${type}`, type, filePath: EXT_PRELOAD_LATE });
     this.apis = new ExtApis(this, { ...this.deps, downloads: () => this.profile.downloads });
+    // chrome.userScripts: kept in the profile; the page preload runs them at document start
+    this.userScripts = new UserScripts(this, path.join(app.getPath('userData'), 'user-scripts.json'));
+    serveUserScripts(ses, this.userScripts);
+    ses.registerPreloadScript({ id: 'trim-userscripts', type: 'frame', filePath: USERSCRIPT_PRELOAD });
     // Extension icons (crx://): the toolbar lives in the default session and names this
     // profile's partition in the URL; trim://settings lives in the profile's session.
     ElectronChromeExtensions.handleCRXProtocol(ses);
@@ -444,6 +450,7 @@ class Extensions {
 
   async remove(id) {
     await webStore.uninstallExtension(id, { session: this.session, extensionsPath: this.dir });
+    if (this.userScripts) this.userScripts.forget(id);
     this.changed();
     return this.list();
   }

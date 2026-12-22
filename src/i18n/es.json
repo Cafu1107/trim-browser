@@ -795,6 +795,7 @@
   "ext.pDebugger": "Acceder a páginas con el depurador",
   "ext.pProxy": "Cambiar la configuración del proxy",
   "ext.pTabCapture": "Capturar el sonido y la imagen de tus pestañas",
+  "ext.pUserScripts": "Ejecutar en los sitios los scripts que añadas",
   "ext.debugging": "\"{name}\" está depurando esta pestaña",
   "ext.debugStop": "Detener",
   "split.divider": "Arrastra para cambiar el tamaño · Doble clic para centrar",
