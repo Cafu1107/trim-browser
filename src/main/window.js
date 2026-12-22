@@ -1107,6 +1107,7 @@ class Window {
         if (t) tabs.create(t.displayUrl || t.url, { index: tabs.indexOf(t) + 1 });
       },
       'activate-tab': (id) => { tabs.activate(id); this.focusPageOrAddress(); },
+      'ext-debug-stop': (wcId) => { const x = this.profile.extensions; if (x && x.apis && Number.isInteger(wcId)) x.apis.stopDebugging(wcId); },
       'next-tab': () => this.cycle(1),
       'prev-tab': () => this.cycle(-1),
       'select-tab': (n) => {

@@ -795,6 +795,8 @@
   "ext.pDebugger": "Mit dem Debugger auf Seiten zugreifen",
   "ext.pProxy": "Proxy-Einstellungen ändern",
   "ext.pTabCapture": "Ton und Bild deiner Tabs aufnehmen",
+  "ext.debugging": "„{name}\" debuggt diesen Tab",
+  "ext.debugStop": "Beenden",
   "split.divider": "Ziehen: Größe ändern · Doppelklick: zentrieren",
 
   "pw.title": "Passwörter",

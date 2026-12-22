@@ -156,7 +156,7 @@ class Extensions {
     // repaint the toolbar when an extension changes its button (badge, icon, title)
     this.ext.api.browserAction.observers.add({ isDestroyed: () => false, send: () => this.changed() });
     ses.extensions.on('extension-loaded', () => this.changed());
-    ses.extensions.on('extension-unloaded', () => this.changed());
+    ses.extensions.on('extension-unloaded', (_e, ext) => { if (this.apis && ext) this.apis.forget(ext.id); this.changed(); });
 
     await webStore.installChromeWebStore({
       session: ses,

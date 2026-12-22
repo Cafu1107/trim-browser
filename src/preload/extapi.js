@@ -1,7 +1,7 @@
 'use strict';
 // chrome.* APIs Trim adds for extensions, in their service workers and pages. Runs before the
 // extension library's preload, which freezes the chrome object afterwards, so every new
-// namespace is put on chrome here: sidePanel (MetaMask, Claude…), tabGroups, tabCapture,
+// namespace is put on chrome here: sidePanel (MetaMask, Claude…), tabGroups, tabCapture, debugger,
 // bookmarks, history, sessions, search and identity. Functions the library only stubs
 // (chrome.downloads) or lacks inside chrome.tabs are filled in by extapi-late.js, which runs
 // after it. The main process side is src/main/extensions.js (apiCall) and src/main/extapis.js.
@@ -156,6 +156,10 @@ if (isExtension && process.contextIsolated && 'executeInMainWorld' in contextBri
       define('history', 'history', ['search', 'getVisits', 'addUrl', 'deleteUrl', 'deleteRange', 'deleteAll'], ['onVisited', 'onVisitRemoved']);
       define('sessions', 'sessions', ['getRecentlyClosed', 'getDevices', 'restore'], ['onChanged'], { MAX_SESSION_RESULTS: 25 });
       define('search', 'search', ['query'], []);
+      define('debugger', 'debugger', ['attach', 'detach', 'sendCommand', 'getTargets'], ['onEvent', 'onDetach'], {
+        DetachReason: { CANCELED_BY_USER: 'canceled_by_user', TARGET_CLOSED: 'target_closed' },
+        TargetInfoType: { PAGE: 'page', BACKGROUND_PAGE: 'background_page', WORKER: 'worker', OTHER: 'other' },
+      });
       define('identity', 'identity', ['launchWebAuthFlow', 'getAuthToken', 'getProfileUserInfo', 'getAccounts', 'removeCachedAuthToken', 'clearAllCachedAuthTokens'], ['onSignInChanged'], {
         getRedirectURL: (p) => `https://${id}.chromiumapp.org/${String(p || '').replace(/^\/+/, '')}`,
       });

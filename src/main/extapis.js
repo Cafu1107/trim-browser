@@ -60,6 +60,14 @@ function titleMatch(pattern, title) {
   return re.test(String(title || ''));
 }
 
+// chrome.debugger: pages an extension may debug (never Trim's own trim:// pages or another
+// extension's), and DevTools commands it may not send: ones that reach past the tab (other
+// targets, the browser), write files or read local ones, or leave the page.
+const debuggable = (url) => /^(https?|data):/i.test(String(url || '')) || String(url || '') === 'about:blank';
+const DBG_BLOCKED = /^(Browser|SystemInfo|Tethering)\./;
+const DBG_TARGET_OK = /^Target\.(setAutoAttach|getTargetInfo|detachFromTarget)$/;
+const DBG_BLOCKED_EXACT = new Set(['Page.setDownloadBehavior', 'DOM.setFileInputFiles', 'Page.crash', 'Page.close', 'Network.loadNetworkResource']);
+
 class ExtApis {
   // x: the Extensions object. deps: { bookmarks, history, downloads(), searchEngine(), t }
   constructor(x, deps) {
@@ -495,6 +503,136 @@ class ExtApis {
     }, 1000);
   }
 
+  // ------------------------------------------------------------ debugger
+  // One extension at a time per tab, on the tab's own DevTools session (wc.debugger), which
+  // Trim's dark sites may hold too. When the extension lets go, or the tab heads for a page
+  // it may not debug, the session is closed for real, so nothing it set up (scripts run on
+  // every new page, request interception…) carries over; dark sites is applied again after.
+  _dbgAttach(c, target, version) {
+    const hit = this._dbgTarget(target);
+    const wc = hit.wc;
+    if (version !== undefined && !/^1\.\d+$/.test(String(version))) fail(`Requested protocol version is not supported: ${version}.`);
+    if (!debuggable(wc.getURL())) fail(`Cannot access contents of url "${wc.getURL()}". Extension manifest must request permission to access this host.`);
+    if (wc._trimExtDbg) fail(`Another debugger is already attached to the tab with id: ${wc.id}.`);
+    const dbg = wc.debugger;
+    const ours = !dbg.isAttached();
+    try { if (ours) dbg.attach('1.3'); } catch { fail(`Another debugger is already attached to the tab with id: ${wc.id}.`); }
+    const st = { ext: c.id, wc };
+    st.onMessage = (_e, method, params, sessionId) => {
+      if (wc._trimExtDbg !== st) return;
+      this._dbgSend(st.ext, 'debugger.onEvent', { tabId: wc.id, ...(sessionId ? { sessionId } : {}) }, method, params || {});
+    };
+    st.onDetach = () => this._dbgEnd(wc, 'canceled_by_user', false);
+    // leaving for a page it may not debug: let go before that page loads
+    st.onNav = (details) => {
+      const url = details && details.url;
+      if (details && details.isMainFrame && !debuggable(url)) this._dbgEnd(wc, 'target_closed', true);
+    };
+    st.onGone = () => this._dbgEnd(wc, 'target_closed', false);
+    dbg.on('message', st.onMessage);
+    dbg.on('detach', st.onDetach);
+    wc.on('did-start-navigation', st.onNav);
+    wc.once('destroyed', st.onGone);
+    wc._trimExtDbg = st;
+    // as Chrome's bar: say who is debugging the tab, with a way to stop it
+    const t = this.x.t;
+    if (t) hit.w.send('cmd', { name: 'toast', text: t('ext.debugging', { name: (c.ext && c.ext.name) || c.id }), act: 'ext-debug-stop', arg: wc.id, actLabel: t('ext.debugStop') });
+  }
+
+  // the extension was removed or switched off: it debugs nothing and is granted nothing
+  forget(extId) {
+    this.grants.delete(extId);
+    for (const w of this.x.windows()) {
+      for (const t of w.tabs.tabs) {
+        const wc = t.view && t.view.webContents;
+        if (wc && !wc.isDestroyed() && wc._trimExtDbg && wc._trimExtDbg.ext === extId) this._dbgEnd(wc, null, true);
+      }
+    }
+  }
+
+  // the user stopped it
+  stopDebugging(wcId) {
+    const hit = this._hit(wcId);
+    if (hit) this._dbgEnd(hit.wc, 'canceled_by_user', true);
+  }
+
+  _dbgTarget(target) {
+    if (!isObj(target)) fail('Either tab id or extension id must be specified.');
+    if (target.extensionId !== undefined) fail('Cannot attach to this target.');
+    if (target.targetId !== undefined) {
+      const m = /^trim-tab-(\d+)$/.exec(String(target.targetId));
+      if (!m) fail(`No target with given id ${target.targetId}.`);
+      return this._tabOrFail(Number(m[1]));
+    }
+    const hit = Number.isInteger(target.tabId) ? this._hit(target.tabId) : null;
+    if (!hit) fail(`No tab with given id ${target.tabId}.`);
+    return hit;
+  }
+
+  _dbgOwned(c, target) {
+    const hit = this._dbgTarget(target);
+    const st = hit.wc._trimExtDbg;
+    if (!st || st.ext !== c.id) fail(`Debugger is not attached to the tab with id: ${hit.wc.id}.`);
+    return st;
+  }
+
+  _dbgSend(ext, name, ...args) {
+    const r = this.x.ext && this.x.ext.ctx.router;
+    if (r) r.sendEvent(ext, name, ...args);
+  }
+
+  // close: also close the DevTools session (dropping what the extension set up)
+  _dbgEnd(wc, reason, close) {
+    const st = wc && wc._trimExtDbg;
+    if (!st) return;
+    wc._trimExtDbg = null;
+    const dbg = wc.debugger;
+    dbg.removeListener('message', st.onMessage);
+    dbg.removeListener('detach', st.onDetach);
+    if (!wc.isDestroyed()) {
+      wc.removeListener('did-start-navigation', st.onNav);
+      wc.removeListener('destroyed', st.onGone);
+      if (close && dbg.isAttached()) {
+        try { dbg.detach(); } catch { /* gone */ }
+        const hit = this._hit(wc.id);
+        // dark sites takes the session back for the page that comes next
+        if (hit) setTimeout(() => { if (!wc.isDestroyed()) hit.w.tabs._look(hit.t, wc.getURL()); }, 0);
+      }
+    }
+    if (reason) this._dbgSend(st.ext, 'debugger.onDetach', { tabId: wc.id }, reason);
+  }
+
+  async _dbgCommand(c, target, method, params) {
+    const st = this._dbgOwned(c, target);
+    const wc = st.wc;
+    if (typeof method !== 'string' || !/^[A-Za-z]+\.[A-Za-z]+$/.test(method)) fail(`'${method}' wasn't found`);
+    if (!debuggable(wc.getURL())) { this._dbgEnd(wc, 'target_closed', true); fail('Detached while handling command.'); }
+    if (DBG_BLOCKED.test(method) || DBG_BLOCKED_EXACT.has(method) || (/^Target\./.test(method) && !DBG_TARGET_OK.test(method))) {
+      fail(`'${method}' is not allowed`);
+    }
+    const p = isObj(params) ? params : {};
+    if (method === 'Page.navigate' && !debuggable(p.url)) fail('Cannot navigate to this url.');
+    if (method === 'Target.setAutoAttach' && p.flatten === false) fail('Only flatten mode is supported.');
+    const sessionId = isObj(target) && typeof target.sessionId === 'string' ? target.sessionId : undefined;
+    try {
+      return await wc.debugger.sendCommand(method, p, sessionId);
+    } catch (err) {
+      fail(String(err && err.message || err));
+    }
+  }
+
+  _dbgTargets() {
+    const out = [];
+    for (const w of this.x.windows()) {
+      for (const t of w.tabs.tabs) {
+        const wc = t.view && t.view.webContents;
+        if (!wc || wc.isDestroyed() || !debuggable(wc.getURL())) continue;
+        out.push({ type: 'page', id: `trim-tab-${wc.id}`, tabId: wc.id, title: t.title || wc.getTitle(), url: wc.getURL(), attached: !!wc._trimExtDbg || wc.debugger.isAttached(), faviconUrl: t.favicon || undefined });
+      }
+    }
+    return out;
+  }
+
   // ------------------------------------------------------------ identity
   _webAuth(c, o) {
     if (!isObj(o) || typeof o.url !== 'string' || !/^https?:\/\//i.test(o.url)) fail('Authorization page could not be loaded.');
@@ -917,6 +1055,11 @@ const SPEC = {
   'identity.getAccounts': { perm: 'identity', fn() { return []; } },
   'identity.removeCachedAuthToken': { perm: 'identity', fn() {} },
   'identity.clearAllCachedAuthTokens': { perm: 'identity', fn() {} },
+  // ---------------------------------------------------------------- debugger
+  'debugger.attach': { perm: 'debugger', fn(c, target, version) { this._dbgAttach(c, target, version); } },
+  'debugger.detach': { perm: 'debugger', fn(c, target) { const st = this._dbgOwned(c, target); this._dbgEnd(st.wc, null, true); } },
+  'debugger.sendCommand': { perm: 'debugger', fn(c, target, method, params) { return this._dbgCommand(c, target, method, params); } },
+  'debugger.getTargets': { perm: 'debugger', fn() { return this._dbgTargets(); } },
 };
 
 module.exports = { ExtApis, SPEC, safeRelative, steady, titleMatch };
