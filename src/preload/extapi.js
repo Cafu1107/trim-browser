@@ -183,6 +183,20 @@ if (isExtension && process.contextIsolated && 'executeInMainWorld' in contextBri
         let n = 0;
         let ctx = null;
         const wr = { MAX_HANDLER_BEHAVIOR_CHANGED_CALLS_PER_10_MINUTES: 20, handlerBehaviorChanged: call('webRequest.handlerBehaviorChanged') };
+        // Chrome's enums (Violentmonkey reads OnBeforeSendHeadersOptions.EXTRA_HEADERS at start)
+        const opts = (...v) => Object.freeze(Object.fromEntries(v.map((x) => [x.replace(/([a-z])([A-Z])/g, '$1_$2').toUpperCase(), x])));
+        Object.assign(wr, {
+          OnBeforeRequestOptions: opts('blocking', 'requestBody', 'extraHeaders'),
+          OnBeforeSendHeadersOptions: opts('requestHeaders', 'blocking', 'extraHeaders'),
+          OnSendHeadersOptions: opts('requestHeaders', 'extraHeaders'),
+          OnHeadersReceivedOptions: opts('blocking', 'responseHeaders', 'extraHeaders'),
+          OnAuthRequiredOptions: opts('responseHeaders', 'blocking', 'asyncBlocking', 'extraHeaders'),
+          OnResponseStartedOptions: opts('responseHeaders', 'extraHeaders'),
+          OnBeforeRedirectOptions: opts('responseHeaders', 'extraHeaders'),
+          OnCompletedOptions: opts('responseHeaders', 'extraHeaders'),
+          OnErrorOccurredOptions: opts('extraHeaders'),
+          ResourceType: Object.freeze({ MAIN_FRAME: 'main_frame', SUB_FRAME: 'sub_frame', STYLESHEET: 'stylesheet', SCRIPT: 'script', IMAGE: 'image', FONT: 'font', OBJECT: 'object', XMLHTTPREQUEST: 'xmlhttprequest', PING: 'ping', CSP_REPORT: 'csp_report', MEDIA: 'media', WEBSOCKET: 'websocket', WEBBUNDLE: 'webbundle', OTHER: 'other' }),
+        });
         for (const ev of ['onBeforeRequest', 'onBeforeSendHeaders', 'onSendHeaders', 'onHeadersReceived', 'onAuthRequired', 'onResponseStarted', 'onBeforeRedirect', 'onCompleted', 'onErrorOccurred', 'onActionIgnored']) {
           const fns = new Map(); // listener id -> fn
           let hooked = false;
@@ -216,6 +230,7 @@ if (isExtension && process.contextIsolated && 'executeInMainWorld' in contextBri
           ExecutionWorld: { MAIN: 'MAIN', USER_SCRIPT: 'USER_SCRIPT' },
         });
         const reply = call('userScripts._reply');
+        const pass = call('userScripts._pass');
         const fns = new Set();
         let hooked = false;
         const onUserScriptMessage = {
@@ -235,7 +250,7 @@ if (isExtension && process.contextIsolated && 'executeInMainWorld' in contextBri
                   else if (r && typeof r.then === 'function') { later = true; r.then(send, () => send()); }
                 } catch (err) { console.error(err); }
               }
-              if (!later) send();
+              if (!later && !answered) { answered = true; pass(token).catch(() => {}); }
             });
           },
           removeListener(fn) { fns.delete(fn); },

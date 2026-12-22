@@ -36,7 +36,8 @@ module.exports = async ({ api, wait, waitFor, log, shot, ui }) => {
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
   const base = `http://127.0.0.1:${server.address().port}`;
   const urlOf = (tb) => (tb.view && tb.view.webContents ? tb.view.webContents.getURL() : '');
-  const askPage = () => w.tabs.tabs.find((tb) => urlOf(tb).startsWith(`chrome-extension://${ID}/ask.html`) && !tb.view.webContents.isLoading());
+  // Tampermonkey asks on ask.html, Violentmonkey on confirm/
+  const askPage = () => w.tabs.tabs.find((tb) => /\/(ask\.html|confirm\/)/.test(urlOf(tb)) && urlOf(tb).startsWith(`chrome-extension://${ID}/`) && !tb.view.webContents.isLoading());
   // an extension page may close itself while we ask it something
   const ask = (tb, code) => Promise.race([tb.view.webContents.executeJavaScript(code), new Promise((r) => setTimeout(() => r(''), 5000))]).catch(() => '');
   try {
@@ -63,9 +64,11 @@ module.exports = async ({ api, wait, waitFor, log, shot, ui }) => {
       await shot(`31${step}-tm-ask`);
       const b = await ask(p, '(() => { const b = [...document.querySelectorAll("input[type=button],button")].find((b) => b.offsetParent && /^(Ok|Install|Reinstall|Confirm installation)$/i.test((b.value || b.textContent || "").trim())); if (b) { const t = (b.value || b.textContent).trim(); b.click(); return t; } return ""; })()');
       if (b) clicked.push(b);
+      if (/Script installed/i.test(String(await ask(p, 'document.body.innerText')))) break; // Violentmonkey keeps its page
       await wait(2500);
     }
     log('clicked', JSON.stringify(clicked));
+    log('tabs', JSON.stringify(w.tabs.tabs.map(urlOf)));
     if (!clicked.includes('Install')) throw new Error('never got to Install');
     await wait(3000);
     for (const p of problems) log('[sw error]', p);

@@ -56,7 +56,7 @@ if (window === window.top && /^https?:/i.test(location.href)) {
           const signal = () => {
             const fns = new Set();
             return {
-              event: Object.freeze({ addListener(f) { if (typeof f === 'function') fns.add(f); }, removeListener(f) { fns.delete(f); }, hasListener(f) { return fns.has(f); }, hasListeners() { return fns.size > 0; } }),
+              event: ({ addListener(f) { if (typeof f === 'function') fns.add(f); }, removeListener(f) { fns.delete(f); }, hasListener(f) { return fns.has(f); }, hasListeners() { return fns.size > 0; } }),
               fire: (...v) => { for (const f of [...fns]) { try { f(...v); } catch (err) { console.error(err); } } },
             };
           };
@@ -68,7 +68,7 @@ if (window === window.top && /^https?:/i.test(location.href)) {
             let open = true;
             let port = null;
             const h = b.connect(name, (msg) => { if (open) message.fire(msg, port); }, () => { if (open) { open = false; gone.fire(port); } });
-            port = Object.freeze({
+            port = ({
               name,
               onMessage: message.event,
               onDisconnect: gone.event,
@@ -78,8 +78,9 @@ if (window === window.top && /^https?:/i.test(location.href)) {
             return port;
           };
           // onMessage/onConnect: scripts that listen must not break (nothing is sent to them yet)
-          const runtime = Object.freeze({ id: ${JSON.stringify(ext)}, sendMessage, connect, onMessage: signal().event, onConnect: signal().event });
-          globalThis.chrome = Object.freeze({ runtime });
+          // writable, as in Chrome (Violentmonkey wraps sendMessage); this world is the extension's, not the page's
+          const runtime = { id: ${JSON.stringify(ext)}, sendMessage, connect, onMessage: signal().event, onConnect: signal().event };
+          globalThis.chrome = { runtime };
           globalThis.browser = globalThis.chrome;
         })();`;
         webFrame.executeJavaScriptInIsolatedWorld(s.num, [{ code: shim }]).catch(() => {});

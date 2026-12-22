@@ -281,9 +281,13 @@ class UserScripts {
   async message(e, extId, worldId, msg) {
     const { router, sender } = this._from(e, extId, worldId, 'runtime.onUserScriptMessage');
     const token = crypto.randomUUID();
+    // every extension context listening gets it (its worker, and pages such as Violentmonkey's
+    // install page); as in Chrome, "no answer" only once all of them passed
+    const need = (router.listeners.get('runtime.onUserScriptMessage') || [])
+      .filter((l) => l.extensionId === extId && (l.type === 'service-worker' || (l.host && !l.host.isDestroyed()))).length || 1;
     return new Promise((resolve) => {
       const timer = setTimeout(() => { this.pending.delete(token); resolve(undefined); }, 5 * 60 * 1000);
-      this.pending.set(token, { ext: extId, resolve: (v) => { clearTimeout(timer); this.pending.delete(token); resolve(v); } });
+      this.pending.set(token, { ext: extId, need, resolve: (v) => { clearTimeout(timer); this.pending.delete(token); resolve(v); } });
       router.sendEvent(extId, 'runtime.onUserScriptMessage', msg, sender, token);
     });
   }
@@ -291,6 +295,12 @@ class UserScripts {
   reply(ext, token, value) {
     const p = typeof token === 'string' ? this.pending.get(token) : null;
     if (p && p.ext === ext.id) p.resolve(value);
+  }
+
+  // a context whose listeners did not take the message
+  pass(ext, token) {
+    const p = typeof token === 'string' ? this.pending.get(token) : null;
+    if (p && p.ext === ext.id && --p.need <= 0) p.resolve(undefined);
   }
 
   // a user script's chrome.runtime.connect -> the extension's runtime.onUserScriptConnect.

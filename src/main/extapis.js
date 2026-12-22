@@ -1135,6 +1135,7 @@ const SPEC = {
   'userScripts.execute': { perm: 'userScripts', fn(c, inj) { return this._usExecute(c, inj); } },
   // internal: the extension's answer to a user script's message
   'userScripts._reply': { perm: 'userScripts', fn(c, token, value) { this._us().reply(c.ext, token, value); } },
+  'userScripts._pass': { perm: 'userScripts', fn(c, token) { this._us().pass(c.ext, token); } },
   'userScripts._portPost': { perm: 'userScripts', fn(c, portId, msg) { this._us().portSend(c.ext, portId, msg); } },
   'userScripts._portClose': { perm: 'userScripts', fn(c, portId) { const p = this._us().ports.get(portId); if (p && p.ext === c.ext.id) this._us().portClose(portId, 'extension'); } },
 
