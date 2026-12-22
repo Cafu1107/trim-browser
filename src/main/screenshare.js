@@ -10,6 +10,14 @@ let seq = 0;
 // web pages waiting for the display handler right after their 'display-capture' grant
 const armed = new Map(); // wc.id -> { hit }
 
+async function picture(wc) {
+  const img = await Promise.race([wc.capturePage().catch(() => null), new Promise((r) => setTimeout(r, 1000))]);
+  if (!img || img.isEmpty()) return '';
+  const s = img.getSize();
+  const crop = img.crop({ x: 0, y: 0, width: s.width, height: Math.min(s.height, Math.round(s.width * 0.5625)) });
+  return `data:image/jpeg;base64,${crop.resize({ width: THUMB.width, quality: 'good' }).toJPEG(72).toString('base64')}`;
+}
+
 // findWindow(wc) -> the Trim window showing that page (or null); t: i18n
 // ownSourceIds(): Trim's own windows (the picker would only show itself)
 function install(ses, { findWindow, focusedWindow, ownSourceIds = () => [] }) {
@@ -34,12 +42,17 @@ function install(ses, { findWindow, focusedWindow, ownSourceIds = () => [] }) {
         const kind = s.id.startsWith('screen:') ? 'screen' : 'window';
         list.push({ id: s.id, kind, name: s.name, thumb: s.thumbnail.isEmpty() ? '' : s.thumbnail.toDataURL(), icon: s.appIcon && !s.appIcon.isEmpty() ? s.appIcon.resize({ width: 16, height: 16 }).toDataURL() : '' });
       }
+      // the tabs on screen get a fresh picture (a detached page can't be pictured; those show
+      // the hover preview's last one, or an icon)
+      const fresh = new Map(await Promise.all(w.tabs.tabs
+        .filter((t) => t.view && w.tabs.attached.has(t.view) && !t.view.webContents.isDestroyed() && /^https?:|^file:/i.test(t.view.webContents.getURL()))
+        .map(async (t) => [t, await picture(t.view.webContents)])));
       const tabs = new Map();
       for (const t of w.tabs.tabs) {
         if (!t.view || t.view.webContents.isDestroyed() || !/^https?:|^file:/i.test(t.view.webContents.getURL())) continue;
         const id = `tab:${t.view.webContents.id}`;
         tabs.set(id, t.view.webContents);
-        list.push({ id, kind: 'tab', name: t.title || t.url, thumb: t.thumb || '', icon: t.favicon || '', self: t.view.webContents === wc });
+        list.push({ id, kind: 'tab', name: t.title || t.url, thumb: fresh.get(t) || t.thumb || '', icon: t.favicon || '', self: t.view.webContents === wc });
       }
       if (!list.length) return answer(null);
       const key = ++seq;

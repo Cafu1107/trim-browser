@@ -37,6 +37,7 @@ module.exports = async ({ api, wait, waitFor, ui, shot, log }) => {
     const names = await ui('[...document.querySelectorAll("#share-pop .share-item")].map((b) => b.textContent.trim()).join(" | ")');
     log('tabs', names);
     assert(/page \/shown/.test(names) && /bu sekme/.test(names), 'tabs listed, the asking one marked');
+    assert(await ui(`!!document.querySelector("#share-pop .share-item:last-child .share-thumb img")`), "the tab on screen has a picture");
     await ui(`[...document.querySelectorAll("#share-pop .share-item")].find((b) => b.textContent.includes('page /shown')).click()`);
     await shot('201-share-tab');
     await ui('document.querySelector("#share-pop [data-act=go]").click()');
