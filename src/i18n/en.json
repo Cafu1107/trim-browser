@@ -1075,5 +1075,15 @@
   "set.migrate": "Move from Chrome",
   "set.migrateDesc": "Bookmarks, history, passwords and extensions on one page.",
   "set.migrateOpen": "Open",
-  "setup.importAll": "Move everything (passwords, history, extensions)…"
+  "setup.importAll": "Move everything (passwords, history, extensions)…",
+
+  "share.title": "{host} wants to see your screen",
+  "share.hint": "Choose what to share. Nothing is shared until you pick.",
+  "share.screen": "Entire screen",
+  "share.window": "Window",
+  "share.tab": "Tab",
+  "share.audio": "Also share sound",
+  "share.go": "Share",
+  "share.cancel": "Cancel",
+  "share.thisTab": "this tab"
 }

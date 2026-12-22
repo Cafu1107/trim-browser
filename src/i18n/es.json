@@ -1075,5 +1075,15 @@
   "set.migrate": "Pasarse desde Chrome",
   "set.migrateDesc": "Marcadores, historial, contraseñas y extensiones en una página.",
   "set.migrateOpen": "Abrir",
-  "setup.importAll": "Traer todo (contraseñas, historial, extensiones)…"
+  "setup.importAll": "Traer todo (contraseñas, historial, extensiones)…",
+
+  "share.title": "{host} quiere ver tu pantalla",
+  "share.hint": "Elige qué compartir. No se comparte nada hasta que elijas.",
+  "share.screen": "Pantalla completa",
+  "share.window": "Ventana",
+  "share.tab": "Pestaña",
+  "share.audio": "Compartir también el sonido",
+  "share.go": "Compartir",
+  "share.cancel": "Cancelar",
+  "share.thisTab": "esta pestaña"
 }

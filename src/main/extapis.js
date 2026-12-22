@@ -461,12 +461,20 @@ class ExtApis {
   // Electron asks for 'display-capture' when a page turns a tab's stream id into a stream
   // (naming the captured tab, not the page): allowed only for a capture we just handed out.
   // Each stream id opens it for one or two requests (sound, picture) in the next 10 seconds.
+  // -> true (allow), false (a capture's tab asking once too often: refuse), null (not ours)
   allowMedia(wc) {
-    if (!wc || wc.isDestroyed()) return false;
+    if (!wc || wc.isDestroyed()) return null;
     const m = this.mediaFor.get(wc.id);
-    if (!m || m.until < Date.now() || m.left < 1) { this.mediaFor.delete(wc.id); return false; }
-    if (--m.left < 1) this.mediaFor.delete(wc.id);
-    if (m.target) setTimeout(() => this._quietWhileCaptured(wc), 1000);
+    if (!m) return null;
+    const now = Date.now();
+    if (m.until < now - 60000) { this.mediaFor.delete(wc.id); return null; }
+    if (m.until < now || m.left < 1) return m.target ? false : null;
+    m.left--;
+    if (m.target) {
+      const hit = this._hit(wc.id);
+      if (hit) hit.w.tabs.keepDrawing(wc); // a background tab must keep drawing
+      setTimeout(() => this._quietWhileCaptured(wc), 1000);
+    }
     return true;
   }
 

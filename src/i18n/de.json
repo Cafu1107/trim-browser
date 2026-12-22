@@ -1075,5 +1075,15 @@
   "set.migrate": "Von Chrome umziehen",
   "set.migrateDesc": "Lesezeichen, Verlauf, Passwörter und Erweiterungen auf einer Seite.",
   "set.migrateOpen": "Öffnen",
-  "setup.importAll": "Alles umziehen (Passwörter, Verlauf, Erweiterungen)…"
+  "setup.importAll": "Alles umziehen (Passwörter, Verlauf, Erweiterungen)…",
+
+  "share.title": "{host} möchte deinen Bildschirm sehen",
+  "share.hint": "Wähle, was geteilt wird. Ohne deine Auswahl wird nichts geteilt.",
+  "share.screen": "Ganzer Bildschirm",
+  "share.window": "Fenster",
+  "share.tab": "Tab",
+  "share.audio": "Ton auch teilen",
+  "share.go": "Teilen",
+  "share.cancel": "Abbrechen",
+  "share.thisTab": "dieser Tab"
 }

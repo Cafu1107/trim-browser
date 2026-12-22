@@ -1075,5 +1075,15 @@
   "set.migrate": "Chrome'dan taşı",
   "set.migrateDesc": "Yer imleri, geçmiş, şifreler ve eklentiler tek sayfada.",
   "set.migrateOpen": "Aç",
-  "setup.importAll": "Her şeyi taşı (şifreler, geçmiş, eklentiler)…"
+  "setup.importAll": "Her şeyi taşı (şifreler, geçmiş, eklentiler)…",
+
+  "share.title": "{host} ekranını görmek istiyor",
+  "share.hint": "Neyin paylaşılacağını seç. Sen seçmeden hiçbir şey paylaşılmaz.",
+  "share.screen": "Tüm ekran",
+  "share.window": "Pencere",
+  "share.tab": "Sekme",
+  "share.audio": "Sesi de paylaş",
+  "share.go": "Paylaş",
+  "share.cancel": "İptal",
+  "share.thisTab": "bu sekme"
 }

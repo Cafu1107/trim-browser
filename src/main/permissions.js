@@ -48,7 +48,7 @@ function describe(permission, details) {
 }
 
 // allowMedia(wc): an extension page starting a tab capture it was given (chrome.tabCapture)
-function install(session, { getWindow, t, sites, protectedContent = () => false, allowMedia = () => false }) {
+function install(session, { getWindow, t, sites, protectedContent = () => false, allowMedia = () => null, displayCapture = null }) {
   // Non-web origins (file:, ...) have no site to save under; their remembered decisions last
   // until the app quits.
   const temp = new Map();
@@ -70,7 +70,12 @@ function install(session, { getWindow, t, sites, protectedContent = () => false,
     // protected video (EME / Widevine): on for every site like in Chrome, unless switched off
     if (permission === 'mediaKeySystem') return callback(!!protectedContent());
     // a tab's sound or picture for an extension (chrome.tabCapture)
-    if (permission === 'display-capture' && allowMedia(wc, details)) return callback(true);
+    if (permission === 'display-capture') {
+      const ext = allowMedia(wc, details);
+      if (ext === true || ext === false) return callback(ext);
+    }
+    // a web page sharing its screen: the picker decides (screenshare.gate)
+    if (permission === 'display-capture' && displayCapture && /^(https?|file):/i.test(details.requestingUrl || wc.getURL())) return displayCapture(wc, callback, details);
     const need = describe(permission, details);
     if (!need) return callback(false);
     const url = details.requestingUrl || wc.getURL();

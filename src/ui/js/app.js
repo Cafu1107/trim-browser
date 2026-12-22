@@ -14,7 +14,7 @@
     palette: $('#palette'), palInput: $('#pal-input'), palList: $('#pal-list'),
     findbar: $('#findbar'), findInput: $('#find-input'), findCount: $('#find-count'),
     extActions: $('#ext-actions'),
-    reader: $('#btn-reader'), pip: $('#btn-pip'), translate: $('#btn-translate'), tlPop: $('#tl-pop'), key: $('#btn-key'), pwPop: $('#pw-pop'), media: $('#btn-media'), mediaPop: $('#media-pop'), tabCard: $('#tab-card'), ws: $('#btn-ws'), wsPop: $('#ws-pop'), qrPop: $('#qr-pop'),
+    reader: $('#btn-reader'), pip: $('#btn-pip'), translate: $('#btn-translate'), tlPop: $('#tl-pop'), key: $('#btn-key'), pwPop: $('#pw-pop'), media: $('#btn-media'), mediaPop: $('#media-pop'), tabCard: $('#tab-card'), ws: $('#btn-ws'), wsPop: $('#ws-pop'), qrPop: $('#qr-pop'), sharePop: $('#share-pop'),
     star: $('#btn-star'), bmbar: $('#bmbar'), bmItems: $('#bm-items'), bmMore: $('#bm-more'),
     bmPop: $('#bm-pop'), bpTitle: $('#bp-title'), bpName: $('#bp-name'), bpFolder: $('#bp-folder'), bpFolderRow: $('#bp-folder-row'),
     shot: $('#shot'), shotImg: $('#shot-img'), shotSel: $('#shot-sel'), toast: $('#toast'), toastText: $('#toast .toast-text'), toastAct: $('#toast .toast-act'),
@@ -2050,6 +2050,68 @@
     if (b.dataset.act === 'qr-copy') { const ok = await gz.query('qr-copy'); Overlay.close('qr'); if (ok) showToast(T('qr.copied')); } else if (b.dataset.act === 'qr-save') { Overlay.close('qr'); gz.cmd('qr-save'); }
   });
 
+  // ------------------------------------------------------------ screen sharing
+  // A site asked to share the screen (getDisplayMedia): the whole screen, a window or a tab,
+  // and for a screen or a tab the sound too. Closing it any other way shares nothing.
+  let share = null;
+  const SHARE_KINDS = { screen: 'share.screen', window: 'share.window', tab: 'share.tab' };
+  function openShare(c) {
+    const list = Array.isArray(c.list) ? c.list : [];
+    const kinds = ['screen', 'window', 'tab'].filter((k) => list.some((x) => x.kind === k));
+    if (!kinds.length) { gz.cmd('share-choose', null); return; }
+    share = { key: c.key, list, kind: kinds[0], pick: null, audio: !!c.audio, asked: !!c.audio, kinds };
+    const host = esc(c.host || '');
+    els.sharePop.innerHTML = `<div class="tl-head">${icon('monitor')}<div><b>${T.html('share.title', { host })}</b><span>${T.html('share.hint')}</span></div></div>
+      <div class="seg share-seg" role="tablist">${kinds.map((k) => `<button role="tab" data-kind="${k}">${icon(k === 'screen' ? 'monitor' : k)}${T.html(SHARE_KINDS[k])}</button>`).join('')}</div>
+      <div class="share-grid" role="listbox"></div>
+      <div class="share-foot"><label class="share-audio"><input type="checkbox"> ${icon('volume')}<span>${T.html('share.audio')}</span></label><span></span>
+      <button class="bp-btn" data-act="cancel">${T.html('share.cancel')}</button><button class="bp-btn primary" data-act="go" disabled>${T.html('share.go')}</button></div>`;
+    els.sharePop.style.gridTemplateColumns = '';
+    renderShare();
+    Overlay.open('share', { el: els.sharePop, dim: true, onClose: () => { if (share) { share = null; gz.cmd('share-choose', null); } } });
+  }
+  function renderShare() {
+    if (!share) return;
+    const items = share.list.filter((x) => x.kind === share.kind);
+    if (!items.some((x) => x.id === share.pick)) share.pick = items.length === 1 ? items[0].id : null;
+    els.sharePop.querySelectorAll('.share-seg button').forEach((b) => { b.classList.toggle('on', b.dataset.kind === share.kind); b.setAttribute('aria-selected', String(b.dataset.kind === share.kind)); });
+    els.sharePop.querySelector('.share-seg').style.gridTemplateColumns = `repeat(${share.kinds.length}, 1fr)`;
+    els.sharePop.querySelector('.share-grid').innerHTML = items.map((x) => `<button class="share-item${x.id === share.pick ? ' on' : ''}" role="option" aria-selected="${x.id === share.pick}" data-id="${esc(x.id)}">
+      <span class="share-thumb">${x.thumb && /^data:image\//.test(x.thumb) ? `<img src="${esc(x.thumb)}" alt="">` : icon(x.kind === 'screen' ? 'monitor' : x.kind)}</span>
+      <span class="share-name">${x.icon && /^(data:image\/|https?:)/.test(x.icon) ? `<img src="${esc(x.icon)}" alt="">` : ''}<span>${esc(x.name)}</span>${x.self ? `<em>${T.html('share.thisTab')}</em>` : ''}</span></button>`).join('');
+    // a site icon that doesn't load leaves no gap
+    els.sharePop.querySelectorAll('.share-grid img').forEach((im) => im.addEventListener('error', () => im.remove(), { once: true }));
+    // the sound: a screen (the whole computer's) or a tab; Windows can't give one window's sound
+    const canAudio = share.kind !== 'window';
+    const box = els.sharePop.querySelector('.share-audio');
+    box.hidden = !canAudio || !share.asked;
+    box.querySelector('input').checked = share.audio;
+    els.sharePop.querySelector('[data-act="go"]').disabled = !share.pick;
+  }
+  els.sharePop.addEventListener('click', (e) => {
+    if (!share) return;
+    const seg = e.target.closest('.share-seg button');
+    if (seg) { share.kind = seg.dataset.kind; renderShare(); return; }
+    const it = e.target.closest('.share-item');
+    if (it) { share.pick = it.dataset.id; renderShare(); return; }
+    const b = e.target.closest('button[data-act]');
+    if (!b) return;
+    if (b.dataset.act === 'cancel') { Overlay.close('share'); return; }
+    if (b.dataset.act === 'go' && share.pick) {
+      const pick = { id: share.pick, audio: share.asked && share.kind !== 'window' && share.audio };
+      share = null;
+      gz.cmd('share-choose', pick);
+      Overlay.close('share');
+    }
+  });
+  els.sharePop.addEventListener('change', (e) => { if (share && e.target.matches('.share-audio input')) share.audio = e.target.checked; });
+  els.sharePop.addEventListener('dblclick', (e) => {
+    const it = e.target.closest('.share-item');
+    if (!it || !share) return;
+    share.pick = it.dataset.id;
+    els.sharePop.querySelector('[data-act="go"]').click();
+  });
+
   // ------------------------------------------------------------ toast
   // A short note at the bottom of the page area with at most one action. Clicks on the page
   // still go through (and dismiss it).
@@ -2097,6 +2159,7 @@
     else if (name === 'tab-search') openPalette('tabs');
     else if (name === 'workspaces') openWorkspaces();
     else if (name === 'qr') openQr();
+    else if (name === 'share-pick') openShare(c);
     else if (name === 'media-speed') { mediaSpeeds.set(c.id, c.speed); renderMedia(); }
     else if (name === 'toast') showToast(String(c.text || ''), c.act ? { label: String(c.actLabel || ''), run: () => { gz.cmd(c.act, c.arg); hideToast(); } } : null);
   });

@@ -31,6 +31,7 @@ const { Downloads, folderFor } = require('./downloads');
 const { Sync } = require('./sync');
 const { Screenshots } = require('./screenshot');
 const { Extensions } = require('./extensions');
+const screenshare = require('./screenshare');
 const permissions = require('./permissions');
 const drm = require('./drm');
 const passwords = require('./passwords');
@@ -138,7 +139,13 @@ function createProfile(isPrivate) {
     t: i18n.t,
     sites: profile.sites,
     protectedContent: () => S().protectedContent,
-    allowMedia: (wc) => !!(profile.extensions && profile.extensions.apis && profile.extensions.apis.allowMedia(wc)),
+    allowMedia: (wc) => (profile.extensions && profile.extensions.apis ? profile.extensions.apis.allowMedia(wc) : null),
+    displayCapture: (wc, cb, details) => screenshare.gate(wc, cb, details),
+  });
+  screenshare.install(ses, {
+    findWindow: (wc) => windowsOf(profile).find((w) => w.tabOf(wc)) || null,
+    focusedWindow: () => focusedOf(profile),
+    ownSourceIds: () => windows.filter((w) => w.win && !w.win.isDestroyed()).map((w) => w.win.getMediaSourceId()),
   });
   return profile;
 }

@@ -228,6 +228,12 @@ class Window {
     } else {
       for (const t of shown) this._place(t.view, rect, this._radius(), t.id === this.tabs.activeId);
     }
+    // captured background tabs (see Tabs._show): drawing, just outside the window
+    for (const t of this.tabs.tabs) {
+      if (!t.view || shown.includes(t) || !this.tabs.attached.has(t.view)) continue;
+      t.view.setVisible(true);
+      t.view.setBounds({ x: -rect.width - 64, y: rect.y, width: rect.width, height: rect.height });
+    }
     if (this.panel) this.panel.layout(this.htmlFullscreen);
   }
 
@@ -1177,6 +1183,7 @@ class Window {
       'reading-list': () => this.openInternal('trim://reading/'),
       qr: () => this.openQr(),
       'qr-save': () => this.qrSave(),
+      'share-choose': (a) => { if (this.sharePending) this.sharePending(a && typeof a.id === 'string' ? { id: a.id, audio: !!a.audio } : null); },
       'ws-switch': (id) => this.wsSwitch(Number(id)),
       'ws-new': (name) => { const id = this.wsCreate(name); if (id) this.wsSwitch(id); },
       'ws-update': (a) => a && this.wsUpdate(Number(a.id), a),
@@ -1272,6 +1279,19 @@ class Window {
 
   tabOf(wc) {
     return this.tabs.tabs.find((t) => t.view && t.view.webContents === wc) || null;
+  }
+
+  // Screen sharing (screenshare.js): the picker in this window's UI -> { id, audio } or null.
+  askShare(req) {
+    return new Promise((resolve) => {
+      if (this.sharePending) this.sharePending(null); // a newer request replaces an open picker
+      const done = (v) => { if (this.sharePending === done) this.sharePending = null; resolve(v); };
+      this.sharePending = done;
+      if (this.win && !this.win.isDestroyed()) { if (this.win.isMinimized()) this.win.restore(); this.win.focus(); }
+      this.send('cmd', { name: 'share-pick', ...req });
+      if (!this.win || this.win.isDestroyed()) done(null);
+      else this.win.once('closed', () => done(null));
+    });
   }
 }
 

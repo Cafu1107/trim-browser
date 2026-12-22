@@ -335,10 +335,31 @@ class TabManager {
   _show() {
     const want = this.shown();
     for (const t of want) if (!t.view) this._wake(t);
-    const views = new Set(want.map((t) => t.view));
+    // a background tab being captured (screen share, an extension's tabCapture) stays in the
+    // window, out of sight (layout puts it outside): a detached page draws nothing and the
+    // capture would freeze or never start. Chrome keeps captured tabs drawing too.
+    const captured = this.tabs.filter((t) => t.view && !want.includes(t) && this._capturing(t));
+    const views = new Set([...captured, ...want].map((t) => t.view));
     for (const v of [...this.attached]) if (!views.has(v)) { this.host.detach(v); this.attached.delete(v); }
     for (const v of views) if (!this.attached.has(v)) { this.host.attach(v); this.attached.add(v); }
     this.host.layout();
+  }
+
+  _capturing(t) {
+    const wc = t.view && t.view.webContents;
+    return !!wc && !wc.isDestroyed() && (wc.isBeingCaptured() || (wc._trimCaptureUntil || 0) > Date.now());
+  }
+
+  // a capture of this tab is starting: keep it drawing while it lasts
+  keepDrawing(wc) {
+    const t = this.tabs.find((x) => x.view && x.view.webContents === wc);
+    if (!t) return;
+    wc._trimCaptureUntil = Date.now() + 4000; // the capture counts from its first frame
+    this._show();
+    clearInterval(wc._trimCaptureTimer);
+    wc._trimCaptureTimer = setInterval(() => {
+      if (wc.isDestroyed() || !this._capturing(t)) { clearInterval(wc._trimCaptureTimer); if (!wc.isDestroyed()) this._show(); }
+    }, 1000);
   }
 
   // forget: not offered by "reopen closed tab" (a tab moved to another workspace)
