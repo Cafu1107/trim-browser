@@ -44,6 +44,40 @@ function filterRegex(f, caseSensitive) {
   return new RegExp(head + body + tail, caseSensitive ? '' : 'i');
 }
 
+// A piece of text every URL a regexFilter matches must contain (or ''), found the careful way:
+// nothing inside groups or classes, nothing optional or repeated, no alternation at all.
+function regexLiteral(src) {
+  if (src.replace(/\\./g, '').includes('|')) return '';
+  let best = '';
+  let cur = '';
+  let depth = 0;
+  const cut = () => { if (cur.length > best.length) best = cur; cur = ''; };
+  for (let i = 0; i < src.length;) {
+    const ch = src[i];
+    let lit = null;
+    let len = 1;
+    if (ch === '\\') { const n = src[i + 1]; if (n && /[^A-Za-z0-9]/.test(n)) lit = n; len = 2; }
+    else if (ch === '[') {
+      let j = i + 1;
+      if (src[j] === '^') j++;
+      if (src[j] === ']') j++;
+      while (j < src.length && src[j] !== ']') { if (src[j] === '\\') j++; j++; }
+      len = j + 1 - i;
+    } else if (ch === '{' && /^\{\d+(,\d*)?\}/.test(src.slice(i))) len = /^\{\d+(,\d*)?\}/.exec(src.slice(i))[0].length;
+    else if (ch === '(') depth++;
+    else if (ch === ')') depth = Math.max(0, depth - 1);
+    else if (!'.^$*+?{}'.includes(ch)) lit = ch;
+    const next = src[i + len];
+    if (lit !== null && depth === 0 && !(next && '*?{'.includes(next))) {
+      cur += lit;
+      if (next === '+') cut(); // the character is there, but what follows may not be next to it
+    } else cut();
+    i += len;
+  }
+  cut();
+  return best;
+}
+
 // the domains a rule is about, for the index (none: checked for every request). Lists such as
 // uBlock Origin Lite put hundreds of domains in one rule's requestDomains: each is a key.
 function indexKeys(c) {
@@ -102,10 +136,11 @@ function compile(ext, source, rule) {
   // the longest plain piece of a urlFilter: a URL without it can't match, and includes() is
   // much cheaper than the regex
   let lit = '';
-  if (typeof c.regexFilter !== 'string' && typeof c.urlFilter === 'string') {
+  if (typeof c.regexFilter === 'string') lit = regexLiteral(c.regexFilter);
+  else if (typeof c.urlFilter === 'string') {
     for (const piece of c.urlFilter.replace(/^\|\|?/, '').split(/[*^|]/)) if (piece.length > lit.length) lit = piece;
-    if (!c.isUrlFilterCaseSensitive) lit = lit.toLowerCase();
   }
+  if (!c.isUrlFilterCaseSensitive) lit = lit.toLowerCase();
   // a whole word of that piece (letters/digits with something else on both sides): it is then a
   // whole word of any URL the rule matches, so rules can be looked up by the URL's words
   let token = '';
@@ -116,6 +151,8 @@ function compile(ext, source, rule) {
   }
   return {
     ext, source, rule, id: rule.id, priority: rule.priority || 1, type: rule.action.type, re, lit, litCase: !!c.isUrlFilterCaseSensitive, token,
+    // response header conditions: such a rule is only decided once the headers are in
+    rh: Array.isArray(c.responseHeaders) ? c.responseHeaders : null, xrh: Array.isArray(c.excludedResponseHeaders) ? c.excludedResponseHeaders : null,
     types, methods: low(c.requestMethods), xMethods: low(c.excludedRequestMethods),
     domains: low(c.requestDomains || c.domains), xDomains: low(c.excludedRequestDomains || c.excludedDomains),
     initiators: low(c.initiatorDomains), xInitiators: low(c.excludedInitiatorDomains),
@@ -123,8 +160,34 @@ function compile(ext, source, rule) {
   };
 }
 
+// one responseHeaders condition: the header is there, one of its values matches `values` (if
+// given: * and ? wildcards, any case) and none matches `excludedValues`
+const globCache = new Map();
+function headerGlob(p) {
+  let re = globCache.get(p);
+  if (!re) {
+    re = new RegExp(`^${String(p).replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*').replace(/\?/g, '.')}$`, 'is');
+    if (globCache.size > 2000) globCache.clear();
+    globCache.set(p, re);
+  }
+  return re;
+}
+function headerHit(h, headers) {
+  if (!isObj(h) || typeof h.header !== 'string') return false;
+  const vals = headers.get(h.header.toLowerCase());
+  if (!vals) return false;
+  if (Array.isArray(h.values) && !vals.some((v) => h.values.some((p) => headerGlob(p).test(v)))) return false;
+  if (Array.isArray(h.excludedValues) && vals.some((v) => h.excludedValues.some((p) => headerGlob(p).test(v)))) return false;
+  return true;
+}
+
 function test(r, q) {
   if (!r.types.has(q.type)) return false;
+  if (r.rh || r.xrh) {
+    if (!q.headers) return false;
+    if (r.rh && !r.rh.some((h) => headerHit(h, q.headers))) return false;
+    if (r.xrh && r.xrh.some((h) => headerHit(h, q.headers))) return false;
+  }
   if (r.methods && !r.methods.includes(q.method)) return false;
   if (r.xMethods && r.xMethods.includes(q.method)) return false;
   if (r.domains && !hostIn(q.host, r.domains)) return false;
@@ -161,7 +224,13 @@ class NetRules {
     }, 300);
   }
 
-  _ext(id) { const ses = this.x.session; return ses && ses.extensions.getExtension(id); }
+  // Electron hands out a fresh copy of every extension (manifest and all) on each call: asked
+  // once, kept until an extension comes or goes (dirty)
+  _ext(id) {
+    if (!this.exts) this.exts = new Map();
+    if (!this.exts.has(id)) { const ses = this.x.session; this.exts.set(id, (ses && ses.extensions.getExtension(id)) || null); }
+    return this.exts.get(id);
+  }
   _rulesets(ext) {
     const dnr = ext.manifest && ext.manifest.declarative_net_request;
     return dnr && Array.isArray(dnr.rule_resources) ? dnr.rule_resources.filter((r) => isObj(r) && typeof r.id === 'string' && typeof r.path === 'string') : [];
@@ -173,8 +242,10 @@ class NetRules {
   }
 
   // an extension's rules changed (or it came / went): rebuild its index on next use
-  dirty(id) { this.compiled.delete(id); }
+  dirty(id) { this.compiled.delete(id); this.exts = null; this.activeIds = null; }
   forget(id) {
+    this.exts = null;
+    this.activeIds = null;
     delete this.saved[id];
     this.session.delete(id);
     this.compiled.delete(id);
@@ -185,7 +256,7 @@ class NetRules {
   _build(id) {
     const ext = this._ext(id);
     if (!ext) return null;
-    const out = { index: new Map(), words: new Map(), generic: [], count: 0 };
+    const out = { index: new Map(), inits: new Map(), words: new Map(), generic: [], count: 0 };
     const add = (source, rule) => {
       const r = compile(id, source, rule);
       if (!r) return;
@@ -193,6 +264,11 @@ class NetRules {
       const keys = indexKeys(rule.condition || {});
       for (const k of keys) { if (!out.index.has(k)) out.index.set(k, []); out.index.get(k).push(r); }
       if (keys.length) return;
+      // rules for requests made by given sites: looked up by the requesting site
+      if (r.initiators && r.initiators.length) {
+        for (const k of r.initiators) { if (!out.inits.has(k)) out.inits.set(k, []); out.inits.get(k).push(r); }
+        return;
+      }
       if (r.token.length >= 3) { if (!out.words.has(r.token)) out.words.set(r.token, []); out.words.get(r.token).push(r); } else out.generic.push(r);
     };
     const root = path.resolve(ext.path);
@@ -215,6 +291,7 @@ class NetRules {
   }
 
   _active() {
+    if (this.activeIds) return this.activeIds;
     const ses = this.x.session;
     if (!ses) return [];
     const ids = [];
@@ -222,6 +299,7 @@ class NetRules {
       const p = (ext.manifest && ext.manifest.permissions) || [];
       if (p.includes('declarativeNetRequest') || p.includes('declarativeNetRequestWithHostAccess')) ids.push(ext.id);
     }
+    this.activeIds = ids;
     return ids;
   }
 
@@ -320,6 +398,13 @@ class NetRules {
         const b = c.index.get(parts.slice(i).join('.'));
         if (b) for (const r of b) if (!seen.has(r)) { seen.add(r); if (test(r, q)) hits.push(r); }
       }
+      if (c.inits.size && q.initiatorHost) {
+        const ip = q.initiatorHost.split('.');
+        for (let i = 0; i < ip.length; i++) {
+          const b = c.inits.get(ip.slice(i).join('.'));
+          if (b) for (const r of b) if (!seen.has(r)) { seen.add(r); if (test(r, q)) hits.push(r); }
+        }
+      }
       if (c.words.size) {
         if (!q.words) q.words = new Set(q.urlLower.match(/[a-z0-9]+/g) || []);
         for (const wd of q.words) {
@@ -416,12 +501,21 @@ class NetRules {
     if (!this._active().length) return null;
     const q = this._query(d);
     if (!q) return null;
+    if (which === 'responseHeaders') {
+      q.headers = new Map();
+      for (const [k, v] of Object.entries(headers || {})) {
+        const lk = k.toLowerCase();
+        q.headers.set(lk, [...(q.headers.get(lk) || []), ...[].concat(v).map(String)]);
+      }
+    }
     const m = this._matches(q);
     if (!m.size) return null;
     const ops = [];
     for (const [id, hits] of m) {
       const dec = this._decide(id, hits, q);
       if (!dec) continue;
+      // a block that needed the response headers to decide
+      if (which === 'responseHeaders' && dec.best && dec.best.type === 'block' && (dec.best.rh || dec.best.xrh)) return { cancel: true };
       for (const r of dec.headers) for (const h of r.rule.action[which] || []) ops.push(h);
     }
     if (!ops.length) return null;
@@ -446,7 +540,7 @@ class NetRules {
     this.emit('onBeforeSendHeaders', d, { requestHeaders: headers });
     return this._modify(d, headers, 'requestHeaders');
   }
-  // Shield's onHeadersReceived: -> new response headers or null
+  // Shield's onHeadersReceived: -> new response headers, { cancel: true } or null
   headersReceived(d, headers) {
     this.emit('onHeadersReceived', d, { responseHeaders: headers });
     return this._modify(d, headers, 'responseHeaders');

@@ -79,6 +79,7 @@ class Shield {
     session.webRequest.onHeadersReceived({ urls: WEB_URLS }, (d, cb) => {
       const own = d.resourceType === 'mainFrame' || d.resourceType === 'subFrame' ? this._headers(d) : {};
       const changed = ext((x) => x.headersReceived(d, own.responseHeaders || d.responseHeaders));
+      if (changed && changed.cancel) return cb({ cancel: true });
       cb(changed ? { responseHeaders: changed } : own);
     });
     session.webRequest.onResponseStarted({ urls: WEB_URLS }, (d) => ext((x) => x.emit('onResponseStarted', d)));
