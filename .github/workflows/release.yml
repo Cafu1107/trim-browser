@@ -39,6 +39,12 @@ jobs:
 
       - run: npm ci
 
+      # The castLabs Electron package has no install script, so `npm ci` leaves
+      # node_modules/electron/dist empty and electron-builder stops there.
+      # Its own installer downloads the build (with Widevine) explicitly.
+      - name: Download Electron
+        run: node node_modules/electron/install.js
+
       - name: Check translations
         run: node test/i18n.js
 
