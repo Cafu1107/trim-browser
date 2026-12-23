@@ -20,8 +20,8 @@ this certificate. Electron and Chromium files that come from upstream keep their
 
 | Role | Members |
 |---|---|
-| Committers and reviewers | [Cafu1107](https://github.com/Cafu1107) |
-| Approvers | [Cafu1107](https://github.com/Cafu1107) |
+| Committers and reviewers | [cankaragoz11](https://github.com/cankaragoz11) |
+| Approvers | [cankaragoz11](https://github.com/cankaragoz11) |
 
 Every signing request is approved by hand. Two-factor authentication is required on the GitHub and SignPath accounts of everyone above.
 

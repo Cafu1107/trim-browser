@@ -104,7 +104,7 @@ Eksik: uygulama simgesi (şimdilik Electron simgesi), kurulum dosyası, açık t
 
 Bitti ve testli (her adım ayrı commit):
 
-1. İsim Gezgin → Trim, açık repo `Cafu1107/trim-browser` (GPL-3.0).
+1. İsim Gezgin → Trim, açık repo `cankaragoz11/trim-browser` (GPL-3.0).
 2. Çoklu pencere + gizli pencere (gizli pencereler tek bir bellek içi oturumu paylaşır, sonuncusu kapanınca silinir).
 3. Diller: TR/EN/DE/ES (`src/i18n/`, eksik anahtar `npm test`'i durdurur).
 4. Temalar: Sistem, Gece, Gündüz, Okyanus, Orman, Kor, Kum; vurgu rengi, sıkı yoğunluk, yeni sekme arka planı (kendi resmin dahil).

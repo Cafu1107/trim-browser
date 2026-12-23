@@ -58,7 +58,7 @@ module.exports = async ({ api, wait, waitFor, page, shot, log, run }) => {
   try {
     run('new-tab');
     await wait(500);
-    run('navigate', { input: 'https://github.com/Cafu1107/trim-browser/releases/latest/download/latest.yml' });
+    run('navigate', { input: 'https://github.com/cankaragoz11/trim-browser/releases/latest/download/latest.yml' });
     await waitFor(() => dl.list.length && dl.list[0].state !== 'progressing', 'download done', 30000);
     const d = dl.list[0];
     log('download', d.state, d.name, d.received, 'bytes');
